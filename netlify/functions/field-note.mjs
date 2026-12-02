@@ -45,6 +45,7 @@ import { displayProductName } from './_display-name.mjs';
 import { CATEGORY_META } from './_category-meta.mjs';
 import { GUN_META, APPLIES_TO_LABEL, HUB_MAGAZINE_COPY, guidePath, isLiveGuidePage, hubPath, isLiveGunHub } from './_guide-meta.mjs';
 import { ANALYTICS_SNIPPET } from './_analytics.mjs';
+import { BUY_BTN_CSS } from './_buy-button.mjs';
 import { pgRows as pgGet, unavailable } from './_pg.mjs';
 import { CDN_CACHE_PAGE, CDN_CACHE_NO_STORE } from './_cache.mjs';
 import { GUIDE_SPECS, PRODUCT_COLS, colMeta, withGoParams, AFFILIATE_DISCLOSURE_HTML, BUILD_ROLE_META, METHOD_LINE_HTML } from './_guide-blocks.mjs';
@@ -1439,8 +1440,7 @@ function renderPage({ article, meta, bodyHtml, data, headings = [], related = []
 '.t-photo { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; border: 0.5px solid #ececec; background: #fff; flex: none; }' +
 '.t-restricted { display: block; font-size: 11px; color: #b03a2e; font-weight: 400; }' +
 '.t-price { font-weight: 700; white-space: nowrap; }' +
-'.buy-btn { font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; padding: 7px 12px; border-radius: 6px; text-decoration: none; white-space: nowrap; }' +
-'.buy-btn.disabled { background: #ddd; color: #888; }' +
+BUY_BTN_CSS +
 '.disclosure { font-size: 11px; color: #999; margin-top: 8px; font-style: italic; }' +
 '.fn-fit { border: 0.5px solid #dfe5ea; background: #f2f6f9; border-radius: 8px; padding: 14px 18px; }' +
 '.fn-fit-q { font-size: 15px; font-weight: 700; color: #1a1a1a; } .fn-fit-q a { color: #1a1a1a; text-decoration: none; } .fn-fit-q a:hover { color: #4a9edd; }' +

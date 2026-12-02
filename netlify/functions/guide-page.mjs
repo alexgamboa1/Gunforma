@@ -33,6 +33,7 @@ import { makerLink, buyDisclosure, MAKER_REL } from './_maker-link.mjs';
 import { displayProductName } from './_display-name.mjs';
 import { buildPath } from './_build-url.mjs';
 import { ANALYTICS_SNIPPET } from './_analytics.mjs';
+import { BUY_BTN_CSS } from './_buy-button.mjs';
 import { pgRows as pgGet, unavailable } from './_pg.mjs';
 import { CDN_CACHE_PAGE, CDN_CACHE_NO_STORE } from './_cache.mjs';
 import { fieldNoteLinksForGun } from './_field-notes-meta.mjs';
@@ -426,8 +427,7 @@ function renderPage({ family, familyMeta, gun, content, cuts, vocab, optics, bui
 '.t-photo { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; border: 0.5px solid #ececec; background: #fff; flex: none; }' +
 '.pick-photo { width: 100%; aspect-ratio: 4/3; object-fit: contain; border-radius: 6px; border: 0.5px solid #ececec; background: #fff; }' +
 '.t-price { font-weight: 700; white-space: nowrap; }' +
-'.buy-btn { font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; padding: 7px 12px; border-radius: 6px; text-decoration: none; white-space: nowrap; }' +
-'.buy-btn.disabled { background: #ddd; color: #888; }' +
+BUY_BTN_CSS +
 '.section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #555; margin: 26px 0 10px; }' +
 '.spec-row { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 0; border-bottom: 0.5px solid #ececec; max-width: 560px; }' +
 '.spec-label { color: #777; } .spec-value { font-weight: 600; } .likely { color: #7a6a2f; font-style: normal; font-size: 11px; }' +
