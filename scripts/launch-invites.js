@@ -186,8 +186,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log(c('grey', `delay:    ${DELAY_MS}ms between calls\n`));
 
   let ok = 0, skipped = 0, failed = 0;
-  // Invited, link not used yet. Listed at the end with the command that sends
-  // a fresh link, because a 24-hour link is usually dead by the time anyone
+  // Invited, not claimed yet. Listed at the end with the command that sends
+  // a fresh link, because the 7-day link may have run out by the time anyone
   // looks.
   const unclaimed = [];
   // Entries the function reported as successful but incomplete. Kept as a
