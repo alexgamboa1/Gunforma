@@ -542,12 +542,12 @@ function hubCss() {
     '.likely { font-style: normal; font-size: 11px; color: #b06a00; font-weight: 600; }' +
     '.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }' +
     '.guide-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 0.5px solid #e5e5e5; border-radius: 8px; background: #fff; text-decoration: none; }' +
-    '.guide-card:hover { border-color: #4a9edd; }' +
-    '.gc-kicker { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #4a9edd; font-weight: 700; }' +
+    '.guide-card:hover { border-color: #1d6fb8; }' +
+    '.gc-kicker { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #1d6fb8; font-weight: 700; }' +
     '.gc-title { font-size: 14.5px; font-weight: 700; color: #1a1a1a; line-height: 1.35; }' +
-    '.gc-go { font-size: 12px; color: #4a9edd; }' +
+    '.gc-go { font-size: 12px; color: #1d6fb8; }' +
     '.links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; }' +
-    '.links a { font-size: 13px; color: #4a9edd; text-decoration: none; }' +
+    '.links a { font-size: 13px; color: #1d6fb8; text-decoration: none; }' +
     '.author { margin-top: 26px; padding-top: 14px; border-top: 0.5px solid #e5e5e5; font-size: 12px; color: #888; }' +
     // Magazine rows: one card per magazine, two columns on a desktop, one
     // column on a phone (no fixed widths anywhere, so nothing can overflow
@@ -556,7 +556,7 @@ function hubCss() {
     '.mag-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 16px; padding: 12px 16px; border: 0.5px solid #e5e5e5; border-radius: 8px; background: #fff; }' +
     '.mag-main { flex: 1 1 260px; min-width: 0; }' +
     '.mag-name { font-size: 14.5px; font-weight: 700; color: #1a1a1a; text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; }' +
-    '.mag-name:hover { color: #4a9edd; }' +
+    '.mag-name:hover { color: #1d6fb8; }' +
     '.mag-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: #333; margin-top: 4px; }' +
     '.mag-k { color: #777; }' +
     '.mag-verdict { font-size: 13px; line-height: 1.5; color: #1a1a1a; margin-top: 6px; }' +
@@ -568,7 +568,7 @@ function hubCss() {
     '.buy-btn:hover { background: #1d6fb8; }' +
     '.mag-nofit { font-size: 13px; line-height: 1.6; color: #333; margin: 10px 0; }' +
     '.mag-nofit strong { color: #8a3b12; }' +
-    '.mag-nofit a { color: #4a9edd; text-decoration: none; }' +
+    '.mag-nofit a { color: #1d6fb8; text-decoration: none; }' +
     '.mag-disclosure { font-size: 11.5px; color: #888; margin: 8px 0 0; line-height: 1.5; }' +
     '@media (max-width: 480px) { .mag-row { flex-direction: column; } .mag-main { flex: 0 0 auto; } .mag-buy { flex-direction: row; align-items: center; gap: 12px; } }'
   );

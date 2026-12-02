@@ -120,6 +120,7 @@ check "slide fit fixture is current" scripts/check-slide-fit-fixture.mjs
 check "barrel fit fixture auto-refresh" scripts/refresh-barrel-fit-fixture.test.mjs
 check "photo-change alarm"       scripts/check-photo-changes.test.mjs
 check "buy button contrast (AA)" scripts/check-buy-button-contrast.mjs
+check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
 
 # ── files that look like checks but deliberately are not build checks ──────
 # Each needs a reason. Anything discovered below that is in neither this list

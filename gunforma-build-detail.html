@@ -62,9 +62,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .legal-notice-icon { font-size: 14px; line-height: 1.4; flex-shrink: 0; }
 .legal-notice-text { font-size: 11.5px; color: #6b5a2a; line-height: 1.6; }
 .legal-notice-text strong { color: #4a3c14; }
-.legal-notice-text a { color: #2a7bbd; }
+.legal-notice-text a { color: #1d6fb8; }
 .legal-details { display: inline; }
-.legal-details summary { display: inline; cursor: pointer; color: #2a7bbd; font-weight: 600; list-style: none; }
+.legal-details summary { display: inline; cursor: pointer; color: #1d6fb8; font-weight: 600; list-style: none; }
 .legal-details summary::-webkit-details-marker { display: none; }
 .legal-details summary::before { content: 'Show details ▾'; margin-left: 4px; }
 .legal-details[open] summary::before { content: 'Hide details ▴'; }
@@ -76,11 +76,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .footer-links-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .footer-txt { font-size: 10px; color: #999; letter-spacing: 0.06em; }
 .footer-txt a { color: #999; text-decoration: none; }
-.footer-txt a:hover { color: #2a7bbd; }
+.footer-txt a:hover { color: #1d6fb8; }
 
 /* BREADCRUMB */
 .breadcrumb { padding: 14px 36px; border-bottom: 0.5px solid #e5e5e5; background: #fafaf8; font-size: 12px; color: #888; }
-.breadcrumb a { color: #2a7bbd; text-decoration: none; }
+.breadcrumb a { color: #1d6fb8; text-decoration: none; }
 .breadcrumb-sep { margin: 0 8px; color: #ccc; }
 
 /* PAGE */
@@ -108,18 +108,18 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    a button back into a picture. */
 .gallery-thumb { width: 90px; height: 68px; border-radius: 6px; overflow: hidden; border: 0.5px solid #e5e5e5; flex-shrink: 0; padding: 0; background: none; cursor: pointer; display: block; transition: border-color 0.15s, box-shadow 0.15s; }
 .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery-thumb:hover { border-color: #4a9edd; }
+.gallery-thumb:hover { border-color: #1d6fb8; }
 /* box-shadow, not a thicker border: the page is box-sizing:border-box, so
    growing the border would shrink the image inside and the strip would
    twitch as the selection moves. */
-.gallery-thumb[aria-current="true"] { border-color: #4a9edd; box-shadow: 0 0 0 2px #4a9edd; }
-.gallery-thumb:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; }
+.gallery-thumb[aria-current="true"] { border-color: #1d6fb8; box-shadow: 0 0 0 2px #1d6fb8; }
+.gallery-thumb:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
 /* Dim the outgoing photo while the next one decodes. The <img> element and
    the square box both stay put, so this is the only thing that changes —
    no reflow, and a visible acknowledgement that the click landed. */
 .build-hero.loading img { opacity: 0.55; }
 .build-meta { display: flex; flex-direction: column; gap: 14px; }
-.build-eyebrow { font-size: 10px; color: #2a7bbd; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+.build-eyebrow { font-size: 10px; color: #1d6fb8; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
 .build-title { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 .build-author-row { font-size: 12px; color: #888; }
 .build-author-row strong { color: #1a1a1a; font-weight: 600; }
@@ -146,14 +146,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .build-total-sub { font-size: 11px; color: #888; }
 .engagement-row { display: flex; align-items: center; gap: 8px; }
 .share-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; background: #fafaf8; border: 0.5px solid #e5e5e5; border-radius: 6px; cursor: pointer; color: #555; font-size: 12px; font-weight: 600; font-family: inherit; transition: all 0.15s; }
-.share-btn:hover { border-color: #4a9edd; color: #4a9edd; }
+.share-btn:hover { border-color: #1d6fb8; color: #1d6fb8; }
 .like-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; background: #fafaf8; border: 0.5px solid #e5e5e5; border-radius: 6px; cursor: pointer; color: #555; font-size: 12px; font-weight: 600; font-family: inherit; transition: all 0.15s; }
 .like-btn:hover { border-color: #d85a30; color: #d85a30; }
 .like-btn.liked { background: #faece7; border-color: #d85a30; color: #a25334; }
 .like-btn.liked svg { fill: currentColor; }
 .save-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; background: #fafaf8; border: 0.5px solid #e5e5e5; border-radius: 6px; cursor: pointer; color: #555; font-size: 12px; font-weight: 600; font-family: inherit; transition: all 0.15s; }
-.save-btn:hover { border-color: #2a7bbd; color: #2a7bbd; }
-.save-btn.saved { background: #eaf4fc; border-color: #2a7bbd; color: #1e63a0; }
+.save-btn:hover { border-color: #1d6fb8; color: #1d6fb8; }
+.save-btn.saved { background: #eaf4fc; border-color: #1d6fb8; color: #175a96; }
 .save-btn.saved svg { fill: currentColor; }
 .like-count { font-weight: 700; }
 .like-count:empty { display: none; }
@@ -183,16 +183,16 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    real photo behind it. It must add no layout of its own — the .part-thumb
    rule above is still what sizes it. */
 .part-thumb-btn { padding: 0; font: inherit; color: inherit; cursor: zoom-in; }
-.part-thumb-btn:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; }
+.part-thumb-btn:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
 .part-thumb.part-thumb-swatch { padding: 0; background: #fff; }
 .part-thumb-swatch-fill { display: block; width: 100%; height: 100%; }
 .part-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 6px; box-sizing: border-box; background: #fff; display: block; }
 .part-thumb-fallback { font-size: 9px; color: #b8b5ac; letter-spacing: 0.06em; text-align: center; padding: 4px; }
 .part-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.part-type { font-size: 10px; color: #2a7bbd; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+.part-type { font-size: 10px; color: #1d6fb8; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
 .part-brand { font-size: 16px; font-weight: 700; line-height: 1.2; }
 .part-model { font-size: 12px; color: #666; }
-.part-model-link { color: #2a7bbd; text-decoration: none; }
+.part-model-link { color: #1d6fb8; text-decoration: none; }
 .part-model-link:hover { text-decoration: underline; }
 .part-tags { display: flex; gap: 4px; flex-wrap: wrap; }
 /* The chosen variant's spec line ("2 MOA · Red dot"), under its tag. Plain
@@ -202,14 +202,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    variant, what was changed. Their words, so it reads as a quote, not as
    catalog data. white-space: pre-line keeps their line breaks. */
 .part-details { font-size: 12.5px; color: #333; line-height: 1.5; margin-top: 8px; padding: 6px 10px; border-left: 2px solid #cfe0f0; background: #f8fbfe; border-radius: 0 4px 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
-.part-details-label { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #2a7bbd; margin-bottom: 2px; }
+.part-details-label { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #1d6fb8; margin-bottom: 2px; }
 .part-tag { font-size: 9px; color: #666; background: #f4f3ee; border: 0.5px solid #e5e2d8; padding: 2px 7px; border-radius: 20px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
 /* Variant note reads as the builder's own words, so it keeps its casing
    rather than being upper-cased like the structural tags beside it. */
 .part-tag-disc { color: #8a3b12; background: #fff4ec; border-color: #f0c9ad; }
 .part-disc-row { font-size: 12px; color: #777; }
 .part-disc-row a { color: #1d6fb8; }
-.part-tag-variant { color: #2a7bbd; background: #f2f8fd; border-color: #cfe0f0; text-transform: none; letter-spacing: 0; font-size: 9.5px; font-weight: 600; }
+.part-tag-variant { color: #1d6fb8; background: #f2f8fd; border-color: #cfe0f0; text-transform: none; letter-spacing: 0; font-size: 9.5px; font-weight: 600; }
 /* The variant the builder actually picked, from the catalog — distinct from
    .part-tag-variant, which is their free-text note for a colour the catalog
    does not carry. A part can carry both. */
@@ -223,7 +223,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    the shared module would nest one control in another and hijack the picker's
    own click. The wrapper keeps that change on this page only. */
 .variant-media-btn { flex-shrink: 0; display: block; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: zoom-in; }
-.variant-media-btn:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; border-radius: 5px; }
+.variant-media-btn:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; border-radius: 5px; }
 .part-affiliate-variant-row .variant-media img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; background: #fff; display: block; }
 .part-affiliate-variant-row .variant-media-swatch { display: block; width: 100%; height: 100%; }
 .part-affiliate-variant-row.is-chosen { background: #f4faf6; }
@@ -250,7 +250,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .part-affiliate-disclosure { font-size: 10px; color: #a8a5a0; padding: 8px 18px 0; }
 .part-affiliate-range { font-size: 11px; color: #666; font-weight: 500; margin-left: 6px; }
 .part-affiliate-options { border-top: 0.5px solid #eee; padding: 0; }
-.part-affiliate-options-summary { list-style: none; cursor: pointer; padding: 10px 18px; font-size: 11px; color: #2a7bbd; font-weight: 600; user-select: none; }
+.part-affiliate-options-summary { list-style: none; cursor: pointer; padding: 10px 18px; font-size: 11px; color: #1d6fb8; font-weight: 600; user-select: none; }
 .part-affiliate-options-summary::-webkit-details-marker { display: none; }
 .part-affiliate-options-summary::after { content: ' ▾'; }
 .part-affiliate-options[open] .part-affiliate-options-summary::after { content: ' ▴'; }
@@ -275,7 +275,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .not-found { text-align: center; padding: 80px 20px; color: #999; }
 .not-found-title { font-size: 15px; font-weight: 700; color: #555; margin-bottom: 8px; }
 .not-found-sub { font-size: 13px; line-height: 1.6; }
-.not-found a { display: inline-block; margin-top: 16px; color: #2a7bbd; font-size: 13px; text-decoration: none; }
+.not-found a { display: inline-block; margin-top: 16px; color: #1d6fb8; font-size: 13px; text-decoration: none; }
 
 /* WHAT GUNFORMA CHANGED — builds.edit_history, shown to the builder and
    admins only (renderChangesPanel). The public page shows the parts. */
@@ -285,7 +285,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .build-changes-row { font-size: 13px; color: #1a1a1a; line-height: 1.5; padding: 8px 0; border-top: 0.5px dashed #cfe3d6; }
 .build-changes-meta { font-size: 11px; color: #777; margin-top: 2px; }
 .build-changes-foot { font-size: 11.5px; color: #4b6355; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid #cfe3d6; }
-.build-changes-foot a { color: #2a7bbd; text-decoration: none; }
+.build-changes-foot a { color: #1d6fb8; text-decoration: none; }
 .contest-link { font-size: 11px; color: #888; text-decoration: none; margin-left: 8px; }
 .contest-link:hover { color: #c25d3a; text-decoration: underline; }
 .contest-link.flagged { color: #b45309; font-weight: 600; cursor: default; }
@@ -302,13 +302,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .comments-sort select { font: inherit; font-size: 11px; color: #333; background: #fafaf8; border: 0.5px solid #e5e5e5; border-radius: 4px; padding: 4px 8px; }
 .comment-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
 .comment-form textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.5; color: #1a1a1a; background: #fff; border: 0.5px solid #cfcdc4; border-radius: 6px; padding: 10px 12px; }
-.comment-form textarea:focus { outline: none; border-color: #4a9edd; box-shadow: 0 0 0 2px #eaf4fc; }
+.comment-form textarea:focus { outline: none; border-color: #1d6fb8; box-shadow: 0 0 0 2px #eaf4fc; }
 .comment-form-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .comment-form-hint { font-size: 10.5px; color: #999; }
-.comment-form-hint a { color: #2a7bbd; text-decoration: none; }
+.comment-form-hint a { color: #1d6fb8; text-decoration: none; }
 .comment-form-actions { display: flex; gap: 8px; align-items: center; }
-.btn-primary { font: inherit; font-size: 11px; font-weight: 700; color: #fff; background: #2a7bbd; border: 0.5px solid #2a7bbd; padding: 8px 16px; border-radius: 4px; cursor: pointer; letter-spacing: 0.02em; }
-.btn-primary:hover { background: #1e63a0; }
+.btn-primary { font: inherit; font-size: 11px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; padding: 8px 16px; border-radius: 4px; cursor: pointer; letter-spacing: 0.02em; }
+.btn-primary:hover { background: #175a96; }
 .btn-primary:disabled { opacity: 0.5; cursor: default; }
 .btn-ghost { font: inherit; font-size: 11px; font-weight: 600; color: #666; background: #fff; border: 0.5px solid #e5e5e5; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
 .btn-ghost:hover { border-color: #cfcdc4; color: #1a1a1a; }
@@ -323,8 +323,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .comment-body { min-width: 0; }
 .comment-meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .comment-user { font-size: 13px; font-weight: 700; color: #1a1a1a; text-decoration: none; }
-.comment-user:hover { color: #2a7bbd; }
-.comment-builds { font-size: 11px; color: #2a7bbd; text-decoration: none; }
+.comment-user:hover { color: #1d6fb8; }
+.comment-builds { font-size: 11px; color: #1d6fb8; text-decoration: none; }
 .comment-builds:hover { text-decoration: underline; }
 .comment-time { font-size: 11px; color: #999; }
 .comment-op { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1d6fb8; background: #eaf4fc; border: 0.5px solid #a7cdec; padding: 1px 6px; border-radius: 20px; }
@@ -334,11 +334,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .vote { display: inline-flex; align-items: center; gap: 2px; }
 .vote button { font: inherit; background: none; border: 0.5px solid transparent; border-radius: 4px; padding: 2px 6px; cursor: pointer; color: #999; line-height: 1; font-size: 14px; }
 .vote button:hover { background: #f4f3ee; color: #1a1a1a; }
-.vote button.on-up { color: #2a7bbd; }
+.vote button.on-up { color: #1d6fb8; }
 .vote button.on-down { color: #c25d3a; }
 .vote-score { font-size: 12px; font-weight: 700; color: #444; min-width: 18px; text-align: center; }
 .comment-link { font: inherit; font-size: 11px; color: #888; background: none; border: none; padding: 0; cursor: pointer; }
-.comment-link:hover { color: #2a7bbd; }
+.comment-link:hover { color: #1d6fb8; }
 .comment-link.danger:hover { color: #c25d3a; }
 .comment-edit-form, .comment-reply-form { margin-top: 8px; }
 .comment-edit-form textarea, .comment-reply-form textarea { width: 100%; min-height: 72px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.5; border: 0.5px solid #cfcdc4; border-radius: 6px; padding: 8px 10px; }
@@ -359,7 +359,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .part-lightbox img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: #fff; border-radius: 6px; display: block; }
 .part-lightbox-close { position: absolute; top: 14px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0.5px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.45); color: #fff; font: inherit; font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .part-lightbox-close:hover { background: rgba(0,0,0,0.7); }
-.part-lightbox-close:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; }
+.part-lightbox-close:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
 
 @media (max-width: 600px) {
   /* 120px on phones. The card is a 14px-gap flex row, so 160px next to a
