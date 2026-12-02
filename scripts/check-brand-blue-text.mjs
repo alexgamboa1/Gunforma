@@ -84,19 +84,20 @@ const ALL_NAV = ['.nav-link.active', '.nav-btn.cta', '.nav-menu .nav-sub', '.nav
 const NO_CTA = ['.nav-link.active', '.nav-menu .nav-sub', '.nav-menu a:hover'];
 // file → the dark-background selectors it keeps (each measured, Wave 1 / Wave 2)
 const KEEP = {
-  'gunforma-parts-catalog.html': ALL_NAV, 'gunforma-build-detail.html': ALL_NAV,
+  'gunforma-parts-catalog.html': ALL_NAV, 'gunforma-build-detail.html': [...ALL_NAV, '.part-lightbox-close:focus-visible'],
   'gunforma-gun-guides.html': ALL_NAV, 'netlify/functions/_page-chrome.mjs': ALL_NAV,
   'netlify/functions/gun-hub.mjs': ['a'],
   // the six pages whose CTA is a white-text FILL moved it to #1d6fb8, so they keep no CTA rule
   'index.html': [...NO_CTA, '.btn-ghost:hover', '.btn-outline-light:hover'],
   'field-notes.html': NO_CTA, 'builder-agreement.html': NO_CTA, 'privacy-policy.html': NO_CTA,
-  'terms-of-service.html': NO_CTA, 'gunforma-post-build.html': NO_CTA,
+  'terms-of-service.html': NO_CTA, 'gunforma-post-build.html': [...NO_CTA, '.toast-check'],
   'gunforma-armory.html': ALL_NAV, 'gunforma-builds.html': ALL_NAV, 'gunforma-notifications.html': ALL_NAV,
   'gunforma-profile.html': [...ALL_NAV, '.avatar', '.profile-edit-btn:hover', '.tab-btn.active'],
   'gunforma-legal.html': [...ALL_NAV, '.nav-btn'], 'how-gunforma-checks-parts.html': [...ALL_NAV, '.nav-btn'],
   'gunforma-signin.html': ['.nav-link.active', '.hero-eyebrow'], 'gunforma-signup.html': ['.nav-link.active', '.hero-eyebrow'],
   'gunforma-claim.html': ['.nav-link.active', '.hero-eyebrow'], 'gunforma-complete-profile.html': ['.nav-link.active', '.hero-eyebrow'],
-  'gunforma-admin-post.html': ['.nav-link.active'],
+  'gunforma-admin-post.html': ['.nav-link.active', '.toast-check'],
+  'gunforma-admin-queue.html': ['.toast-dot.blue', '.photo-lightbox-close:focus-visible, .photo-lightbox-nav:focus-visible'],
   'auth-callback.html': ['.hero-eyebrow'], 'gunforma-creator.html': ['.hero-eyebrow'],
   // product-page and parts-index carry their OWN nav copy (see CLAUDE.md, the nav exists in 16 places)
   'netlify/functions/product-page.mjs': [...ALL_NAV, 'a'], 'netlify/functions/parts-index.mjs': ALL_NAV, 'netlify/functions/field-note.mjs': ['a'],
@@ -112,6 +113,11 @@ const SPECIAL_WHY = {
   'gunforma-profile.html .avatar': 'the avatar ring and initial in the dark .profile-hero: #4a9edd 6.60:1 (text), #2a7bbd 4.26:1 (border, 3:1 needed)',
   'gunforma-profile.html .profile-edit-btn:hover': 'the transparent edit button in the dark .profile-hero, ' + DARK,
   'gunforma-profile.html .tab-btn.active': 'the active-tab underline on the dark .tabs-bar, ' + DARK,
+  'gunforma-post-build.html .toast-check': 'the check in the dark toast (#1a1a1a), measured signed in: #4a9edd 5.99:1, #1d6fb8 would be 3.33:1',
+  'gunforma-admin-post.html .toast-check': 'the check in the dark toast (#1a1a1a): #4a9edd 5.99:1, #1d6fb8 would be 3.33:1',
+  'gunforma-admin-queue.html .toast-dot.blue': 'a dot in the dark toast (#1a1a1a), non-text: #4a9edd 5.99:1',
+  'gunforma-admin-queue.html .photo-lightbox-close:focus-visible, .photo-lightbox-nav:focus-visible': 'focus rings on the dark photo lightbox (rgba(14,15,17,0.94) ≈ #121315): #4a9edd 6.40:1, #1d6fb8 would be 3.56:1',
+  'gunforma-build-detail.html .part-lightbox-close:focus-visible': 'the focus ring on the dark part lightbox (#212224, measured in the Wave 1 audit): #4a9edd 5.48:1, #1d6fb8 only 3.05:1 (Wave 1 moved it; Wave 2 moved it back)',
   'js/nav.js .nav-inbox:hover, .nav-inbox.has-unread': 'the inbox on the nav bar at every width (signed in), ' + DARK,
 };
 export const ALLOWED = [
