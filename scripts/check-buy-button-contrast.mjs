@@ -1,6 +1,8 @@
-// check-buy-button-contrast.mjs — every server-rendered `.buy-btn` must pass
+// check-buy-button-contrast.mjs — every buy button must pass
 // WCAG AA (4.5:1) in each state a reader can see: resting, hover, active and
-// disabled ("No listing yet").
+// disabled ("No listing yet"): the server-rendered `.buy-btn`, and the
+// `.part-affiliate-btn` / `.part-affiliate-variant-btn` that js/affiliate.js
+// draws on the catalog, build and Gun Guides pages (see "the static pages").
 //
 // Why it exists: the blue buy button shipped at 2.9:1 (white on #4a9edd) on
 // product pages and fit guides, and at 1.8:1 on Field Notes, where
@@ -106,7 +108,7 @@ const STATES = {
 };
 
 // Does this compound selector apply to the button in this state?
-function applies(sel, st) {
+function applies(sel, st, cls) {
   const parts = sel.split(/\s*[>+~]\s*|\s+/);
   const last = parts[parts.length - 1];
   const descendant = parts.length > 1;
@@ -116,8 +118,8 @@ function applies(sel, st) {
   if (el && el !== (st.anchor ? 'a' : 'span')) return false;
   if (pseudos.some((p) => p !== 'focus' && p !== 'focus-visible' && !st.pseudos.includes(p))) return false;
   if (pseudos.some((p) => p === 'focus' || p === 'focus-visible')) return false; // focus is not one of the four states
-  if (classes.includes('buy-btn')) {
-    if (classes.some((c) => c !== 'buy-btn' && !(c === 'disabled' && st.disabled))) return false;
+  if (classes.includes(cls)) {
+    if (classes.some((c) => c !== cls && !(c === 'disabled' && st.disabled))) return false;
     return true;
   }
   // `<ancestor> a { color }` — the shape that repainted the Field Notes label
@@ -131,8 +133,8 @@ function applies(sel, st) {
   return anc.length === 1 && (/^[a-z][\w-]*$/i.test(anc[0]) || PAGE_WRAPPERS.includes(anc[0]));
 }
 
-function resolve(rules, st) {
-  const hit = rules.filter((r) => applies(r.sel, st))
+function resolve(rules, st, cls) {
+  const hit = rules.filter((r) => applies(r.sel, st, cls))
     .sort((a, b) => specificity(a.sel) - specificity(b.sel) || a.order - b.order);
   let color = null, bg = null, colorFrom = null, bgFrom = null;
   for (const r of hit) {
@@ -143,14 +145,15 @@ function resolve(rules, st) {
   return { color, bg, colorFrom, bgFrom };
 }
 
-export function checkSource(name, src, shared) {
-  const rules = rulesOf(cssOf(src, shared));
-  if (!rules.some((r) => /\.buy-btn\b/.test(r.sel))) return null;
-  const hasDisabled = rules.some((r) => /\.buy-btn\.disabled|\.disabled\.buy-btn/.test(r.sel));
+const definesClass = (rules, cls) => rules.some((r) => new RegExp('\\.' + cls + '(?![\\w-])').test(r.sel));
+
+export function checkRules(name, rules, cls) {
+  if (!definesClass(rules, cls)) return null;
+  const hasDisabled = rules.some((r) => r.sel.includes('.' + cls + '.disabled') || r.sel.includes('.disabled.' + cls));
   const results = [];
   for (const [state, st] of Object.entries(STATES)) {
     if (st.disabled && !hasDisabled) continue;
-    const r = resolve(rules, st);
+    const r = resolve(rules, st, cls);
     const fg = parseColor(r.color), bg = parseColor(r.bg);
     let ratio = null, problem = null;
     if (!fg) problem = r.color ? `colour "${r.color}" is not a colour this check reads` : 'no text colour stated';
@@ -159,9 +162,38 @@ export function checkSource(name, src, shared) {
       ratio = contrast(fg, bg);
       if (ratio < MIN) problem = `${r.color} on ${r.bg} is ${ratio.toFixed(2)}:1 (text from "${r.colorFrom}", background from "${r.bgFrom}")`;
     }
-    results.push({ name, state, ratio, problem, color: r.color, bg: r.bg });
+    results.push({ name, cls, state, ratio, problem, color: r.color, bg: r.bg });
   }
   return results;
+}
+
+export const checkSource = (name, src, shared) => checkRules(name, rulesOf(cssOf(src, shared)), 'buy-btn');
+
+// ── the static pages: inline <style> ────────────────────────────────────────
+// js/affiliate.js draws its buy rows with classes the PAGE styles, and three
+// pages carry the CSS (the parts catalog's detail panel, a build page's parts
+// list, an opened Gun Guide). Each one is held to AA here, and the three are
+// held to each other: every colour a state resolves to — text, background,
+// border — must be identical across them, so one page cannot quietly keep an
+// old blue. Sizes (font-size, padding) legitimately differ per page and are
+// not compared.
+export const PAGE_BUTTON_CLASSES = ['part-affiliate-btn', 'part-affiliate-variant-btn'];
+export const styleOf = (html) => [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+
+const COLOUR_PROPS = ['color', 'background', 'background-color', 'border', 'border-color'];
+export function colourSignature(rules, cls) {
+  const sig = {};
+  for (const [state, st] of Object.entries(STATES)) {
+    const hit = rules.filter((r) => applies(r.sel, st, cls))
+      .sort((a, b) => specificity(a.sel) - specificity(b.sel) || a.order - b.order);
+    const out = {};
+    for (const r of hit) for (const p of COLOUR_PROPS) if (r.decls[p]) {
+      const colours = r.decls[p].toLowerCase().match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|\b(white|black|transparent)\b/g);
+      if (colours) out[p.startsWith('background') ? 'background' : p.startsWith('border') ? 'border' : p] = colours.join(' ');
+    }
+    sig[state] = out;
+  }
+  return JSON.stringify(sig);
 }
 
 // ── run ─────────────────────────────────────────────────────────────────────
@@ -178,6 +210,29 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   if (!files) { console.log('  FAIL  no function defines a .buy-btn rule — the check is reading nothing'); process.exit(1); }
+
+  for (const cls of PAGE_BUTTON_CLASSES) {
+    const sigs = [];
+    for (const f of readdirSync(ROOT).filter((f) => f.endsWith('.html')).sort()) {
+      const rules = rulesOf(styleOf(readFileSync(join(ROOT, f), 'utf8')));
+      const res = checkRules(f, rules, cls);
+      if (!res) continue;
+      files++;
+      sigs.push([f, colourSignature(rules, cls)]);
+      for (const r of res) {
+        if (r.problem) { failed++; console.log(`  FAIL  ${f} .${cls} ${r.state}: ${r.problem}`); }
+        else console.log(`  pass  ${f} .${cls} ${r.state}: ${r.color} on ${r.bg} = ${r.ratio.toFixed(2)}:1`);
+      }
+    }
+    if (!sigs.length) { failed++; console.log(`  FAIL  no page styles .${cls} — js/affiliate.js's buttons would render unstyled, or this check is reading nothing`); continue; }
+    const groups = new Map();
+    for (const [f, sig] of sigs) groups.set(sig, [...(groups.get(sig) || []), f]);
+    if (groups.size > 1) {
+      failed++;
+      console.log(`  FAIL  .${cls} colours differ between pages — the copies must match:`);
+      for (const [sig, fs] of groups) console.log(`          ${fs.join(', ')}: ${sig}`);
+    } else console.log(`  pass  .${cls} colours identical across ${sigs.map((s) => s[0]).join(', ')}`);
+  }
   if (failed) { console.log(`buy button contrast: ${failed} state(s) under ${MIN}:1`); process.exit(1); }
-  console.log(`buy button contrast: every state in ${files} files is at least ${MIN}:1`);
+  console.log(`buy button contrast: every state of ${files} file/button pairs is at least ${MIN}:1`);
 }
