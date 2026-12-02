@@ -79,10 +79,10 @@ export const FIELD_NOTES = [
       '2026-11-25: fit sections now list what fits.',
     ] },
   // P365 FUSE slides roundup — a draft until Alex flips it.
-  { slug: 'best-p365-fuse-slides', published: '2026-11-25', updated: '2026-12-01', draft: false,
+  { slug: 'best-p365-fuse-slides', published: '2026-12-01', updated: '2026-12-01', draft: false,
     tags: ['p365', 'p365-fuse', 'slides'],
     changelog: [
-      '2026-11-25: first published',
+      '2026-12-01: first published',
     ] },
 ];
 

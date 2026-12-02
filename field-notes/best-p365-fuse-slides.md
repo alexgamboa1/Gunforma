@@ -3,6 +3,7 @@ title: 'Best P365 FUSE Slides (2026): Every Option, Fit-Checked'
 description: 'Every aftermarket P365 FUSE slide in the Gunforma catalog: 12 slides from 4 makers, the barrel each takes, frame fit on P365, XL and XMacro, live prices.'
 type: roundup
 category: Slides
+cover: https://cdn11.bigcommerce.com/s-t13gqpo9l1/products/2515/images/10567/N365-FUSE_Reptile_C_507K_Cut_Black_1__87425.1755129647.500.750.png?c=2
 author: "Alex Gamboa"
 ---
 
