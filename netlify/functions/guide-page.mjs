@@ -422,7 +422,7 @@ function renderPage({ family, familyMeta, gun, content, cuts, vocab, optics, bui
 'table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 13px; }' +
 'th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #667; padding: 10px 12px; border-bottom: 1px solid #e5e5e5; background: #fbfbfa; }' +
 'td { padding: 10px 12px; border-bottom: 0.5px solid #efefec; vertical-align: middle; }' +
-'td a { color: #1a1a1a; font-weight: 600; text-decoration: none; } td a:hover { color: #4a9edd; }' +
+'td a { color: #1a1a1a; font-weight: 600; text-decoration: none; } td a:hover { color: #1d6fb8; }' +
 '.t-optic { display: flex; align-items: center; gap: 10px; }' +
 '.t-photo { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; border: 0.5px solid #ececec; background: #fff; flex: none; }' +
 '.pick-photo { width: 100%; aspect-ratio: 4/3; object-fit: contain; border-radius: 6px; border: 0.5px solid #ececec; background: #fff; }' +
@@ -441,7 +441,7 @@ BUY_BTN_CSS +
 '.build-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; border: 0.5px solid #e5e5e5; }' +
 '.build-name { font-size: 13px; font-weight: 600; } .build-owner { font-size: 11px; color: #888; }' +
 '.author { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; color: #666; border-top: 0.5px solid #e5e5e5; margin-top: 30px; padding-top: 14px; }' +
-'.related a { display: inline-block; margin-right: 14px; font-size: 13px; color: #4a9edd; text-decoration: none; }' +
+'.related a { display: inline-block; margin-right: 14px; font-size: 13px; color: #1d6fb8; text-decoration: none; }' +
 '.disclosure { font-size: 11px; color: #999; margin-top: 10px; font-style: italic; }' +
 '</style>' +
 '</head><body>' +

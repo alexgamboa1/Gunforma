@@ -81,8 +81,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 /* PLATFORM + MODEL */
 .platform-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .platform-btn { font-family: inherit; font-size: 13px; font-weight: 600; padding: 10px 14px; border: 0.5px solid #d5d3ca; background: #fff; color: #333; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
-.platform-btn:hover { border-color: #4a9edd; color: #2a7bbd; }
-.platform-btn.active { border-color: #4a9edd; background: #eaf4fc; color: #1d6fb8; }
+.platform-btn:hover { border-color: #1d6fb8; color: #1d6fb8; }
+.platform-btn.active { border-color: #1d6fb8; background: #eaf4fc; color: #1d6fb8; }
 .platform-note { font-size: 11.5px; color: #999; margin-top: 8px; }
 .model-row { margin-top: 12px; }
 .model-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #888; margin-bottom: 6px; }
@@ -91,7 +91,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 /* SELECT — one style for every dropdown on the page */
 .gf-select { width: 100%; font-family: inherit; font-size: 13px; color: #1a1a1a; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 9px 10px; cursor: pointer; }
 .gf-select:hover { border-color: #b9b6aa; }
-.gf-select:focus { outline: none; border-color: #4a9edd; }
+.gf-select:focus { outline: none; border-color: #1d6fb8; }
 .gf-select:disabled { background: #f4f3ee; color: #999; cursor: default; }
 
 /* GROUP HEADINGS */
@@ -108,7 +108,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .slot + .slot { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid #f0efe9; }
 .slot-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .slot-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #888; }
-.slot-toggle { flex-shrink: 0; font-size: 11px; color: #2a7bbd; font-weight: 700; font-family: inherit; background: none; border: 0.5px solid #a7cdec; padding: 5px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+.slot-toggle { flex-shrink: 0; font-size: 11px; color: #1d6fb8; font-weight: 700; font-family: inherit; background: none; border: 0.5px solid #a7cdec; padding: 5px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
 .slot-toggle:hover { background: #eaf4fc; }
 .slot.open .slot-toggle { color: #888; border-color: #d5d3ca; }
 
@@ -119,23 +119,23 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .picker-panel { background: #fafaf8; border: 0.5px solid #e8e8e8; border-radius: 6px; margin-top: 8px; }
 .picker-tools { padding: 10px 12px 0; display: flex; gap: 8px; align-items: center; }
 .picker-search { flex: 1; min-width: 0; width: 100%; font-family: inherit; font-size: 12.5px; color: #1a1a1a; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 8px 10px; }
-.picker-search:focus { outline: none; border-color: #4a9edd; }
+.picker-search:focus { outline: none; border-color: #1d6fb8; }
 .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; padding: 10px 12px 12px; max-height: 620px; overflow-y: auto; }
 .part-card { position: relative; background: #fff; border: 0.5px solid #e5e5e5; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; transition: border-color 0.15s, box-shadow 0.15s; }
-.part-card:hover { border-color: #4a9edd; box-shadow: 0 3px 12px rgba(0,0,0,0.05); }
+.part-card:hover { border-color: #1d6fb8; box-shadow: 0 3px 12px rgba(0,0,0,0.05); }
 .part-card-photo { aspect-ratio: 4/3; background: #fff; border-bottom: 0.5px solid #f4f3ee; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .part-card-photo img { width: 100%; height: 100%; object-fit: contain; padding: 6px; display: block; }
 .part-card-nophoto { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .part-card-body { padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
-.part-card-brand { font-size: 9.5px; color: #2a7bbd; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.part-card-brand { font-size: 9.5px; color: #1d6fb8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .part-card-name { font-size: 12.5px; font-weight: 700; line-height: 1.3; color: #1a1a1a; }
 .part-card-variants { font-size: 10px; color: #999; }
 .part-card-price { font-size: 12.5px; font-weight: 700; color: #1a1a1a; margin-top: auto; }
 .part-card-price.na { color: #bbb; font-weight: 500; }
 .part-card-actions { padding: 8px 11px; border-top: 0.5px solid #f0f0f0; background: #fafaf8; }
 .part-card-btn { display: block; width: 100%; font-family: inherit; font-size: 11px; font-weight: 700; padding: 7px 8px; border-radius: 4px; cursor: pointer; border: 0.5px solid; text-align: center; letter-spacing: 0.02em; transition: all 0.15s; }
-.part-card-btn.add { background: #4a9edd; color: #fff; border-color: #4a9edd; }
-.part-card-btn.add:hover { background: #2a7bbd; }
+.part-card-btn.add { background: #1d6fb8; color: #fff; border-color: #1d6fb8; }
+.part-card-btn.add:hover { background: #175a96; }
 @media (max-width: 600px) { .part-grid { grid-template-columns: repeat(2, 1fr); } }
 /* The ♥ is js/favorites.js's: over a picker card's photo, as in the Parts
    Catalog; in the row on a picked card. "Saved" narrows an open picker to
@@ -159,7 +159,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .variant-media-swatch { display: block; width: 56px; height: 56px; border-radius: 50%; }
 .picked-thumb .variant-media-swatch { width: 36px; height: 36px; }
 .picked-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.picked-brand { font-size: 9.5px; color: #2a7bbd; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.picked-brand { font-size: 9.5px; color: #1d6fb8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .picked-name { font-size: 13px; font-weight: 700; line-height: 1.3; color: #1a1a1a; }
 .picked-price { font-size: 12.5px; font-weight: 700; color: #1a1a1a; }
 .picked-price.na { color: #bbb; font-weight: 500; }
@@ -213,7 +213,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 /* Start from a guide — one small card per published Gunforma guide */
 .guide-start-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .guide-start-card { flex: 1 1 180px; max-width: 240px; text-align: left; font-family: inherit; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 6px; padding: 10px 12px; cursor: pointer; transition: border-color 0.12s; }
-.guide-start-card:hover { border-color: #4a9edd; }
+.guide-start-card:hover { border-color: #1d6fb8; }
 .gs-thumbs { display: flex; gap: 4px; margin-bottom: 8px; }
 .gs-thumb { width: 36px; aspect-ratio: 4/3; background: #f4f3ee; border-radius: 3px; overflow: hidden; }
 .gs-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -222,21 +222,21 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .gs-meta { font-size: 10.5px; color: #888; margin-top: 2px; }
 .guide-start-or { font-size: 11px; color: #888; margin-top: 10px; }
 .build-title-input { width: 100%; font-family: inherit; font-size: 13px; color: #1a1a1a; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 8px 10px; margin-top: 10px; }
-.build-title-input:focus { outline: none; border-color: #4a9edd; }
+.build-title-input:focus { outline: none; border-color: #1d6fb8; }
 .btn-block { display: block; width: 100%; font-family: inherit; font-size: 12.5px; font-weight: 700; padding: 10px 12px; border-radius: 4px; cursor: pointer; text-align: center; text-decoration: none; margin-top: 8px; border: 0.5px solid; transition: all 0.15s; }
-.btn-block.primary { background: #4a9edd; color: #fff; border-color: #4a9edd; }
-.btn-block.primary:hover { background: #2a7bbd; }
+.btn-block.primary { background: #1d6fb8; color: #fff; border-color: #1d6fb8; }
+.btn-block.primary:hover { background: #175a96; }
 .btn-block.primary:disabled { background: #cfd8e0; border-color: #cfd8e0; cursor: default; }
 .btn-block.ghost { background: #fff; color: #333; border-color: #d5d3ca; }
-.btn-block.ghost:hover { border-color: #4a9edd; color: #2a7bbd; }
+.btn-block.ghost:hover { border-color: #1d6fb8; color: #1d6fb8; }
 /* .btn-block's display: block outranks the [hidden] attribute. */
 .btn-block[hidden] { display: none; }
 
 /* EDITING — the guide this build saves back to, and an admin's save options */
 .edit-banner { font-size: 11.5px; line-height: 1.45; color: #1d5f94; background: #eaf4fc; border: 0.5px solid #c3def4; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; }
 .edit-banner b { color: #123f63; }
-.edit-banner-kind { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2a7bbd; margin-bottom: 2px; }
-.edit-banner-new { display: inline-block; margin-top: 6px; font-family: inherit; font-size: 11px; font-weight: 700; color: #2a7bbd; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.edit-banner-kind { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1d6fb8; margin-bottom: 2px; }
+.edit-banner-new { display: inline-block; margin-top: 6px; font-family: inherit; font-size: 11px; font-weight: 700; color: #1d6fb8; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 .edit-banner-new:hover { background: #f4f9fd; }
 .edit-dropped { font-size: 11px; line-height: 1.45; color: #8a6d3b; background: #fdf3e2; border: 0.5px solid #f3d9a8; border-radius: 4px; padding: 7px 10px; margin-bottom: 12px; }
 .save-opts { margin-top: 10px; padding-top: 10px; border-top: 0.5px solid #f0efe9; display: flex; flex-direction: column; gap: 8px; }
@@ -244,7 +244,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .save-target { display: flex; gap: 6px; }
 .save-target label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: #555; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 7px 6px; cursor: pointer; text-align: center; }
 .save-target input { margin: 0; }
-.save-target label.on { border-color: #4a9edd; background: #eaf4fc; color: #1d6fb8; }
+.save-target label.on { border-color: #1d6fb8; background: #eaf4fc; color: #1d6fb8; }
 .save-opts .gf-select, .save-opts .build-title-input { margin-top: 0; font-size: 12.5px; padding: 7px 9px; }
 .save-check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #333; cursor: pointer; }
 .save-opts-note { font-size: 11px; color: #999; line-height: 1.4; }
@@ -258,18 +258,18 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
            padding: 10px 14px; background: transparent; border: none; cursor: pointer; color: #888;
            border-bottom: 2px solid transparent; margin-bottom: -0.5px; transition: color 0.15s, border-color 0.15s; }
 .tab-btn:hover { color: #1a1a1a; }
-.tab-btn.active { color: #1a1a1a; border-bottom-color: #4a9edd; }
+.tab-btn.active { color: #1a1a1a; border-bottom-color: #1d6fb8; }
 .armory[hidden] { display: none; }
 
 /* MY BUILDS / SAVED PARTS — full-width grids of js/armory-builds.js cards
    (the Gun Guides card). Empty and signed-out states as Gun Guides draws its. */
 .tab-empty { text-align: center; padding: 60px 16px; color: #999; font-size: 12.5px; }
 .tab-empty-title { font-size: 15px; font-weight: 700; color: #555; margin-bottom: 6px; }
-.tab-empty a:not(.tab-empty-btn) { color: #2a7bbd; font-weight: 700; text-decoration: none; }
-.tab-empty-btn { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; border: 0.5px solid #4a9edd; padding: 9px 16px; border-radius: 4px; text-decoration: none; }
-.tab-empty-btn:hover { background: #2a7bbd; }
+.tab-empty a:not(.tab-empty-btn) { color: #1d6fb8; font-weight: 700; text-decoration: none; }
+.tab-empty-btn { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; padding: 9px 16px; border-radius: 4px; text-decoration: none; }
+.tab-empty-btn:hover { background: #175a96; }
 .tab-foot { font-size: 11px; color: #999; margin-top: 14px; }
-.tab-foot a { color: #2a7bbd; text-decoration: none; }
+.tab-foot a { color: #1d6fb8; text-decoration: none; }
 .sp-card .fit-tag { align-self: flex-start; }
 .sp-reason { font-size: 11px; color: #b24a2a; line-height: 1.4; }
 .sp-note { font-size: 11px; color: #8a6d3b; line-height: 1.4; }
@@ -291,7 +291,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .footer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; max-width: 1240px; margin: 0 auto; padding: 18px 32px 28px; border-top: 0.5px solid #e5e5e5; }
 .footer-txt { font-size: 11px; color: #999; }
 .footer-txt a { color: #888; text-decoration: none; }
-.footer-txt a:hover { color: #2a7bbd; }
+.footer-txt a:hover { color: #1d6fb8; }
 
 @media (max-width: 600px) {
   .page-header, .tab-row, .armory, .footer-bar { padding-left: 16px; padding-right: 16px; }
@@ -304,29 +304,29 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 /* crumbs */
 .crumbs { font-size: 11.5px; color: #999; margin-bottom: 12px; }
-.crumbs a { color: #2a7bbd; text-decoration: none; }
+.crumbs a { color: #1d6fb8; text-decoration: none; }
 
 /* start + model tiles */
 .plat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .tiles.guns { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .tile { font-family: inherit; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 6px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: border-color 0.12s; }
-.tile:hover:not(:disabled) { border-color: #4a9edd; }
-.tile[aria-pressed="true"] { border-color: #4a9edd; box-shadow: inset 0 0 0 1px #4a9edd; background: #eaf4fc; }
+.tile:hover:not(:disabled) { border-color: #1d6fb8; }
+.tile[aria-pressed="true"] { border-color: #1d6fb8; box-shadow: inset 0 0 0 1px #1d6fb8; background: #eaf4fc; }
 .tile:disabled { opacity: 0.55; cursor: default; }
-.tile .use { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2a7bbd; }
+.tile .use { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1d6fb8; }
 .tile .t { font-weight: 700; font-size: 16px; color: #1a1a1a; }
 .plat .tile .t { font-size: 20px; }
 .tile .facts { font-size: 11.5px; font-weight: 600; color: #333; font-variant-numeric: tabular-nums; }
 .tile .meta { font-size: 11.5px; color: #888; line-height: 1.45; }
 .tile .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; font-size: 11px; color: #999; font-variant-numeric: tabular-nums; }
-.tile .foot b { color: #2a7bbd; }
+.tile .foot b { color: #1d6fb8; }
 .tile.fcu { border-style: dashed; }
-.resume-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border: 0.5px solid #4a9edd; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px; color: #333; }
+.resume-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border: 0.5px solid #1d6fb8; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px; color: #333; }
 .sec-h2 { font-size: 15px; font-weight: 700; margin: 18px 0 10px; color: #1a1a1a; }
 .navrow { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 12px; }
-.navrow a { color: #2a7bbd; font-weight: 700; font-size: 13px; text-decoration: none; }
-.btn-next { font-family: inherit; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 4px; border: 0.5px solid #4a9edd; background: #4a9edd; color: #fff; cursor: pointer; }
-.btn-next:hover { background: #2a7bbd; }
+.navrow a { color: #1d6fb8; font-weight: 700; font-size: 13px; text-decoration: none; }
+.btn-next { font-family: inherit; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 4px; border: 0.5px solid #1d6fb8; background: #1d6fb8; color: #fff; cursor: pointer; }
+.btn-next:hover { background: #175a96; }
 .btn-next:disabled { background: #cfd8e0; border-color: #cfd8e0; cursor: default; }
 
 /* "starting from" bar */
@@ -335,7 +335,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .sb-gun { font-size: 16px; font-weight: 800; color: #1a1a1a; }
 .sb-facts { font-size: 11.5px; color: #888; margin-top: 2px; }
 .sb-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.sb-btn { font-family: inherit; font-size: 11px; font-weight: 700; color: #2a7bbd; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 6px 12px; cursor: pointer; text-decoration: none; }
+.sb-btn { font-family: inherit; font-size: 11px; font-weight: 700; color: #1d6fb8; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 6px 12px; cursor: pointer; text-decoration: none; }
 .sb-btn:hover { background: #eaf4fc; }
 
 /* fit-warnings bar */
@@ -346,23 +346,23 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .fit-bar b { white-space: nowrap; }
 .fit-bar.comp-note { background: #f7f6f3; border-color: #ddd; margin-top: 8px; }
 .fit-bar ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; flex: 1; min-width: 0; }
-.fit-bar a { font-weight: 700; color: #2a7bbd; text-decoration: none; white-space: nowrap; }
+.fit-bar a { font-weight: 700; color: #1d6fb8; text-decoration: none; white-space: nowrap; }
 .sev { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; margin-right: 4px; vertical-align: 1px; }
 .sev.bad { background: #b24a2a; color: #fff; }
 .sev.warn { background: #c08a2e; color: #fff; }
 .sev.info { background: #f0f1f3; color: #555; }
 
 /* build-list rows */
-.slot-choose { display: inline-block; font-size: 11.5px; font-weight: 700; color: #fff; background: #4a9edd; border: 0.5px solid #4a9edd; border-radius: 4px; padding: 7px 12px; text-decoration: none; }
-.slot-choose:hover { background: #2a7bbd; }
-.slot-upgrade { display: inline-block; font-size: 11px; font-weight: 700; color: #2a7bbd; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 5px 12px; text-decoration: none; }
+.slot-choose { display: inline-block; font-size: 11.5px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; border-radius: 4px; padding: 7px 12px; text-decoration: none; }
+.slot-choose:hover { background: #175a96; }
+.slot-upgrade { display: inline-block; font-size: 11px; font-weight: 700; color: #1d6fb8; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 5px 12px; text-decoration: none; }
 .slot-upgrade:hover { background: #eaf4fc; }
 .stock-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #555; }
 .stock-tag { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; background: #f0f1f3; color: #666; padding: 2px 7px; border-radius: 3px; flex-shrink: 0; }
 .stock-incl { font-size: 11px; color: #999; margin-left: auto; white-space: nowrap; }
 .slot-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .cat-link { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #888; text-decoration: none; }
-.cat-link:hover { color: #2a7bbd; }
+.cat-link:hover { color: #1d6fb8; }
 
 /* part page */
 .part-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -381,7 +381,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .ctx-line { font-size: 12px; color: #555; background: #eaf4fc; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; }
 .ctx-line b { color: #1a1a1a; }
 .hidden-note { font-size: 12px; color: #888; padding: 12px 2px; }
-.hidden-note button { background: none; border: 0; color: #2a7bbd; font-weight: 700; padding: 0; cursor: pointer; font-family: inherit; font-size: 12px; }
+.hidden-note button { background: none; border: 0; color: #1d6fb8; font-weight: 700; padding: 0; cursor: pointer; font-family: inherit; font-size: 12px; }
 .part-grid.pg-page { max-height: none; overflow: visible; padding: 0; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); }
 .part-card-spec { font-size: 10.5px; color: #999; }
 .part-card-shop { font-size: 10px; color: #999; }
@@ -392,7 +392,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .cmp-tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 250; background: #0e0f11; color: #fff; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cmp-tray .it { background: #24272b; border-radius: 4px; padding: 5px 8px; font-size: 11.5px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-tray button { font-family: inherit; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
-.cmp-tray .go { background: #4a9edd; color: #fff; border: 0.5px solid #4a9edd; }
+.cmp-tray .go { background: #1d6fb8; color: #fff; border: 0.5px solid #1d6fb8; }
 .cmp-tray .go:disabled { opacity: 0.5; cursor: default; }
 .cmp-tray .clr { background: none; color: #ccc; border: 0.5px solid #555; }
 .cmp-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 260; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow: auto; }
@@ -410,7 +410,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .mobile-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 240; background: #0e0f11; color: #fff; padding: 10px 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; }
 .mobile-bar .mb-total { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mobile-bar .mb-sub { font-size: 10px; opacity: 0.7; }
-.mobile-bar .mb-save { font-family: inherit; font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; border: 0.5px solid #4a9edd; border-radius: 4px; padding: 9px 14px; cursor: pointer; }
+.mobile-bar .mb-save { font-family: inherit; font-size: 12px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; border-radius: 4px; padding: 9px 14px; cursor: pointer; }
 .mobile-bar .mb-btns { display: flex; gap: 6px; }
 .mobile-bar .mb-ghost { background: transparent; border-color: #555; }
 
@@ -424,14 +424,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .share-seg button { flex: 1; border: 0; background: #fff; padding: 7px; font-size: 12px; font-weight: 700; color: #888; cursor: pointer; font-family: inherit; }
 .share-seg button[aria-selected="true"] { background: #1a1a1a; color: #fff; }
 .share-text { display: block; width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.45; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 8px; color: #333; resize: vertical; }
-.share-nudge { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #eaf4fc; border: 0.5px solid #4a9edd; border-radius: 6px; padding: 10px 12px; margin-top: 12px; font-size: 12.5px; line-height: 1.45; }
+.share-nudge { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #eaf4fc; border: 0.5px solid #1d6fb8; border-radius: 6px; padding: 10px 12px; margin-top: 12px; font-size: 12.5px; line-height: 1.45; }
 .share-nudge > div { flex: 1; min-width: 200px; }
-.share-page-link { display: inline-block; margin-top: 12px; font-size: 12.5px; font-weight: 700; color: #2a7bbd; text-decoration: none; }
+.share-page-link { display: inline-block; margin-top: 12px; font-size: 12.5px; font-weight: 700; color: #1d6fb8; text-decoration: none; }
 .auth-box { max-width: 440px; }
 .auth-box p { font-size: 13px; color: #555; line-height: 1.5; margin: 0 0 14px; }
 .auth-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .auth-btns .btn-block { flex: 1; margin-top: 0; }
-.auth-later { background: none; border: 0; color: #2a7bbd; font-weight: 700; font-size: 12.5px; padding: 0; margin-top: 12px; cursor: pointer; font-family: inherit; }
+.auth-later { background: none; border: 0; color: #1d6fb8; font-weight: 700; font-size: 12.5px; padding: 0; margin-top: 12px; cursor: pointer; font-family: inherit; }
 
 @media (max-width: 900px) {
   .part-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1509,7 +1509,7 @@ function renderStart() {
       '<div class="card-title">Start from a guide <span class="card-hint">load a Gunforma build, then make it yours</span></div>' +
       '<div class="guide-start-row" id="guide-start-row"></div>' +
     '</div>' +
-    '<p style="font-size:12px;color:#999;margin-top:16px;">Want a head start? Every <a href="gunforma-gun-guides.html" style="color:#2a7bbd;text-decoration:none;font-weight:700;">Gun Guide</a> has a “Customize this part list” button that opens here with its gun and parts filled in.</p>';
+    '<p style="font-size:12px;color:#999;margin-top:16px;">Want a head start? Every <a href="gunforma-gun-guides.html" style="color:#1d6fb8;text-decoration:none;font-weight:700;">Gun Guide</a> has a “Customize this part list” button that opens here with its gun and parts filled in.</p>';
   el.querySelectorAll('button[data-plat]').forEach(function (btn) {
     btn.addEventListener('click', function () { choosePlatform(btn.dataset.plat); });
   });

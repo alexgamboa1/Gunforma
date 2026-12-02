@@ -128,7 +128,7 @@ function notFound() {
     '<body style="font-family:system-ui,-apple-system,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1a1a1a;">' +
     '<h1 style="font-size:1.25rem;margin:0 0 .5rem;">That retailer link is no longer available</h1>' +
     '<p style="color:#6b6b6b;line-height:1.6;margin:0 0 1.5rem;">It may have been retired since the page you came from was published.</p>' +
-    '<p><a href="/parts" style="color:#2a7bbd;">Browse parts</a></p>' +
+    '<p><a href="/parts" style="color:#1d6fb8;">Browse parts</a></p>' +
     "</body></html>",
     { status: 404, headers: { "content-type": "text/html; charset=UTF-8", "x-go-log": "not-found" } },
   );
