@@ -62,8 +62,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .page-header { max-width: 1240px; margin: 0 auto; padding: 28px 32px 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .page-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
 .page-sub { font-size: 12.5px; color: #666; margin-top: 4px; max-width: 560px; }
-.btn-armory { font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; border: 0.5px solid #4a9edd; padding: 9px 14px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
-.btn-armory:hover { background: #2a7bbd; }
+.btn-armory { font-size: 12px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; padding: 9px 14px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
+.btn-armory:hover { background: #175a96; }
 
 .wrap { max-width: 1240px; margin: 0 auto; padding: 22px 32px 64px; }
 .guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
@@ -74,7 +74,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    photo (4:3, cover, the same #f4f3ee ground); a part with no photo shows
    its colour swatch (js/variant-swatch.js), never an empty box. */
 .gcard { background: #fff; border: 0.5px solid #e5e5e5; border-radius: 6px; overflow: hidden; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; display: flex; flex-direction: column; }
-.gcard:hover { border-color: #4a9edd; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+.gcard:hover { border-color: #1d6fb8; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
 .gthumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px; border-bottom: 0.5px solid #f0efe9; }
 .gthumb { position: relative; aspect-ratio: 4/3; background: #f4f3ee; border-radius: 4px; overflow: hidden; min-width: 0; }
 .gthumb img, .gdetail-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -83,7 +83,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .gmedia { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .gmedia-swatch { display: block; width: 40%; aspect-ratio: 1; max-width: 30px; border-radius: 50%; }
 .gcard-body { padding: 11px 14px 0; }
-.gcard-kicker { font-size: 9.5px; color: #2a7bbd; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.gcard-kicker { font-size: 9.5px; color: #1d6fb8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .gcard-kicker.curated { color: #b06a1a; }
 .gcard-title { font-size: 15px; font-weight: 700; line-height: 1.25; margin-top: 2px; }
 .gcard-partsline { font-size: 10.5px; color: #999; line-height: 1.45; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -97,7 +97,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
    thumbnails, and the grouped parts list below carries the detail. */
 .gcard.open .gthumbs { grid-template-columns: repeat(6, 1fr); max-width: 640px; }
 .gdetail { border-top: 0.5px solid #f0efe9; padding: 12px 14px 14px; }
-.gdetail-group { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2a7bbd; padding: 10px 0 2px; }
+.gdetail-group { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1d6fb8; padding: 10px 0 2px; }
 .gdetail-group:first-child { padding-top: 0; }
 .gdetail-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 0.5px solid #f6f5f0; }
 .gdetail-row:last-child { border-bottom: none; }
@@ -105,7 +105,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .gdetail-cat { flex-shrink: 0; width: 110px; font-size: 9.5px; color: #999; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .gdetail-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: #1a1a1a; }
 .gdetail-name a { color: inherit; text-decoration: none; }
-.gdetail-name a:hover { color: #2a7bbd; text-decoration: underline; }
+.gdetail-name a:hover { color: #1d6fb8; text-decoration: underline; }
 .gdetail-variant { font-size: 11px; color: #888; font-weight: 500; }
 .gdetail-disc { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a3b12; background: #fff4ec; border: 0.5px solid #f0c9ad; border-radius: 3px; padding: 1px 6px; vertical-align: 1px; }
 .gdetail-price { flex-shrink: 0; font-size: 12px; font-weight: 700; color: #1a1a1a; }
@@ -124,7 +124,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .part-affiliate-btn:hover { background: #175a96; }
 .part-affiliate-range { font-size: 11px; color: #666; font-weight: 500; margin-left: 6px; }
 .part-affiliate-options { border-top: 0.5px solid #eee; padding: 0; margin-top: 4px; }
-.part-affiliate-options-summary { list-style: none; cursor: pointer; padding: 10px 4px; font-size: 11px; color: #2a7bbd; font-weight: 600; user-select: none; }
+.part-affiliate-options-summary { list-style: none; cursor: pointer; padding: 10px 4px; font-size: 11px; color: #1d6fb8; font-weight: 600; user-select: none; }
 .part-affiliate-options-summary::-webkit-details-marker { display: none; }
 .part-affiliate-options-summary::after { content: ' ▾'; }
 .part-affiliate-options[open] .part-affiliate-options-summary::after { content: ' ▴'; }
@@ -144,18 +144,18 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .gdetail-total { margin-top: 10px; padding-top: 10px; border-top: 0.5px solid #e8e6df; font-size: 12.5px; color: #444; }
 .gdetail-total strong { font-size: 14px; color: #1a1a1a; }
 .gdetail-disclosure { font-size: 10px; color: #a8a5a0; padding: 6px 0 0; }
-.gdetail-start { display: inline-block; margin: 10px 10px 0 0; font-size: 11px; font-weight: 700; color: #fff; background: #2a7bbd; border: 0.5px solid #2a7bbd; border-radius: 4px; padding: 7px 12px; text-decoration: none; }
-.gdetail-start:hover { background: #1e63a0; }
-.gdetail-share { margin: 10px 10px 0 0; font-family: inherit; font-size: 11px; font-weight: 700; color: #2a7bbd; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+.gdetail-start { display: inline-block; margin: 10px 10px 0 0; font-size: 11px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; border-radius: 4px; padding: 7px 12px; text-decoration: none; }
+.gdetail-start:hover { background: #175a96; }
+.gdetail-share { margin: 10px 10px 0 0; font-family: inherit; font-size: 11px; font-weight: 700; color: #1d6fb8; background: #fff; border: 0.5px solid #a7cdec; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
 .gdetail-share:hover { background: #eaf4fc; }
 .gcard-title a { color: inherit; text-decoration: none; }
-.gcard-title a:hover { color: #2a7bbd; text-decoration: underline; }
+.gcard-title a:hover { color: #1d6fb8; text-decoration: underline; }
 .gdetail-close { margin-top: 10px; font-family: inherit; font-size: 11px; font-weight: 700; color: #888; background: none; border: 0.5px solid #d5d3ca; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
 .gdetail-close:hover { color: #1a1a1a; border-color: #b9b6aa; }
 
 /* EDIT / DELETE — shown only to admins. */
 .gcard-actions { display: flex; gap: 6px; padding: 0 14px 12px; }
-.gact { font-family: inherit; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 4px; border: 0.5px solid #a7cdec; background: #fff; color: #2a7bbd; cursor: pointer; text-decoration: none; }
+.gact { font-family: inherit; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 4px; border: 0.5px solid #a7cdec; background: #fff; color: #1d6fb8; cursor: pointer; text-decoration: none; }
 .gact:hover { background: #eaf4fc; }
 .gact.danger { color: #b24a2a; border-color: #f3bfae; }
 .gact.danger:hover { background: #fdeae4; }
@@ -173,13 +173,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 .empty { text-align: center; padding: 60px 16px; color: #999; font-size: 12.5px; }
 .empty-title { font-size: 15px; font-weight: 700; color: #555; margin-bottom: 4px; }
-.empty a { color: #2a7bbd; font-weight: 700; text-decoration: none; }
+.empty a { color: #1d6fb8; font-weight: 700; text-decoration: none; }
 
 /* FOOTER */
 .footer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; max-width: 1240px; margin: 0 auto; padding: 18px 32px 28px; border-top: 0.5px solid #e5e5e5; }
 .footer-txt { font-size: 11px; color: #999; }
 .footer-txt a { color: #888; text-decoration: none; }
-.footer-txt a:hover { color: #2a7bbd; }
+.footer-txt a:hover { color: #1d6fb8; }
 
 @media (max-width: 600px) {
   .page-header, .wrap, .footer-bar { padding-left: 16px; padding-right: 16px; }

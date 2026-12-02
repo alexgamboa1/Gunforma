@@ -161,7 +161,7 @@ export function layoutCss() {
 '.breadcrumb { max-width: 860px; margin: 18px auto 0; padding: 0 24px; font-size: 12px; color: #888; }' +
 '.breadcrumb a { color: #888; text-decoration: none; }' +
 '.page { max-width: 860px; margin: 0 auto; padding: 10px 24px 64px; }' +
-'.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #4a9edd; font-weight: 700; margin: 14px 0 6px; }'  +
+'.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #1d6fb8; font-weight: 700; margin: 14px 0 6px; }'  +
 '.footer-bar { max-width: 860px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; border-top: 0.5px solid #e5e5e5; font-size: 11px; color: #999; }' +
 '.footer-bar a { color: #999; }'
   );
