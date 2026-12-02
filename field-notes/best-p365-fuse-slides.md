@@ -170,30 +170,18 @@ trigger=mcarbo-short-stroke-flat-p365
 ::faq
 Q: How long is a P365 FUSE slide?
 A: Every P365 FUSE slide in the Gunforma catalog is 4.3". It takes a 4.3" FUSE barrel and the P365-FUSE recoil spring assembly.
-Q: Will a P365 FUSE slide fit a P365 XL frame?
-A: Yes. Every P365 FUSE slide in the Gunforma catalog fits the P365 X/XL grip, extending past the front of it, with a 4.3" FUSE barrel and the P365-FUSE recoil spring assembly.
+Q: Will a P365 FUSE slide fit a P365 or P365 XL frame?
+A: Yes. All 12 P365 FUSE slides in the Gunforma catalog fit the original P365 grip and the P365 X/XL grip, extending past the front of each, with a 4.3" FUSE barrel and the P365-FUSE recoil spring assembly.
 Q: Will a P365 FUSE slide fit an XMacro frame?
 A: Yes. It extends past the XMacro grip, the same way the factory P365 FUSE slide does, because the factory FUSE ships on the XMacro-size grip.
-Q: Will a P365 FUSE slide fit a standard P365 frame?
-A: Yes. All 12 fit the original P365 grip, extending past it, with a 4.3" FUSE barrel and the P365-FUSE recoil spring assembly.
 Q: Which P365 FUSE slides take a threaded barrel?
 A: Seven: the True Precision P365-FUSE, the Norsso Barracuda, Rail and Reptile EDC, and the Fdez Werx 365RS, ACCS and P365 FUSE 4.3". The other five take their matched ported barrel or a flush 4.3" FUSE barrel.
 Q: P365 XL slide vs FUSE slide: what changes?
 A: The XL slide is 3.7" and takes a 3.7" barrel and the XL-length spring; the FUSE slide is 4.3" and takes a 4.3" barrel and the P365-FUSE recoil spring assembly. Both fit the same P365 FCU.
-Q: Does a P365 FUSE slide come with a barrel?
-A: The Arc Division Reactor 365F ships as a slide and barrel kit. The other eleven take a 4.3" FUSE barrel bought separately.
-Q: Is a P365 FUSE slide sold as a complete assembly?
-A: Aftermarket P365 FUSE slides are generally sold without internals, so plan on moving your factory internals over or buying an internals kit. Arc Division states the Reactor 365F kit doesn't include an internal parts kit.
+Q: Does a P365 FUSE slide come with a barrel and internals?
+A: The Arc Division Reactor 365F ships as a slide and barrel kit; the other eleven take a 4.3" FUSE barrel bought separately. Aftermarket P365 FUSE slides are generally sold without internals, so plan on moving your factory internals over or buying an internals kit, and Arc Division states the Reactor 365F kit doesn't include an internal parts kit.
 Q: What optic cut does a P365 FUSE slide have?
 A: All 12 P365 FUSE slides in the Gunforma catalog come with an RMSc cut, which takes Shield RMSc and Holosun K-series optics directly. The three Fdez Werx slides are also offered with a SIG-LOC Compact cut.
 Q: Do these slides work on a P365 FUSE Comp?
 A: Yes, with a 4.3" FUSE barrel and the P365-FUSE recoil spring assembly. The FUSE Comp's stock barrel is 3.7", and these 12 slides take 4.3" barrels.
 ::
-
-```registry-row
-{ slug: 'best-p365-fuse-slides', published: '2026-11-25', updated: '2026-11-25', draft: true,
-  tags: ['p365', 'p365-fuse', 'slides'],
-  changelog: [
-    '2026-11-25: first published',
-  ] },
-```

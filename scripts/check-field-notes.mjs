@@ -164,6 +164,17 @@ for (const a of FIELD_NOTES) {
   const { meta, body } = parseFrontMatter(src);
   const before = failures;
 
+  // A ```registry-row``` block is the skill's hand-off to the registry: it
+  // belongs in _field-notes-meta.mjs, never in the committed note, where it
+  // renders as a visible code block at the bottom of the page (it shipped
+  // that way on the FUSE slides draft preview, 2026-12-01). Checked here and
+  // not in the shared lint: the admin editor lints a pasted draft WITH the
+  // block and strips it on save.
+  {
+    const k = String(src).split('\n').findIndex((l) => /^```+\s*registry-row\b/.test(l));
+    if (k !== -1) fail(id + ':' + (k + 1) + ': a fenced registry-row block in the note body — it renders as code on the page; move the row to _field-notes-meta.mjs and delete the block');
+  }
+
   // The per-article checks that need only the article text live in ONE
   // module, shared with the admin editor (scripts/field-notes-lint.mjs):
   // front matter, the typed-$ ban, retailer and unreachable links, directive

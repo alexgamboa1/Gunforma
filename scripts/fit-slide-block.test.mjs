@@ -264,3 +264,9 @@ test('the slide fixture carries every FUSE slide the draft groups, with one shar
   const diff = FIX.diffSlideFits({ a: { p365: 'x' } }, { a: { p365: 'y' }, b: {} });
   assert.equal(diff.length, 2);
 });
+
+test('the guard fails a fenced registry-row block left in a note body', async () => {
+  const r = await guardWith((s) => s + "\n```registry-row\n{ slug: 'best-p365-fuse-slides', draft: true }\n```\n");
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /a fenced registry-row block in the note body/);
+});
