@@ -189,10 +189,20 @@ setting — whether Supabase exposes a separate recovery expiry was **not** conf
 Revisit after launch; if it is separable, put recovery back to 3600.
 
 All three templates state the expiry in their copy. **Change the setting, change the
-copy** — and the copy is in four more places than the templates: the "Reset link sent"
+copy** — and the copy is in one more place than the templates: the "Reset link sent"
 note on `gunforma-signin.html` (it read "1 hour" for five days after the setting was
-raised), the expired screen on `gunforma-claim.html`, and the `--resend` messages in
-`scripts/launch-invites.js` and `supabase/functions/launch-invite`.
+raised).
+
+**The launch invite does not follow this setting.** Since #180, `launch-invite` mints
+its own claim token and writes `claim_invites.expires_at = now + 7 days`
+(`SEVEN_DAYS_MS`, in `launch-invite` and `resend-claim`); `redeem-claim` trades it for
+a fresh magic link on each click, so the 24h OTP only has to survive the redirect. The
+token is reusable until claimed or expired. Everything that states the invite's
+lifetime says 7 days and follows `SEVEN_DAYS_MS`, not this setting: the expired screen
+on `gunforma-claim.html`, the invite email's fine print (`_shared/email.ts`), and
+`scripts/launch-invites.js`. Read back from `claim_invites` on 2026-12-02: every row's
+`expires_at - last_sent_at` is exactly 7 days. `scripts/invite-email-template.html`
+is `invite-builder`'s mailer template and really is 24 hours.
 
 ### Redirect URLs (Authentication → URL Configuration)
 
