@@ -105,15 +105,15 @@ const PHOTOS_CSS = `
    stretching them back into portraits. */
 .photo-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px; align-items: center; }
 .photo-slot { background: #fafaf8; border: 1px dashed #d9d6cc; border-radius: 6px; aspect-ratio: 1/1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: all 0.15s; text-align: center; padding: 8px; position: relative; overflow: hidden; }
-.photo-slot:hover { border-color: #4a9edd; background: #f0f6fc; }
+.photo-slot:hover { border-color: #1d6fb8; background: #f0f6fc; }
 /* The slot is the control now — see .photo-slot-hint — so it is in the tab
    order and has to show where focus is. */
-.photo-slot:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; }
-.photo-slot.filled { border-style: solid; border-color: #4a9edd; background: #eaf4fc; }
+.photo-slot:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
+.photo-slot.filled { border-style: solid; border-color: #1d6fb8; background: #eaf4fc; }
 .photo-slot.uploading { border-style: solid; border-color: #f9b860; background: #fef3e2; cursor: default; }
 .photo-slot.error { border-style: solid; border-color: #e25c3a; background: #fde8e2; }
 .photo-slot-icon { font-size: 20px; color: #ccc; position: relative; z-index: 1; }
-.photo-slot.filled .photo-slot-icon { color: #2a7bbd; }
+.photo-slot.filled .photo-slot-icon { color: #1d6fb8; }
 .photo-slot-label { font-size: 10px; color: #999; position: relative; z-index: 1; }
 .photo-slot.filled .photo-slot-label { color: #1d6fb8; font-weight: 700; }
 .photo-slot-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
@@ -169,7 +169,7 @@ const PHOTOS_CSS = `
 .photo-preview-btn:hover { filter: brightness(1.05); }
 .photo-preview-btn.danger { color: #c25d3a; border-color: #e6c3b6; }
 .photo-preview-btn.danger:hover { background: #fdf0ec; }
-.photo-preview-btn.primary { background: #4a9edd; color: #fff; border-color: #4a9edd; margin-left: auto; }
+.photo-preview-btn.primary { background: #1d6fb8; color: #fff; border-color: #1d6fb8; margin-left: auto; }
 
 @media (max-width: 640px) {
   .photo-preview { padding: 0; }

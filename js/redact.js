@@ -121,7 +121,7 @@ const REDACT_CSS = `
 .redact-btn:not(:disabled):hover { filter: brightness(1.08); }
 .redact-btn.ghost   { background: #fff; color: #444;      border-color: #d9d6cc; }
 .redact-btn.skip    { background: transparent; color: #888; border-color: transparent; text-decoration: underline; }
-.redact-btn.primary { background: #4a9edd; color: #fff;   border-color: #4a9edd; }
+.redact-btn.primary { background: #1d6fb8; color: #fff;   border-color: #1d6fb8; }
 .redact-btn.primary:disabled { background: #d9e6f2; color: #6a97be; border-color: #d9e6f2; }
 
 /* Tool segmented toggle — Brush (default) / Outline. Same visual pattern
@@ -134,7 +134,7 @@ const REDACT_CSS = `
 }
 .redact-shape-toggle button:last-child { border-right: none; }
 .redact-shape-toggle button:hover:not(.active) { background: #fafaf8; color: #1a1a1a; }
-.redact-shape-toggle button.active { background: #4a9edd; color: #fff; }
+.redact-shape-toggle button.active { background: #1d6fb8; color: #fff; }
 
 /* Zoom cluster: − / percent / + / Fit. Percent is relative to fit-to-screen,
    so 100% always means "the whole photo is visible". */

@@ -357,7 +357,7 @@ export function miniCardsCss() {
   return (
     '.bcard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }' +
     '.bcard { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: #1a1a1a; border: 0.5px solid #e5e5e5; border-radius: 8px; background: #fff; overflow: hidden; }' +
-    '.bcard:hover { border-color: #4a9edd; }' +
+    '.bcard:hover { border-color: #1d6fb8; }' +
     '.bcard-img { display: block; aspect-ratio: 4/3; background: #f4f3ee; overflow: hidden; }' +
     '.bcard-img img { width: 100%; height: 100%; object-fit: cover; display: block; }' +
     '.bcard-nophoto { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 11px; color: #b8b5ac; letter-spacing: 0.06em; }' +

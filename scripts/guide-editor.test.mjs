@@ -1106,7 +1106,7 @@ test('tabs: the Armory carries the Gun Guides tab bar, and no My Armory button o
   assert.doesNotMatch(html, /my-armory-btn|id="my-armory"/, 'the old button and panel are gone');
   // The same tab bar as Gun Guides had: the values that make it look the same.
   assert.match(html, /\.tab-btn \{[^}]*font-size: 12px; font-weight: 700; letter-spacing: 0\.06em; text-transform: uppercase;/);
-  assert.match(html, /\.tab-btn\.active \{ color: #1a1a1a; border-bottom-color: #4a9edd; \}/);
+  assert.match(html, /\.tab-btn\.active \{ color: #1a1a1a; border-bottom-color: #1d6fb8; \}/);
   const profile = read('gunforma-profile.html');
   assert.match(profile, /href="gunforma-armory\.html#my-builds">Open in the Armory →/);
   assert.match(profile, /href="gunforma-armory\.html#saved-parts">Open in the Armory →/);

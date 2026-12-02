@@ -1017,7 +1017,7 @@
 .category-group-progress { display: flex; align-items: center; gap: 9px; }
 .category-group-segs { display: flex; gap: 3px; }
 .category-group-seg { width: 18px; height: 5px; border-radius: 3px; background: #e4e3de; }
-.category-group-seg.on { background: #4a9edd; }
+.category-group-seg.on { background: #1d6fb8; }
 /* tabular-nums so the tally does not jiggle as the first digit changes. */
 .category-group-tally { font-size: 11px; font-weight: 600; color: #999; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .category-group-tally b { font-weight: 700; }
@@ -1026,15 +1026,15 @@
 
 /* Category row — closed state */
 .category-block { border: 0.5px solid #e8e8e8; border-radius: 8px; overflow: hidden; transition: box-shadow 0.2s; }
-.category-block.open { box-shadow: 0 4px 20px rgba(0,0,0,0.08); border-color: #4a9edd; }
+.category-block.open { box-shadow: 0 4px 20px rgba(0,0,0,0.08); border-color: #1d6fb8; }
 .category-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; background: #fafaf8; cursor: pointer; user-select: none; transition: background 0.15s; }
 .category-block.open .category-head { background: #0e0f11; }
 .category-name-wrap { display: flex; align-items: center; gap: 10px; }
 .category-icon { font-size: 16px; width: 28px; text-align: center; }
 .category-name { font-size: 13px; font-weight: 700; color: #1a1a1a; transition: color 0.15s; }
 .category-block.open .category-name { color: #e8e6e1; }
-.category-added-count { font-size: 10px; background: #4a9edd; color: #fff; padding: 2px 8px; border-radius: 20px; font-weight: 700; }
-.category-toggle { font-size: 11px; color: #2a7bbd; font-weight: 700; font-family: inherit; background: none; border: 0.5px solid #a7cdec; padding: 5px 12px; border-radius: 4px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.category-added-count { font-size: 10px; background: #1d6fb8; color: #fff; padding: 2px 8px; border-radius: 20px; font-weight: 700; }
+.category-toggle { font-size: 11px; color: #1d6fb8; font-weight: 700; font-family: inherit; background: none; border: 0.5px solid #a7cdec; padding: 5px 12px; border-radius: 4px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
 .category-block.open .category-toggle { color: #6fb4e8; border-color: #3a3b3e; background: rgba(255,255,255,0.06); }
 
 /* Selected parts — one card per added part.
@@ -1054,7 +1054,7 @@
 .selected-part-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 6px; box-sizing: border-box; background: #fff; display: block; }
 .selected-part-thumb-label { font-size: 9px; color: #bbb; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; padding: 4px; }
 .selected-part-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.selected-part-brand { font-size: 9px; color: #2a7bbd; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.selected-part-brand { font-size: 9px; color: #1d6fb8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .selected-part-name { font-size: 13px; font-weight: 700; line-height: 1.3; color: #1a1a1a; }
 .selected-part-price { font-size: 12px; font-weight: 700; color: #1a1a1a; }
 /* The picked colour. Quiet, like the meta around it — it confirms the pick,
@@ -1070,19 +1070,19 @@
 .selected-part-variant { width: 100%; margin-top: 3px; font-family: inherit; font-size: 11px; color: #1a1a1a; background: #fff; border: 0.5px solid #e5e2d8; border-radius: 4px; padding: 4px 7px; box-sizing: border-box; }
 .selected-part-variant::placeholder { color: #b8b5ac; }
 .selected-part-variant:hover { border-color: #d5d3ca; }
-.selected-part-variant:focus { outline: none; border-color: #4a9edd; }
+.selected-part-variant:focus { outline: none; border-color: #1d6fb8; }
 /* Part details. The button is one quiet line; the box is a small textarea
    with a running count, because 280 characters is a real limit. */
-.selected-part-details-add { align-self: flex-start; margin-top: 4px; background: none; border: 0; padding: 2px 0; font-family: inherit; font-size: 11px; font-weight: 700; color: #2a7bbd; cursor: pointer; text-align: left; }
+.selected-part-details-add { align-self: flex-start; margin-top: 4px; background: none; border: 0; padding: 2px 0; font-family: inherit; font-size: 11px; font-weight: 700; color: #1d6fb8; cursor: pointer; text-align: left; }
 .selected-part-details-add span { font-weight: 400; color: #999; margin-left: 4px; }
 .selected-part-details-add:hover { text-decoration: underline; }
-.selected-part-details-add:focus-visible { outline: 2px solid #4a9edd; outline-offset: 2px; border-radius: 3px; }
+.selected-part-details-add:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; border-radius: 3px; }
 .selected-part-details { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; }
 .selected-part-details-label { display: flex; justify-content: space-between; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #666; }
 .selected-part-details-count { font-weight: 400; letter-spacing: 0; color: #aaa; font-variant-numeric: tabular-nums; text-transform: none; }
 .selected-part-details-input { width: 100%; font-family: inherit; font-size: 12px; line-height: 1.45; color: #1a1a1a; background: #fff; border: 0.5px solid #e5e2d8; border-radius: 4px; padding: 6px 8px; box-sizing: border-box; resize: vertical; min-height: 44px; }
 .selected-part-details-input::placeholder { color: #b8b5ac; }
-.selected-part-details-input:focus { outline: none; border-color: #4a9edd; }
+.selected-part-details-input:focus { outline: none; border-color: #1d6fb8; }
 .selected-part-pending { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600; color: #8a6d3b; }
 .selected-part-dot { width: 8px; height: 8px; border-radius: 50%; background: #f9b860; flex-shrink: 0; }
 .selected-part-remove { flex-shrink: 0; align-self: center; background: none; border: 0.5px solid #e5e2d8; border-radius: 4px; cursor: pointer; color: #888; font-size: 11px; font-weight: 700; padding: 6px 12px; font-family: inherit; transition: all 0.15s; }
@@ -1096,13 +1096,13 @@
 .picker-toolbar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 0.5px solid #e5e5e5; background: #fff; }
 .picker-search-wrap { flex: 1; }
 .picker-search { width: 100%; font-size: 13px; padding: 8px 10px; border: 0.5px solid #e5e5e5; border-radius: 6px; font-family: inherit; background: #fafaf8; }
-.picker-search:focus { outline: none; border-color: #4a9edd; background: #fff; }
+.picker-search:focus { outline: none; border-color: #1d6fb8; background: #fff; }
 .picker-count { font-size: 11px; color: #999; white-space: nowrap; }
 
 /* Part cards grid */
 .part-cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 14px 16px; }
 .part-card { background: #fff; border: 0.5px solid #e5e5e5; border-radius: 8px; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; display: flex; flex-direction: column; }
-.part-card:hover { border-color: #4a9edd; box-shadow: 0 2px 12px rgba(74,158,221,0.1); }
+.part-card:hover { border-color: #1d6fb8; box-shadow: 0 2px 12px rgba(74,158,221,0.1); }
 .part-card.added { border-color: #22a06b; background: #f6fdf9; }
 
 /* 4:3, not 1:1. The fit is contain, so the BOX ratio only has to be close to
@@ -1128,7 +1128,7 @@
 
 .part-card-body { padding: 10px 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .part-disc { display: inline-block; align-self: flex-start; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a3b12; background: #fff4ec; border: 0.5px solid #f0c9ad; border-radius: 3px; padding: 2px 6px; margin: 3px 0 2px; }
-.part-card-brand { font-size: 9px; color: #2a7bbd; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.part-card-brand { font-size: 9px; color: #1d6fb8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .part-card-name { font-size: 13px; font-weight: 700; line-height: 1.3; color: #1a1a1a; }
 .part-card-desc { font-size: 11px; color: #777; line-height: 1.5; flex: 1; }
 
@@ -1137,15 +1137,15 @@
 /* nowrap: at 390px the two columns are ~116px, and without it "+ Add"
    breaks across two lines inside the button. */
 .part-card-add { font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-family: inherit; border: none; transition: all 0.15s; letter-spacing: 0.04em; white-space: nowrap; }
-.part-card-add.add    { background: #4a9edd; color: #fff; }
-.part-card-add.add:hover { background: #2a7bbd; }
+.part-card-add.add    { background: #1d6fb8; color: #fff; }
+.part-card-add.add:hover { background: #175a96; }
 .part-card-add.remove { background: #f4f3ee; color: #888; border: 0.5px solid #e5e2d8; }
 .part-card-add.remove:hover { background: #fde8e2; color: #c25d3a; border-color: #f9c4b6; }
 
 /* Empty + custom form */
 .picker-empty-state { text-align: center; padding: 28px 20px; color: #bbb; font-size: 12px; }
 .custom-part-section { border-top: 0.5px solid #e5e5e5; padding: 14px 16px; background: #fff; }
-.custom-part-toggle { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #2a7bbd; font-weight: 700; cursor: pointer; background: none; border: none; font-family: inherit; padding: 0; }
+.custom-part-toggle { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1d6fb8; font-weight: 700; cursor: pointer; background: none; border: none; font-family: inherit; padding: 0; }
 .custom-part-toggle:hover { text-decoration: underline; }
 .custom-part-toggle-icon { font-size: 14px; transition: transform 0.15s; }
 .custom-part-toggle-icon.open { transform: rotate(45deg); }
@@ -1157,7 +1157,7 @@
 .custom-details-input { resize: vertical; min-height: 44px; line-height: 1.45; box-sizing: border-box; }
 .custom-part-note { font-size: 10px; color: #999; line-height: 1.6; margin-bottom: 10px; }
 .custom-part-submit { font-size: 11px; color: #fff; background: #1a1a1a; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 700; text-transform: uppercase; font-family: inherit; letter-spacing: 0.04em; }
-.custom-part-submit:hover { background: #4a9edd; }
+.custom-part-submit:hover { background: #1d6fb8; }
 
 /* One full-width card on phones, two everywhere else.
    #81 removed the collapse entirely on the strength of a comment claiming two
@@ -1241,9 +1241,9 @@
    the same shape is reused by the build page's "See other options" panel. */
 .variant-step { padding: 4px 0 2px; }
 .variant-step-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 12px; border-bottom: 0.5px solid #e8e8e8; margin-bottom: 8px; }
-.variant-step-back { background: none; border: 0; padding: 4px 6px; margin-left: -6px; font: inherit; font-size: 11px; font-weight: 600; color: #4a9edd; cursor: pointer; border-radius: 4px; }
+.variant-step-back { background: none; border: 0; padding: 4px 6px; margin-left: -6px; font: inherit; font-size: 11px; font-weight: 600; color: #1d6fb8; cursor: pointer; border-radius: 4px; }
 .variant-step-back:hover { background: #f2f8fd; }
-.variant-step-back:focus-visible { outline: 2px solid #4a9edd; outline-offset: 1px; }
+.variant-step-back:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 1px; }
 .variant-step-title { flex: 1; min-width: 0; }
 .variant-step-brand { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a8a5a0; }
 .variant-step-name { display: block; font-size: 12.5px; font-weight: 600; color: #1a1a1a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1254,8 +1254,8 @@
 /* A row is a button: the whole thing is the target, so there is no small
    "add" link to miss on a phone. */
 .variant-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; background: #fff; border: 0.5px solid #e8e8e8; border-radius: 6px; cursor: pointer; text-align: left; font: inherit; transition: border-color 0.12s, background 0.12s; }
-.variant-row:hover { border-color: #4a9edd; background: #fbfdff; }
-.variant-row:focus-visible { outline: 2px solid #4a9edd; outline-offset: 1px; }
+.variant-row:hover { border-color: #1d6fb8; background: #fbfdff; }
+.variant-row:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 1px; }
 
 /* The media slot. object-fit: contain, never cover — a catalog shot on white
    identifies the part, and cropping hides the thing being chosen by. Build
@@ -1272,7 +1272,7 @@
 .variant-row-std { font-size: 9px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #6b6b6b; }
 .variant-row-price { font-size: 12px; font-weight: 700; color: #1a1a1a; white-space: nowrap; }
 .variant-row-msrp { font-size: 8.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #6b6b6b; background: #f2f1ee; border: 0.5px solid #d8d5cd; border-radius: 3px; padding: 1px 3px; margin-left: 4px; vertical-align: 1px; }
-.variant-row-go { font-size: 11px; font-weight: 700; color: #4a9edd; white-space: nowrap; }
+.variant-row-go { font-size: 11px; font-weight: 700; color: #1d6fb8; white-space: nowrap; }
 
 @media (max-width: 560px) {
   .variant-step-count { display: none; }
@@ -1290,14 +1290,14 @@
 .custom-suggest-foot { font-size: 10.5px; color: #6b8299; line-height: 1.5; margin-top: 7px; }
 .match-row { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 6px 8px; margin-top: 5px; background: #fff; border: 0.5px solid #dbe6f0; border-radius: 5px; font-family: inherit; font-size: 12px; color: #1a1a1a; text-align: left; }
 button.match-row { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
-button.match-row:hover, button.match-row:focus-visible { border-color: #4a9edd; background: #f7fbff; outline: none; }
+button.match-row:hover, button.match-row:focus-visible { border-color: #1d6fb8; background: #f7fbff; outline: none; }
 .match-thumb { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 4px; background: #f1f0ea; overflow: hidden; }
 .match-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 /* min-width: 0 or a long catalog name refuses to shrink and pushes the
    button out of the row — the sidebar is 300px wide. */
 .match-name { flex: 1 1 auto; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
-.match-go { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #2a7bbd; white-space: nowrap; }
-.match-use { flex: 0 0 auto; font-family: inherit; font-size: 11px; font-weight: 700; color: #fff; background: #2a7bbd; border: none; border-radius: 4px; padding: 6px 9px; cursor: pointer; white-space: nowrap; }
+.match-go { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #1d6fb8; white-space: nowrap; }
+.match-use { flex: 0 0 auto; font-family: inherit; font-size: 11px; font-weight: 700; color: #fff; background: #1d6fb8; border: none; border-radius: 4px; padding: 6px 9px; cursor: pointer; white-space: nowrap; }
 .match-use:hover { background: #1c5f96; }
 
 .unlinked-nudge { margin-bottom: 12px; padding: 12px; background: #f3f8fd; border: 0.5px solid #cfe2f3; border-radius: 6px; }

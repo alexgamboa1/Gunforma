@@ -226,10 +226,10 @@ function renderPage(allProducts) {
 '.nav-btn.cta { color: #4a9edd; border-color: #4a9edd; }' +
 '.page { max-width: 900px; margin: 0 auto; padding: 28px 24px 64px; }' +
 '.intro { margin-bottom: 22px; }' +
-'.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #4a9edd; font-weight: 700; margin-bottom: 6px; }' +
+'.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #1d6fb8; font-weight: 700; margin-bottom: 6px; }' +
 'h1 { font-size: 26px; line-height: 1.25; margin-bottom: 8px; }' +
 '.sub { font-size: 13px; color: #666; line-height: 1.5; }' +
-'.sub a { color: #4a9edd; }' +
+'.sub a { color: #1d6fb8; }' +
 '.jump-nav { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 20px 0 28px; padding: 14px; background: #fff; border: 0.5px solid #e5e5e5; border-radius: 8px; }' +
 '.jump-link { font-size: 12px; color: #345; text-decoration: none; background: #eef2f6; padding: 4px 10px; border-radius: 20px; }' +
 // scroll-margin-top = the sticky .nav's height (52px, the same at every
@@ -244,7 +244,7 @@ function renderPage(allProducts) {
 '.category ul { list-style: none; }' +
 '.category li { font-size: 13px; padding: 6px 0; border-bottom: 0.5px solid #f2f2f2; }' +
 '.category a { color: #1a1a1a; text-decoration: none; }' +
-'.category a:hover { color: #4a9edd; }' +
+'.category a:hover { color: #1d6fb8; }' +
 '.footer-bar { max-width: 900px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; border-top: 0.5px solid #e5e5e5; font-size: 11px; color: #999; }' +
 '.footer-bar a { color: #999; }' +
 '.nav-toggle { display: block; background: none; border: 0; padding: 8px; margin: 0 -8px 0 0; cursor: pointer; }' +
