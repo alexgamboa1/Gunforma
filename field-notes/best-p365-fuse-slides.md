@@ -4,7 +4,6 @@ description: 'Every aftermarket P365 FUSE slide in the Gunforma catalog: 12 slid
 type: roundup
 category: Slides
 author: "Alex Gamboa"
-draft: true
 ---
 
 Gunforma lists 12 aftermarket P365 FUSE slides from Arc Division, Fdez Werx, Norsso and True Precision. Each is a 4.3" slide for a 4.3" barrel and the P365-FUSE recoil spring. The barrel sets them apart: seven take a threaded barrel, the four Norsso C-Port and E Port slides take a matched ported barrel, and one kit ships with its own.
