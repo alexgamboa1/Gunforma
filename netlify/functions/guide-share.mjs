@@ -550,7 +550,7 @@ function guideCss() {
     '.pr-at strong { color: #444; }' +
     '.pr-stock { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; padding: 2px 7px; border-radius: 20px; color: #2f7a3d; background: #eaf5ec; border: 0.5px solid #b7dcbe; }' +
     '.buy-btn { margin-left: auto; display: inline-block; padding: 7px 12px; border-radius: 6px; background: #1a1a1a; color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }' +
-    '.buy-btn:hover { background: #4a9edd; }' +
+    '.buy-btn:hover { background: #1d6fb8; }' +
     '.total { font-size: 14px; color: #444; padding-top: 12px; border-top: 0.5px solid #e5e5e5; }' +
     '.total strong { font-size: 16px; color: #1a1a1a; }' +
     '.disclosure { font-size: 11.5px; color: #888; margin: 8px 0 0; line-height: 1.5; }' +

@@ -565,7 +565,7 @@ function hubCss() {
     '.mag-buy { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }' +
     '.mag-price { font-size: 13.5px; font-weight: 700; color: #1a1a1a; }' +
     '.buy-btn { display: inline-block; padding: 8px 14px; border-radius: 7px; background: #1a1a1a; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }' +
-    '.buy-btn:hover { background: #4a9edd; }' +
+    '.buy-btn:hover { background: #1d6fb8; }' +
     '.mag-nofit { font-size: 13px; line-height: 1.6; color: #333; margin: 10px 0; }' +
     '.mag-nofit strong { color: #8a3b12; }' +
     '.mag-nofit a { color: #4a9edd; text-decoration: none; }' +
