@@ -66,6 +66,7 @@ import { displayProductName } from './_display-name.mjs';
 // places, on purpose".
 import { buildPath } from './_build-url.mjs';
 import { ANALYTICS_SNIPPET } from './_analytics.mjs';
+import { BUY_BTN_CSS } from './_buy-button.mjs';
 import { pgRows as pgGet, unavailable } from './_pg.mjs';
 // The P365 slide-on-grip rule — js/slide-fit.js itself, read and evaluated,
 // never copied. See _slide-fit.mjs.
@@ -1454,8 +1455,7 @@ function renderPage({ product, specs, categorySegment, categoryPlural, categoryS
 '.variant-label { font-size: 13px; font-weight: 700; }' +
 '.variant-sub { font-size: 12px; color: #666; }' +
 '.stock.in { color: #1e7d32; margin-left: 6px; } .stock.out { color: #b23; margin-left: 6px; }' +
-'.buy-btn { font-size: 12px; font-weight: 700; color: #fff; background: #4a9edd; padding: 8px 14px; border-radius: 6px; text-decoration: none; white-space: nowrap; }' +
-'.buy-btn.disabled { background: #ddd; color: #888; }' +
+BUY_BTN_CSS +
 '.disc-badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a3b12; background: #fff4ec; border: 0.5px solid #f0c9ad; border-radius: 4px; padding: 4px 9px; margin: -6px 0 14px; }' +
 '.successor { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 0.5px solid #e5e5e5; border-radius: 8px; background: #fff; }' +
 '.successor-media { flex: 0 0 88px; width: 88px; height: 88px; border-radius: 6px; overflow: hidden; background: #fff; border: 0.5px solid #ececec; }' +
