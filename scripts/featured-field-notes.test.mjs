@@ -157,7 +157,7 @@ test('a featured product\'s page serves the section and links the article', asyn
   assert.ok(slug, 'some product is featured');
   const { html, state } = await render(slug);
   assert.equal(state, 'listed:' + notes.length);
-  assert.match(html, /<div class="section-title">Featured in Field Notes<\/div>/);
+  assert.match(html, /<div class="section-title">Featured in Guides<\/div>/);
   for (const n of notes) {
     assert.ok(live.includes(n.slug));
     assert.ok(html.includes('href="/field-notes/' + n.slug + '"'), 'links /field-notes/' + n.slug);
@@ -169,7 +169,7 @@ test('a featured product\'s page serves the section and links the article', asyn
 test('none renders nothing', async () => {
   const { html, state } = await render('no-article-features-this-part');
   assert.equal(state, 'listed:0');
-  assert.ok(!html.includes('Featured in Field Notes'), 'no heading over nothing');
+  assert.ok(!html.includes('Featured in Guides'), 'no heading over nothing');
   assert.ok(!/href="\/field-notes\//.test(html));
 });
 

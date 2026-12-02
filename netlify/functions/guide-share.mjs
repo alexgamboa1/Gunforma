@@ -123,8 +123,8 @@ function notFound() {
     'background:#0e0f11;color:#e8e6e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}' +
     'a{color:#4a9edd;text-decoration:none}.s{font-size:13px;color:#888780;margin:10px 0 22px}</style>' +
     '</head><body><div><div style="font-size:20px;font-weight:700">Guide not found</div>' +
-    '<div class="s">This Gun Guide isn’t published, or it was taken down.</div>' +
-    '<a href="' + SITE + GALLERY + '">Browse Gun Guides &rarr;</a></div>' + ANALYTICS_SNIPPET + '</body></html>',
+    '<div class="s">This Build Guide isn’t published, or it was taken down.</div>' +
+    '<a href="' + SITE + GALLERY + '">Browse Build Guides &rarr;</a></div>' + ANALYTICS_SNIPPET + '</body></html>',
     { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60',
                               'Netlify-CDN-Cache-Control': CDN_CACHE_NO_STORE } },
   );
@@ -417,7 +417,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
   const theme = kind === 'curated' && row.guide_themes ? row.guide_themes.label : null;
   const parts = guideParts(row);
   const og = image || { url: OG_DEFAULT_URL, w: OG_DEFAULT_W, h: OG_DEFAULT_H, type: 'image/png',
-                        alt: (kind === 'curated' ? 'Gun Guide: ' : 'Armory build: ') + title, collage: false };
+                        alt: (kind === 'curated' ? 'Build Guide: ' : 'Armory build: ') + title, collage: false };
 
   const byProduct = groupByProduct(variants);
   const views = parts.map((p) => partView(p, byProduct));
@@ -430,7 +430,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
   const docTitle = pageTitle(title, headline);
   const description = pageDescription({ title, kind, model, username, parts: headline, count: parts.length, totalText });
   const indexable = kind === 'curated';
-  const crumb = kind === 'curated' ? { name: 'Gun Guides', path: GALLERY } : { name: 'Armory', path: ARMORY };
+  const crumb = kind === 'curated' ? { name: 'Build Guides', path: GALLERY } : { name: 'Armory', path: ARMORY };
 
   const jsonLd = [
     {
@@ -463,7 +463,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
     (indexable ? '' : '<meta name="robots" content="noindex"/>') +
     '<style>' + chromeCss() + layoutCss() + guideCss() + '</style>' +
     '</head><body>' +
-    navHtml({ active: 'guides' }) +
+    navHtml({ active: 'builds' }) +
     '<div class="breadcrumb"><a href="/">Home</a> / <a href="' + crumb.path + '">' + crumb.name + '</a> / ' + esc(title) + '</div>' +
     '<div class="page">' +
       '<div class="eyebrow">' + eyebrow + '</div>' +
@@ -487,7 +487,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
             '<a class="act primary" id="ash-edit" href="/gunforma-armory.html?from=' + esc(id) + '">Edit build &rarr;</a>' +
             '<button type="button" class="act" id="ash-reddit">Copy for Reddit</button>'
           : '<a class="act primary" href="/gunforma-armory.html?from=' + esc(id) + '">Customize this build in the Armory &rarr;</a>' +
-            '<a class="act" href="' + GALLERY + '">More Gun Guides &rarr;</a>') +
+            '<a class="act" href="' + GALLERY + '">More Build Guides &rarr;</a>') +
       '</div>' +
       (share ? '<div id="ash-export" hidden></div>' : '') +
       // The thread, server-rendered like the rest of the page (the ship

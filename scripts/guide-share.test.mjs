@@ -170,7 +170,7 @@ test('a failure reading the parts is 503 — the guide was found, its page was n
 });
 
 // ── a published Gunforma guide ────────────────────────────────────────────
-test('published Gunforma guide: 200, apex canonical from the title, indexable, Guides active', async () => {
+test('published Gunforma guide: 200, apex canonical from the title, indexable, Builds active', async () => {
   stubFetch(db({ curated: CURATED }));
   const res = await get('/gg/an-old-slug-' + ID);
   const html = await res.text();
@@ -194,7 +194,8 @@ test('published Gunforma guide: 200, apex canonical from the title, indexable, G
   assert.doesNotMatch(html, /name="robots"/);
   assert.match(html, /<h1>Sig P365 Concealed Carry<\/h1>/);
   assert.match(html, /Gunforma guide &middot; Concealed carry/);
-  assert.match(html, /class="nav-link active" href="gunforma-gun-guides\.html">Guides</);
+  // A Build Guide sits under Builds in the nav since 2026-12-02 (Alex).
+  assert.match(html, /class="nav-link active" href="gunforma-builds\.html">Builds</);
   const ld = JSON.parse((html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1]);
   assert.equal(ld[0]['@type'], 'ItemList');
   assert.equal(ld[0].numberOfItems, SNAPSHOT.length);
@@ -261,7 +262,9 @@ test('community guide: served 200, but noindex (meta + header), with its builder
   // guide" — and its crumb leads back to the Armory, not to Gun Guides
   // (which lists Gunforma's own guides only).
   assert.match(html, /<div class="eyebrow">Armory build by @wraythe<\/div>/);
-  assert.doesNotMatch(html, /community/i);
+  // The site nav's "Community Builds" item (2026-12-02) is chrome, not a
+  // name for this page — hold the page itself, nav removed.
+  assert.doesNotMatch(html.replace(/<nav class="nav">[\s\S]*?<\/nav>/, ''), /community/i);
   assert.match(html, /<div class="breadcrumb"><a href="\/">Home<\/a> \/ <a href="\/gunforma-armory\.html">Armory<\/a> \//);
   assert.match(html, /"name":"Armory","item":"https:\/\/gunforma\.com\/gunforma-armory\.html"/);
   assert.match(html, /og:image:alt" content="Armory build: /);

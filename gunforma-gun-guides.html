@@ -9,9 +9,9 @@
 <link rel="shortcut icon" href="/favicon.ico?v=12026" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=12026" />
 <link rel="manifest" href="/site.webmanifest?v=12026" />
-<title>Gun Guides — Gunforma</title>
+<title>Build Guides — Gunforma</title>
 <link rel="canonical" href="https://gunforma.com/gunforma-gun-guides.html" />
-<meta name="description" content="Gun Guides — Gunforma's own P365 setups, part by part from the catalog, every part fit-checked and priced today." />
+<meta name="description" content="Build Guides — Gunforma's own P365 setups, part by part from the catalog, every part fit-checked and priced today." />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -41,6 +41,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .nav-menu .nav-sub summary::after { content: " ▾"; color: #6a6b6e; }
 .nav-menu .nav-sub[open] summary::after { content: " ▴"; }
 .nav-menu .nav-sub a { display: block; padding-left: 44px; }
+.nav-drop { position: relative; display: flex; align-items: center; padding: 16px 0; margin: -16px 0; }
+.nav-drop > .nav-link::after { content: " ▾"; color: #6a6b6e; }
+.nav-drop-menu { display: none; position: absolute; top: 100%; left: -18px; min-width: 200px; padding: 6px 0; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.35); z-index: 101; }
+.nav-drop:hover .nav-drop-menu, .nav-drop:focus-within .nav-drop-menu { display: block; }
+.nav-drop-menu a { display: block; padding: 11px 18px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; text-decoration: none; white-space: nowrap; }
+.nav-drop-menu a:hover, .nav-drop-menu a:focus { background: #17181b; color: #4a9edd; }
 @media (min-width: 821px) {
   .nav-menu { position: absolute; top: 52px; right: 28px; min-width: 190px; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; flex-direction: column; padding: 6px 0; z-index: 99; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
   .nav-menu.open { display: flex; }
@@ -195,10 +201,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <nav class="nav">
   <a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>
   <div class="nav-links">
-    <a class="nav-link" href="gunforma-builds.html">Builds</a>
+    <div class="nav-drop"><a class="nav-link active" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="gunforma-gun-guides.html">Build Guides</a></div></div>
     <a class="nav-link" href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a class="nav-link" href="gunforma-armory.html">Armory</a>
-    <a class="nav-link active" href="gunforma-gun-guides.html">Guides</a>
+    <a class="nav-link" href="field-notes.html">Guides</a>
   </div>
   <div class="nav-right">
     <a class="nav-btn nav-signin-inline" href="gunforma-signin.html" id="nav-signin">Sign in</a>
@@ -207,10 +213,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-menu"><span></span><span></span><span></span></button>
   </div>
   <div class="nav-menu" id="nav-menu">
-    <a href="gunforma-builds.html">Builds</a>
+    <a href="gunforma-builds.html">Community Builds</a>
+      <a href="gunforma-gun-guides.html">Build Guides</a>
     <a href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a href="gunforma-armory.html">Armory</a>
-    <a href="gunforma-gun-guides.html">Guides</a>
+    <a href="field-notes.html">Guides</a>
     <details class="nav-sub">
       <summary>Your P365</summary>
       <a href="/p365/p365">P365</a>
@@ -231,7 +238,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 <div class="page-header">
   <div>
-    <div class="page-title">Gun Guides</div>
+    <div class="page-title">Build Guides</div>
     <div class="page-sub">Gunforma's own setups, part by part from the catalog — every part fit-checked and one you can actually buy. Start from any of them in the Armory and make it yours.</div>
   </div>
   <a class="btn-armory" href="gunforma-armory.html">Build yours in the Armory →</a>
@@ -555,7 +562,7 @@ async function unpublishGuide(id, btn) {
   var row = CURATED.find(function (r) { return r.id === id; });
   if (!row) return;
   if (!EDITING_LIVE) { toast('Unpublishing isn’t switched on yet — it needs the database update.'); return; }
-  if (!window.confirm('Unpublish “' + (row.title || 'this guide') + '”? It comes off Gun Guides and moves to Drafts, where you can edit it.')) return;
+  if (!window.confirm('Unpublish “' + (row.title || 'this guide') + '”? It comes off Build Guides and moves to Drafts, where you can edit it.')) return;
   btn.disabled = true;
   var res = await sb.from('guides').update({ is_published: false }).eq('id', id).eq('is_published', true).select('id');
   if (res.error || !Array.isArray(res.data) || res.data.length !== 1) {
@@ -578,7 +585,7 @@ async function deleteGuide(kind, id, btn) {
   var isDraft = row.is_published === false;
   if (!window.confirm(isDraft
     ? 'Delete the draft “' + (row.title || 'this guide') + '”? This can’t be undone.'
-    : 'Delete “' + (row.title || 'this guide') + '”? It disappears from Gun Guides for everyone, and this can’t be undone.')) return;
+    : 'Delete “' + (row.title || 'this guide') + '”? It disappears from Build Guides for everyone, and this can’t be undone.')) return;
   btn.disabled = true;
   var res = await sb.from('guides').delete().eq('id', id).select('id');
   // A refused delete matches zero rows and returns no error: only a row
@@ -707,7 +714,7 @@ function renderGrid(which, rows, kind) {
       groupHead('Drafts', drafts.length, 'only admins see these') +
       (drafts.length ? drafts.map(function (row) { return cardHtml(row, kind); }).join('')
         : '<div class="ggroup-empty">No drafts. Edit as draft on a published guide, or save one from the Armory.</div>') +
-      groupHead('Published', live.length, 'on Gun Guides — locked; edit as a draft') +
+      groupHead('Published', live.length, 'on Build Guides — locked; edit as a draft') +
       (live.length ? live.map(function (row) { return cardHtml(row, kind); }).join('')
         : '<div class="ggroup-empty">Nothing published yet.</div>');
     wireCards(grid);

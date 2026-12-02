@@ -76,12 +76,13 @@ const WHY = {
   '.nav-btn.cta': 'the nav CTA outline on the nav bar, ' + DARK,
   '.nav-menu .nav-sub': 'the menu\'s "Your P365" borders, ' + DARK,
   '.nav-menu a:hover': 'the menu hover, measured on #17181b / #0e0f11: #4a9edd 6.11 / 6.60:1, #1d6fb8 would be 3.40 / 3.67:1',
+  '.nav-drop-menu a:hover, .nav-drop-menu a:focus': 'the Builds dropdown hover on the nav bar (2026-12-02), the same #17181b / #0e0f11 panel as the menu: #4a9edd 6.11 / 6.60:1, #1d6fb8 would be 3.40 / 3.67:1',
   '.nav-btn': 'the outline nav button on the nav bar, ' + DARK,
   '.hero-eyebrow': 'the eyebrow on the dark .hero-strip, ' + DARK,
   'a': 'the shared 404 page (body #0e0f11), ' + DARK,
 };
-const ALL_NAV = ['.nav-link.active', '.nav-btn.cta', '.nav-menu .nav-sub', '.nav-menu a:hover'];
-const NO_CTA = ['.nav-link.active', '.nav-menu .nav-sub', '.nav-menu a:hover'];
+const ALL_NAV = ['.nav-link.active', '.nav-btn.cta', '.nav-menu .nav-sub', '.nav-menu a:hover', '.nav-drop-menu a:hover, .nav-drop-menu a:focus'];
+const NO_CTA = ['.nav-link.active', '.nav-menu .nav-sub', '.nav-menu a:hover', '.nav-drop-menu a:hover, .nav-drop-menu a:focus'];
 // file → the dark-background selectors it keeps (each measured, Wave 1 / Wave 2)
 const KEEP = {
   'gunforma-parts-catalog.html': ALL_NAV, 'gunforma-build-detail.html': [...ALL_NAV, '.part-lightbox-close:focus-visible'],
