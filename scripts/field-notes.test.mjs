@@ -232,7 +232,7 @@ function catalog(n, path) {
 }
 
 test('an undeclared slug, a non-slug path and a .md by name are 404s with no read', async () => {
-  for (const path of ['/field-notes/not-declared', '/field-notes/Not_A_Slug', fieldNotePath(FIXTURE.slug) + '.md', '/field-notes/a/b']) {
+  for (const path of ['/guides/not-declared', '/guides/Not_A_Slug', fieldNotePath(FIXTURE.slug) + '.md', '/guides/a/b']) {
     const seen = stubFetch(() => { throw new Error('must not fetch'); });
     const r = await run(PREVIEW + path);
     assert.equal(r.status, 404, path);

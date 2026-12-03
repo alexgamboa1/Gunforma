@@ -69,7 +69,7 @@ The Norsso P365-FUSE Rail EDC carries the same spec values in the Gunforma catal
 
 The Norsso P365-FUSE Reptile EDC is the unported Reptile; the Gunforma catalog also lists the Reptile C and Reptile KP, both ported. Per Norsso, it takes P365-FUSE 4.3" barrels, threaded included.
 
-FUSE Comp and XF DH3 owners run a 3.7" barrel; the barrels here are 4.3", for the standard FUSE slide. For each barrel's specs, see [the P365 FUSE barrels field note](/field-notes/best-p365-fuse-threaded-barrels).
+FUSE Comp and XF DH3 owners run a 3.7" barrel; the barrels here are 4.3", for the standard FUSE slide. For each barrel's specs, see [the P365 FUSE barrels field note](/guides/best-p365-fuse-threaded-barrels).
 
 ::fit slide=true-precision-p365-fuse,norsso-barracuda-edc-p365-fuse,norsso-rail-edc-p365-fuse,norsso-reptile-edc-p365-fuse against=barrel
 

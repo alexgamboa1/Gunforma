@@ -160,7 +160,7 @@ async function api(method, params, body) {
 // STATE
 // ============================================================
 const S = { view: 'list', filter: 'all', notes: [], tokenSet: true, confirm: null, ed: null, polls: {} };
-const LIVE = 'https://gunforma.com/field-notes/';
+const LIVE = 'https://gunforma.com/guides/';
 const CONFIRM_TEXT = 'This opens a pull request; the change goes live when you merge it.';
 const fmtDay = function (iso) { return iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—'; };
 
@@ -191,7 +191,7 @@ function rowActions(n) {
   const can = n.inRegistry && !n.fixture;
   if (can) a.push('<button class="btn" onclick="openEditor(\'' + n.slug + '\')">Edit</button>');
   if (n.inRegistry && !n.draft) a.push('<a class="btn" href="' + LIVE + n.slug + '" target="_blank" rel="noopener">View live</a>');
-  if (n.pr && n.pr.preview && n.pr.preview.url) a.push('<a class="btn" href="' + esc(n.pr.preview.url) + '/field-notes/' + n.slug + '" target="_blank" rel="noopener">View preview</a>');
+  if (n.pr && n.pr.preview && n.pr.preview.url) a.push('<a class="btn" href="' + esc(n.pr.preview.url) + '/guides/' + n.slug + '" target="_blank" rel="noopener">View preview</a>');
   if (can) a.push('<button class="btn" ' + (S.tokenSet ? '' : 'disabled ') + 'onclick="askPublish(\'' + n.slug + '\', ' + (n.draft ? 'true' : 'false') + ')">' + (n.draft ? 'Publish' : 'Unpublish') + '</button>');
   return '<div class="actions">' + a.join('') + '</div>' + confirmHtml(n.slug);
 }
@@ -252,7 +252,7 @@ function pollPreview(n, slug) {
     const el = $('pv-' + n);
     if (r.preview && r.preview.url) {
       clearInterval(S.polls[n]);
-      const html = 'Preview ready: <a href="' + esc(r.preview.url) + '/field-notes/' + slug + '" target="_blank" rel="noopener">' + esc(r.preview.url.replace(/^https?:\/\//, '')) + '</a>';
+      const html = 'Preview ready: <a href="' + esc(r.preview.url) + '/guides/' + slug + '" target="_blank" rel="noopener">' + esc(r.preview.url.replace(/^https?:\/\//, '')) + '</a>';
       if (el) el.innerHTML = html;
       if (S.confirm && S.confirm.result) S.confirm.result.html = S.confirm.result.html.replace('Waiting for the Netlify preview…', html);
     } else if (r.preview && r.preview.state === 'failure' || r.preview && r.preview.state === 'error') {

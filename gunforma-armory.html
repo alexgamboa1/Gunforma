@@ -41,6 +41,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .nav-menu .nav-sub summary::after { content: " ▾"; color: #6a6b6e; }
 .nav-menu .nav-sub[open] summary::after { content: " ▴"; }
 .nav-menu .nav-sub a { display: block; padding-left: 44px; }
+.nav-drop { position: relative; display: flex; align-items: center; padding: 16px 0; margin: -16px 0; }
+.nav-drop > .nav-link::after { content: " ▾"; color: #6a6b6e; }
+.nav-drop-menu { display: none; position: absolute; top: 100%; left: -18px; min-width: 200px; padding: 6px 0; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.35); z-index: 101; }
+.nav-drop:hover .nav-drop-menu, .nav-drop:focus-within .nav-drop-menu { display: block; }
+.nav-drop-menu a { display: block; padding: 11px 18px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; text-decoration: none; white-space: nowrap; }
+.nav-drop-menu a:hover, .nav-drop-menu a:focus { background: #17181b; color: #4a9edd; }
 @media (min-width: 821px) {
   .nav-menu { position: absolute; top: 52px; right: 28px; min-width: 190px; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; flex-direction: column; padding: 6px 0; z-index: 99; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
   .nav-menu.open { display: flex; }
@@ -447,10 +453,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <nav class="nav">
   <a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>
   <div class="nav-links">
-    <a class="nav-link" href="gunforma-builds.html">Builds</a>
+    <div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="build-templates.html">Build Templates</a></div></div>
     <a class="nav-link" href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a class="nav-link active" href="gunforma-armory.html">Armory</a>
-    <a class="nav-link" href="gunforma-gun-guides.html">Guides</a>
+    <a class="nav-link" href="guides.html">Guides</a>
   </div>
   <div class="nav-right">
     <a class="nav-btn nav-signin-inline" href="gunforma-signin.html" id="nav-signin">Sign in</a>
@@ -459,10 +465,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-menu"><span></span><span></span><span></span></button>
   </div>
   <div class="nav-menu" id="nav-menu">
-    <a href="gunforma-builds.html">Builds</a>
+    <a href="gunforma-builds.html">Community Builds</a>
+      <a href="build-templates.html">Build Templates</a>
     <a href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a href="gunforma-armory.html">Armory</a>
-    <a href="gunforma-gun-guides.html">Guides</a>
+    <a href="guides.html">Guides</a>
     <details class="nav-sub">
       <summary>Your P365</summary>
       <a href="/p365/p365">P365</a>
@@ -527,7 +534,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
           <button type="button" class="btn-block primary" id="btn-share" disabled>Share</button>
           <button type="button" class="btn-block ghost" id="btn-save" disabled>Save</button>
           <p class="save-note" id="save-note">Share gets you a link, no account needed. Save keeps it in your account.</p>
-          <a class="btn-block ghost" href="gunforma-gun-guides.html">Browse Gun Guides</a>
+          <a class="btn-block ghost" href="build-templates.html">Browse Build Templates</a>
         </div>
       </aside>
     </div>
@@ -617,7 +624,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 //              edit and delete it
 //   curated    guides — the "Gunforma guides" tab; admins only, with a theme
 //              (guide_themes) and a Published switch
-// gunforma-gun-guides.html links Edit as ?edit=<kind>:<uuid>. Opening one
+// build-templates.html links Edit as ?edit=<kind>:<uuid>. Opening one
 // ADOPTS that row's identity (STATE.target + savedId, below) so Save updates
 // it in place, from any device; "Start a new build" clears every part of it.
 //
@@ -1509,7 +1516,7 @@ function renderStart() {
       '<div class="card-title">Start from a guide <span class="card-hint">load a Gunforma build, then make it yours</span></div>' +
       '<div class="guide-start-row" id="guide-start-row"></div>' +
     '</div>' +
-    '<p style="font-size:12px;color:#999;margin-top:16px;">Want a head start? Every <a href="gunforma-gun-guides.html" style="color:#1d6fb8;text-decoration:none;font-weight:700;">Gun Guide</a> has a “Customize this part list” button that opens here with its gun and parts filled in.</p>';
+    '<p style="font-size:12px;color:#999;margin-top:16px;">Want a head start? Every <a href="build-templates.html" style="color:#1d6fb8;text-decoration:none;font-weight:700;">Build Template</a> has a “Customize this part list” button that opens here with its gun and parts filled in.</p>';
   el.querySelectorAll('button[data-plat]').forEach(function (btn) {
     btn.addEventListener('click', function () { choosePlatform(btn.dataset.plat); });
   });
@@ -2760,7 +2767,7 @@ function renderEditBanner() {
         (STATE.savedId ? '.' : ' — nothing is saved yet.');
     } else if (STATE.target === 'curated') {
       head = 'Draft · Gunforma guide';
-      body = 'Saving updates the draft <b>' + esc(STATE.title || 'this guide') + '</b>. It isn’t on Gun Guides until you publish it.';
+      body = 'Saving updates the draft <b>' + esc(STATE.title || 'this guide') + '</b>. It isn’t on Build Templates until you publish it.';
     } else {
       head = 'Editing · Armory build';
       body = 'Saving updates <b>' + esc(STATE.title || 'this build') + '</b> in place.';
@@ -2811,8 +2818,8 @@ function renderSaveOpts(hasParts) {
         : '') +
       '<label class="save-check"><input type="checkbox" id="save-published"' + (c.published ? ' checked' : '') + '> ' +
         (STATE.draftOf
-          ? 'Publish — replaces “' + esc(STATE.draftOfTitle || 'the live guide') + '” on Gun Guides'
-          : 'Publish — show on Gun Guides') + '</label>' +
+          ? 'Publish — replaces “' + esc(STATE.draftOfTitle || 'the live guide') + '” on Build Templates'
+          : 'Publish — show on Build Templates') + '</label>' +
       '<div class="save-opts-note">' + (c.published
         ? 'Once published it’s locked. To change it later, Edit opens a draft.'
         : 'Saved as a draft: only admins see it, and you can keep editing.') + '</div>' +
@@ -3009,7 +3016,7 @@ function hasUnsavedPicks() {
 
 // ─── EDITING A SAVED GUIDE ─────────────────────────────────────────────────
 // ?edit=curated:<uuid> (guides) or ?edit=community:<uuid> (gun_guides), from
-// the Edit link on a gunforma-gun-guides.html card.
+// the Edit link on a build-templates.html card.
 var EDIT_TABLE = { curated: 'guides', community: 'gun_guides' };
 
 function editParam() {
@@ -3198,7 +3205,7 @@ function confirmStartFrom(draft, title) {
   return window.confirm('Start from “' + (title || 'this guide') + '”? The build in progress here will be replaced.');
 }
 
-// ?from=<uuid> — gunforma-gun-guides.html's "Customize this build in the
+// ?from=<uuid> — build-templates.html's "Customize this build in the
 // Armory" button, and the guide-start cards' link form.
 function fromParam() {
   var raw;
@@ -3480,7 +3487,7 @@ async function saveGuide(opts) {
     resetBuild();
     toast(leftover
       ? 'Published “' + title + '”, but its draft copy couldn’t be removed — delete it under Drafts.'
-      : 'Published — “' + title + '” is live.', 'gunforma-gun-guides.html', 'See it there');
+      : 'Published — “' + title + '” is live.', 'build-templates.html', 'See it there');
     return;
   } else {
     var firstSave = !STATE.savedId;
@@ -3493,7 +3500,7 @@ async function saveGuide(opts) {
     setEditParam(STATE.target, STATE.savedId);
     persistDraft();
     if (STATE.target === 'curated') {
-      toast('Draft saved. It isn’t on Gun Guides until you publish it.', 'gunforma-gun-guides.html', 'See it there');
+      toast('Draft saved. It isn’t on Build Templates until you publish it.', 'build-templates.html', 'See it there');
     } else if (opts.after === 'panel') {
       // Share: the link, the export and the "Don't lose it" box, right here.
       openSharePanel();

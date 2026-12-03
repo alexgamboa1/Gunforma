@@ -13,7 +13,7 @@
 /build         /gunforma-builds.html              301
 /admin-post    /gunforma-admin-post.html          200
 /admin         /gunforma-admin-queue.html         200
-# /field-notes moved to netlify.toml as a 301 to field-notes.html.
+# /field-notes moved to netlify.toml as a 301 to guides.html.
 
 # Old home URL Google still has indexed. No file of that name exists and
 # nothing in the repo links to it, so this shadows no live route — it just

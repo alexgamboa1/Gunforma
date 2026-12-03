@@ -4,7 +4,7 @@
 // the large card (1200x630, ~1.91:1 — CLAUDE.md, "SEO invariants": the card
 // is chosen from the image's real pixels): a header band with the Gunforma
 // logo (sized to read at ~500px wide, how iMessage and Reddit show it) and
-// "GUN GUIDE" or "ARMORY BUILD"; under it the guide's parts in build
+// "BUILD TEMPLATE" or "ARMORY BUILD"; under it the guide's parts in build
 // order (BuildCategories.orderParts, the browser's own file —
 // _build-categories.mjs), up to six tiles with a "+N" tile for the rest,
 // and beside them the title, the model, the part count and "$X today" from
@@ -297,7 +297,7 @@ function swatchFill(sw, id) {
 // what kind of guide this is, right. A reader's Armory build says so here,
 // so its author's title never reads as a Gunforma guide.
 export function bandLabel(kind) {
-  return kind === 'curated' ? 'GUN GUIDE' : 'ARMORY BUILD';
+  return kind === 'curated' ? 'BUILD TEMPLATE' : 'ARMORY BUILD';
 }
 // The band label and the model line are the card's smallest text; 36px is
 // 15px at 500px wide, the floor for reading them on a phone.

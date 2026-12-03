@@ -58,13 +58,13 @@ function loadContext() {
     'js/affiliate.js', 'js/build-total.js', 'js/guide-url.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
   }
-  const html = read('gunforma-gun-guides.html');
+  const html = read('build-templates.html');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   const page = scripts.find((s) => s.includes('GUN GUIDES'));
   assert.ok(page, 'found the Gun Guides inline script');
   ctx.sb = { from: pending };
   ctx.document = { getElementById: element, querySelector: () => null, querySelectorAll: () => [] };
-  vm.runInContext(page, ctx, { filename: 'gunforma-gun-guides.html <script>' });
+  vm.runInContext(page, ctx, { filename: 'build-templates.html <script>' });
   return ctx;
 }
 

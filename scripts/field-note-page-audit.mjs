@@ -48,9 +48,9 @@ export function auditFieldNotePage(html, slug) {
   if (relatedHeads > 1) bad(relatedHeads + ' Related headings — the page has one Related section');
   const keepGoing = html.match(/<div class="fn-keep-going">(.*?)<\/div>/g) || [];
   if (keepGoing.length !== 1) bad('expected exactly one "Keep going" line');
-  // All Field Notes closes it (Alex, 2026-11-20): an article's one path to
+  // All Guides closes it (Alex, 2026-11-20): an article's one path to
   // the index besides the breadcrumb, and the index links every note.
-  else if (!/<a href="\/field-notes\.html">All Field Notes &rarr;<\/a><\/div>$/.test(keepGoing[0])) bad('the Keep going line does not end with "All Field Notes"');
+  else if (!/<a href="\/guides\.html">All Guides &rarr;<\/a><\/div>$/.test(keepGoing[0])) bad('the Keep going line does not end with "All Guides"');
   if (/<div class="author">/.test(html)) bad('the bottom author box is back — the byline carries the name and credential');
 
   // the table of contents against the H2s
@@ -101,7 +101,7 @@ export function auditFieldNotePage(html, slug) {
   const crumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
   if (crumb) {
     const names = (crumb.itemListElement || []).map((i) => i.name);
-    if (names.length !== 3 || names[0] !== 'Home' || names[1] !== 'Field Notes') bad('breadcrumb must be Home → Field Notes → title, is ' + names.join(' → '));
+    if (names.length !== 3 || names[0] !== 'Home' || names[1] !== 'Guides') bad('breadcrumb must be Home → Guides → title, is ' + names.join(' → '));
   }
 
   // ItemList ↔ the ::rank cards
@@ -120,7 +120,7 @@ export function auditFieldNotePage(html, slug) {
   const relStart = html.indexOf('id="related-field-notes"');
   if (relStart !== -1) {
     const rel = html.slice(relStart, html.indexOf('</ul>', relStart));
-    for (const m of rel.matchAll(/<a href="\/field-notes\/([^"#]+)"/g)) {
+    for (const m of rel.matchAll(/<a href="\/guides\/([^"#]+)"/g)) {
       const a = FIELD_NOTES.find((x) => x.slug === m[1]);
       if (!a) bad('Related field notes links an undeclared slug: ' + m[1]);
       else if (a.draft) bad('Related field notes links a DRAFT: ' + m[1]);

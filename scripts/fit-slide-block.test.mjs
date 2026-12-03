@@ -130,7 +130,7 @@ async function render({ frame = () => FRAME_ROWS, barrels = defaultFits } = {}) 
     return json([]);
   };
   try {
-    const res = await handler(new Request(PREVIEW + '/field-notes/' + ARTICLE));
+    const res = await handler(new Request(PREVIEW + '/guides/' + ARTICLE));
     return { res, html: await res.text() };
   } finally { globalThis.fetch = real; }
 }
@@ -217,7 +217,7 @@ test('a slide ::rank card with a null weight drops the Weight row, never a blank
 async function guardWith(edit) {
   const dir = await mkdtemp(join(tmpdir(), 'fit-slide-'));
   try {
-    for (const p of ['scripts', 'netlify/functions', 'field-notes', 'field-notes.html', 'js'])
+    for (const p of ['scripts', 'netlify/functions', 'field-notes', 'guides.html', 'js'])
       await cp(join(ROOT, p), join(dir, p), { recursive: true });
     const file = join(dir, 'field-notes', ARTICLE + '.md');
     await writeFile(file, edit(await readFile(file, 'utf8')));

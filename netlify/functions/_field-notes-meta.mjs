@@ -45,7 +45,7 @@
 // description). An untagged article has no related notes, which renders as
 // no section — never a list of everything.
 //
-// URL shape: /field-notes/<slug>. The index stays /field-notes.html.
+// URL shape: /guides/<slug>. The index stays /guides.html.
 
 export const FIELD_NOTES = [
   // The renderer's own fixture — every Markdown construct and both block
@@ -86,10 +86,10 @@ export const FIELD_NOTES = [
     ] },
 ];
 
-export const FIELD_NOTES_INDEX_PATH = '/field-notes.html';
+export const FIELD_NOTES_INDEX_PATH = '/guides.html';
 
 export function fieldNotePath(slug) {
-  return '/field-notes/' + slug;
+  return '/guides/' + slug;
 }
 
 export function fieldNote(slug) {

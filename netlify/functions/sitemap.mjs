@@ -24,11 +24,11 @@
 //   /sitemap-profiles.xml   every profile with at least one approved build
 //   /sitemap-parts.xml      every live /parts/<category>/<slug>
 //
-//   /sitemap-field-notes.xml  every live /field-notes/<slug> — present only
+//   /sitemap-field-notes.xml  every live /guides/<slug> — present only
 //                           once the registry holds a live article (an
 //                           empty child is a sitemap that says nothing)
 //
-// field-notes.html itself is a static page and lives in sitemap-static.xml.
+// guides.html itself is a static page and lives in sitemap-static.xml.
 //
 // THE URL SET IS THE SAME SET. The union of the children is exactly what the
 // flat sitemap listed; nothing was added or dropped by the split, and
@@ -106,9 +106,9 @@ const STATIC_PATHS = [
   // Launched 2026-10-31 (Gun Guides launch: noindex lifted, Guides on the
   // nav bar). Never in the pinned baseline — the page postdates it — so no
   // RETIRED entry to clear.
-  '/gunforma-gun-guides.html',
+  '/build-templates.html',
   '/parts',
-  '/field-notes.html',
+  '/guides.html',
   // The methods page every field note's method line links (2026-11-19).
   // Unlike the legal pages it IS what the articles stand on, so it is
   // submitted.

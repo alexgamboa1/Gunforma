@@ -246,7 +246,7 @@ test('unpublish flips only draft and removes the card; publish puts both back', 
   const after = t.get(A.REGISTRY_PATH);
   const before = (await A.loadRegistry(REGISTRY)).find((n) => n.slug === LIVE);
   assert.deepEqual((await A.loadRegistry(after)).find((n) => n.slug === LIVE), { ...before, draft: true }, 'only draft changed');
-  assert.ok(!t.get(A.INDEX_PATH).includes('href="/field-notes/' + LIVE + '"'), 'card removed');
+  assert.ok(!t.get(A.INDEX_PATH).includes('href="/guides/' + LIVE + '"'), 'card removed');
   assert.equal(w.calls.find((c) => c.method === 'POST' && c.path === '/pulls').body.title, 'Field note unpublish: ' + LIVE);
   // a draft that has never been live: first publish sets the dates
   const w2 = mockWorld();
@@ -259,7 +259,7 @@ test('unpublish flips only draft and removes the card; publish puts both back', 
   const row = (await A.loadRegistry(t2.get(A.REGISTRY_PATH))).find((n) => n.slug === 'new-guide');
   assert.deepEqual(row, { slug: 'new-guide', published: TODAY, updated: TODAY, tags: ['grip-modules'], changelog: [TODAY + ': First published.'] });
   const idx = t2.get(A.INDEX_PATH);
-  assert.ok(idx.indexOf('href="/field-notes/new-guide"') < idx.indexOf('href="/field-notes/' + LIVE + '"'), 'newest first');
+  assert.ok(idx.indexOf('href="/guides/new-guide"') < idx.indexOf('href="/guides/' + LIVE + '"'), 'newest first');
   assertNeverDangerous(w2.calls);
 });
 

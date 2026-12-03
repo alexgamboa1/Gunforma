@@ -19,7 +19,7 @@
 // THE ARMORY IS NO LONGER ON THIS LIST (2026-10-27). The rebuilt
 // gunforma-armory.html never reads or writes builds.parts_snapshot — it
 // writes gun_guides.parts_snapshot, a table only it writes and only
-// gunforma-gun-guides.html reads, with no round-trip through another page's
+// build-templates.html reads, with no round-trip through another page's
 // whitelist. If the Armory ever reads builds rows again, or a second page
 // starts writing gun_guides rows, its entries go back in here first.
 //

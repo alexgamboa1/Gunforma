@@ -32,7 +32,7 @@
 //   - a malformed registry changelog entry (not "YYYY-MM-DD: what changed")
 //   - a prose link straight to a retailer — a buy link goes through the
 //     ::price block and /go/, or it earns nothing and logs nothing
-//   - an image under /field-notes/ — the forced rewrite swallows that
+//   - an image under /guides/ — the forced rewrite swallows that
 //     prefix, so the image 404s; article images live under /assets/
 //   - a title, description or author that is missing or out of bounds, a
 //     type outside FIELD_NOTE_TYPES (field-notes-voice.mjs), a bad slug, a malformed
@@ -146,7 +146,7 @@ for (const a of FIELD_NOTES) {
 // Documents that live beside the articles and are not articles: the voice
 // rules every note is written to. Named, not pattern-matched — any other
 // stray .md is still a file nothing serves. (Never a page either way: a
-// non-slug name like VOICE is a 404 under the forced /field-notes/* rule.)
+// non-slug name like VOICE is a 404 under the forced /guides/* rule.)
 const DOC_FILES = new Set(['VOICE.md']);
 const files = (await readdir(join(ROOT, FIELD_NOTES_DIR))).filter((f) => f.endsWith('.md') && !DOC_FILES.has(f)).sort();
 for (const f of files) {
@@ -323,24 +323,24 @@ for (const a of FIELD_NOTES) {
 }
 
 // The index page's cards are static HTML (crawlers do not run JS), so
-// field-notes.html and the registry must agree in both directions: every
+// guides.html and the registry must agree in both directions: every
 // live article is linked — the first one shipped with no inbound link but
 // the sitemap, the /fit/ orphan shape all over again — and no draft is,
 // because a draft is a 404 on the apex and a linked one is a dead link
 // that renders perfectly. Order is part of the contract too: newest first.
 {
-  const indexHtml = await readFile(join(ROOT, 'field-notes.html'), 'utf8');
-  const posOf = (a) => indexHtml.indexOf('href="/field-notes/' + a.slug + '"');
+  const indexHtml = await readFile(join(ROOT, 'guides.html'), 'utf8');
+  const posOf = (a) => indexHtml.indexOf('href="/guides/' + a.slug + '"');
   for (const a of FIELD_NOTES) {
     const pos = posOf(a);
-    if (!a.draft && pos === -1) fail('field-notes.html has no card linking /field-notes/' + a.slug + ' — the index lists every live article; add its card (and keep newest first)');
-    if (a.draft && pos !== -1) fail('field-notes.html links the DRAFT /field-notes/' + a.slug + ' — a draft is a 404 on the apex; the card ships in the commit that flips the flag');
+    if (!a.draft && pos === -1) fail('guides.html has no card linking /guides/' + a.slug + ' — the index lists every live article; add its card (and keep newest first)');
+    if (a.draft && pos !== -1) fail('guides.html links the DRAFT /guides/' + a.slug + ' — a draft is a 404 on the apex; the card ships in the commit that flips the flag');
   }
   const live = FIELD_NOTES.filter((a) => !a.draft && posOf(a) !== -1)
     .sort((x, y) => (x.published < y.published ? 1 : x.published > y.published ? -1 : 0));
   for (let i = 1; i < live.length; i++) {
     if (posOf(live[i]) < posOf(live[i - 1])) {
-      fail('field-notes.html lists ' + live[i].slug + ' (published ' + live[i].published + ') above ' + live[i - 1].slug + ' (published ' + live[i - 1].published + ') — the index is newest first');
+      fail('guides.html lists ' + live[i].slug + ' (published ' + live[i].published + ') above ' + live[i - 1].slug + ' (published ' + live[i - 1].published + ') — the index is newest first');
       break;
     }
   }
@@ -350,12 +350,12 @@ for (const a of FIELD_NOTES) {
   // a card whose data-category no live article carries, or a hardcoded
   // category tab reintroduced into the markup.
   for (const m of indexHtml.matchAll(/data-category="([^"]*)"/g)) {
-    if (!liveCategories.has(m[1])) fail('field-notes.html: a card carries data-category="' + m[1] + '", a category no live article has — the derived tab would name an empty category');
+    if (!liveCategories.has(m[1])) fail('guides.html: a card carries data-category="' + m[1] + '", a category no live article has — the derived tab would name an empty category');
   }
   for (const m of indexHtml.matchAll(/data-filter="category:([^"]*)"/g)) {
-    if (!liveCategories.has(m[1])) fail('field-notes.html: hardcoded tab for category "' + m[1] + '" with zero live articles — tabs derive from the cards; only "All" belongs in the markup');
+    if (!liveCategories.has(m[1])) fail('guides.html: hardcoded tab for category "' + m[1] + '" with zero live articles — tabs derive from the cards; only "All" belongs in the markup');
   }
-  if (!failures) pass('field-notes.html lists every live article, no draft, newest first; every category named has a live article');
+  if (!failures) pass('guides.html lists every live article, no draft, newest first; every category named has a live article');
 }
 
 console.log(failures === 0

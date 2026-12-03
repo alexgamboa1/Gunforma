@@ -1,4 +1,4 @@
-// field-note — server-renders /field-notes/:slug, a Field Notes article,
+// field-note — server-renders /guides/:slug, a Field Notes article,
 // from a Markdown file inside the site's real chrome, with two live-data
 // blocks no static gun blog can have: the price of a part today, and
 // whether it fits a given pistol, both read from the catalog on every
@@ -25,7 +25,7 @@
 // A SLUG RENDERS ONLY IF DECLARED in _field-notes-meta.mjs; a file alone
 // is not a page. An undeclared slug, a path that is not a slug, and a
 // `.md` asked for by name all 404 before any read — which is what lets the
-// /field-notes/* rewrite be forced (netlify.toml) without serving the raw
+// /guides/* rewrite be forced (netlify.toml) without serving the raw
 // Markdown. A DRAFT is served only off the apex: on gunforma.com it is a
 // 404, on a deploy preview it is the page, with noindex and no caching.
 //
@@ -62,8 +62,8 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function extractSlug(req) {
   const url = new URL(req.url);
   const splat = url.searchParams.get('splat');
-  const path = splat != null && splat !== '' ? '/field-notes/' + splat.replace(/^\/+/, '') : url.pathname;
-  const m = path.match(/^\/field-notes\/([^/]+)\/?$/);
+  const path = splat != null && splat !== '' ? '/guides/' + splat.replace(/^\/+/, '') : url.pathname;
+  const m = path.match(/^\/guides\/([^/]+)\/?$/);
   if (!m) return null;
   let slug;
   try { slug = decodeURIComponent(m[1]); } catch { return null; }
@@ -96,8 +96,8 @@ function notFound(detail) {
     'background:#0e0f11;color:#e8e6e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}' +
     'a{color:#4a9edd;text-decoration:none}.s{font-size:13px;color:#888780;margin:10px 0 22px}</style>' +
     '</head><body><div><div style="font-size:20px;font-weight:700">Page not found</div>' +
-    '<div class="s">' + esc(detail || 'No field note at this address.') + '</div>' +
-    '<a href="' + SITE + FIELD_NOTES_INDEX_PATH + '">All Field Notes &rarr;</a></div>' + ANALYTICS_SNIPPET + '</body></html>',
+    '<div class="s">' + esc(detail || 'No guide at this address.') + '</div>' +
+    '<a href="' + SITE + FIELD_NOTES_INDEX_PATH + '">All Guides &rarr;</a></div>' + ANALYTICS_SNIPPET + '</body></html>',
     { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60',
                               'Netlify-CDN-Cache-Control': CDN_CACHE_NO_STORE, 'x-field-note': 'none' } },
   );
@@ -1235,7 +1235,7 @@ export function tocEntries(headings, { hasChangelog, hasRelated }) {
   return [
     ...h2.map((h) => ({ id: h.id, labelHtml: tocLabelHtml(h.toc || h.text) })),
     ...(hasChangelog ? [{ id: 'latest-updates', labelHtml: 'Latest updates' }] : []),
-    ...(hasRelated ? [{ id: 'related-field-notes', labelHtml: 'Related field notes' }] : []),
+    ...(hasRelated ? [{ id: 'related-field-notes', labelHtml: 'Related guides' }] : []),
   ];
 }
 
@@ -1305,12 +1305,12 @@ function keepGoingHtml(slug) {
     : '<a href="/p365/">What fits your P365 &rarr;</a>';
   return '<div class="fn-keep-going"><span class="fn-keep-going-label">Keep going:</span> ' +
     hub + ' <a href="/gunforma-armory.html">Build yours in the Armory &rarr;</a> <a href="/gunforma-builds.html">Real builds &rarr;</a>' +
-    ' <a href="' + FIELD_NOTES_INDEX_PATH + '">All Field Notes &rarr;</a></div>';
+    ' <a href="' + FIELD_NOTES_INDEX_PATH + '">All Guides &rarr;</a></div>';
 }
 
 function relatedSectionHtml(related, slug) {
   if (!related.length) return '<div class="fn-related-notes">' + keepGoingHtml(slug) + '</div>';
-  return '<div class="fn-related-notes fn-toc-target" id="related-field-notes"><div class="section-title">Related field notes</div>' +
+  return '<div class="fn-related-notes fn-toc-target" id="related-field-notes"><div class="section-title">Related guides</div>' +
     '<ul class="fn-related-list">' + related.map((r) =>
       '<li><a href="' + esc(r.href) + '">' + tocLabelHtml(r.title) + '</a>' +
       (r.description ? '<span class="fn-related-desc">' + esc(r.description) + '</span>' : '') + '</li>').join('') +
@@ -1364,7 +1364,7 @@ function renderPage({ article, meta, bodyHtml, data, headings = [], related = []
       '@type': 'BreadcrumbList', '@id': canonical + '#breadcrumb',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
-        { '@type': 'ListItem', position: 2, name: 'Field Notes', item: SITE + FIELD_NOTES_INDEX_PATH },
+        { '@type': 'ListItem', position: 2, name: 'Guides', item: SITE + FIELD_NOTES_INDEX_PATH },
         { '@type': 'ListItem', position: 3, name: title, item: canonical },
       ],
     },
@@ -1403,7 +1403,7 @@ function renderPage({ article, meta, bodyHtml, data, headings = [], related = []
   ].filter(Boolean);
 
   return '<!DOCTYPE html><html lang="en"><head>' +
-  headTags({ title: title + ' | Field Notes | Gunforma', description, canonical, jsonLd, ogImage }) +
+  headTags({ title: title + ' | Gunforma Guides', description, canonical, jsonLd, ogImage }) +
   '<meta property="article:published_time" content="' + esc(article.published) + '"/>' +
   '<meta property="article:modified_time" content="' + esc(article.updated || article.published) + '"/>' +
   (article.draft || preview ? '<meta name="robots" content="noindex"/>' : '') +
@@ -1558,14 +1558,14 @@ BUY_BTN_CSS +
 '.fn-related-desc { display: block; font-size: 13px; color: #666; line-height: 1.5; margin-top: 2px; }' +
 '</style>' +
 '</head><body' + (toc.length ? ' class="fn-toc-on"' : '') + '>' +
-  navHtml({}) +
-'<div class="breadcrumb"><a href="/">Home</a> / <a href="' + FIELD_NOTES_INDEX_PATH + '">Field Notes</a> / ' + esc(title) + '</div>' +
+  navHtml({ active: 'guides' }) +
+'<div class="breadcrumb"><a href="/">Home</a> / <a href="' + FIELD_NOTES_INDEX_PATH + '">Guides</a> / ' + esc(title) + '</div>' +
 '<div class="page article' + (toc.length ? ' fn-has-toc' : '') + '"><div class="fn-grid">' +
   (toc.length ? tocRailHtml(toc, slug) : '') +
   '<div class="fn-main">' +
   (preview ? '<div class="draft-strip"><strong>Preview.</strong> Unsaved text, rendered with live catalog data. Saving opens a pull request.</div>'
     : article.draft ? '<div class="draft-strip"><strong>Draft.</strong> Served on previews only; this address is a 404 on gunforma.com.</div>' : '') +
-  '<div class="eyebrow">Field Notes &middot; ' + esc(typeLabel) + (meta.category ? ' &middot; ' + esc(meta.category) : '') + '</div>' +
+  '<div class="eyebrow">' + esc(typeLabel) + (meta.category ? ' &middot; ' + esc(meta.category) : '') + '</div>' +
   '<h1>' + inline(title) + '</h1>' +
   '<div class="byline">' + bylineParts.join(' &middot; ') + '</div>' +
   // The method line, on every field note, directly under the byline — one
@@ -1611,7 +1611,7 @@ export default async (req) => {
   const article = fieldNote(slug);
   // Undeclared, or a draft asked for on the apex: not a page here. Both
   // are decided before any read, so neither can be a 503.
-  if (!article || (article.draft && isApex(req))) return notFound('No field note at this address.');
+  if (!article || (article.draft && isApex(req))) return notFound('No guide at this address.');
 
   const src = await loadSource(slug);
   if (src == null) return notBundled(slug);

@@ -72,7 +72,7 @@ test('a draft is never listed, a missing file is skipped, three at most, newest 
   const map = await F.buildFeatureMap({ notes, load: async (s) => files[s] ?? null });
   const shared = F.featuredNotesFrom(map, 'shared');
   assert.deepEqual(shared.map((n) => n.slug), ['newest', 'new', 'mid'], 'three, newest updated (else published) first; draft and missing file left out');
-  assert.equal(shared[0].href, '/field-notes/newest');
+  assert.equal(shared[0].href, '/guides/newest');
   assert.equal(shared[0].title, 'Newest');
   assert.deepEqual(F.featuredNotesFrom(map, 'other').map((n) => n.slug), ['new']);
   assert.deepEqual(F.featuredNotesFrom(map, 'nobody'), []);
@@ -157,20 +157,20 @@ test('a featured product\'s page serves the section and links the article', asyn
   assert.ok(slug, 'some product is featured');
   const { html, state } = await render(slug);
   assert.equal(state, 'listed:' + notes.length);
-  assert.match(html, /<div class="section-title">Featured in Field Notes<\/div>/);
+  assert.match(html, /<div class="section-title">Featured in Guides<\/div>/);
   for (const n of notes) {
     assert.ok(live.includes(n.slug));
-    assert.ok(html.includes('href="/field-notes/' + n.slug + '"'), 'links /field-notes/' + n.slug);
+    assert.ok(html.includes('href="/guides/' + n.slug + '"'), 'links /guides/' + n.slug);
   }
-  const links = [...html.matchAll(/href="\/field-notes\/([a-z0-9-]+)"/g)].map((m) => m[1]);
+  const links = [...html.matchAll(/href="\/guides\/([a-z0-9-]+)"/g)].map((m) => m[1]);
   for (const l of links) assert.ok(live.includes(l), 'the page links only live notes, not ' + l);
 });
 
 test('none renders nothing', async () => {
   const { html, state } = await render('no-article-features-this-part');
   assert.equal(state, 'listed:0');
-  assert.ok(!html.includes('Featured in Field Notes'), 'no heading over nothing');
-  assert.ok(!/href="\/field-notes\//.test(html));
+  assert.ok(!html.includes('Featured in Guides'), 'no heading over nothing');
+  assert.ok(!/href="\/guides\//.test(html));
 });
 
 test('product-page bundles the article files', async () => {

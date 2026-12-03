@@ -193,7 +193,7 @@ test('the surfaces that show discontinued parts carry no filter that drops them'
   assert.match(arm, /var SHOW_DISCONTINUED = false;/);
   assert.match(arm, /SHOW_DISCONTINUED \|\| !p\.discontinued/);
   // Guides and builds mark them, never drop them.
-  assert.match(await read('gunforma-gun-guides.html'), /DISCONTINUED\[p\.refId\] \? ' <span class="gdetail-disc">Discontinued<\/span>'/);
+  assert.match(await read('build-templates.html'), /DISCONTINUED\[p\.refId\] \? ' <span class="gdetail-disc">Discontinued<\/span>'/);
   assert.match(await read('gunforma-build-detail.html'), /var discTag = discontinued \?/);
   assert.match(await read('netlify/functions/build-og.mjs'), /prod\.is_discontinued === true \?/);
 });

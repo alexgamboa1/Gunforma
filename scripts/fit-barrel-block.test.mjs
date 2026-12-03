@@ -130,7 +130,7 @@ async function render(fit = DEFAULT_FIT) {
     return json([]);
   };
   try {
-    const res = await handler(new Request(PREVIEW + '/field-notes/' + ARTICLE));
+    const res = await handler(new Request(PREVIEW + '/guides/' + ARTICLE));
     return { res, html: await res.text() };
   } finally { globalThis.fetch = real; }
 }
@@ -202,7 +202,7 @@ test('live: a group whose sets have diverged is refused in words, never merged',
 async function guardWith(edit) {
   const dir = await mkdtemp(join(tmpdir(), 'fit-barrel-'));
   try {
-    for (const p of ['scripts', 'netlify/functions', 'field-notes', 'field-notes.html', 'js'])
+    for (const p of ['scripts', 'netlify/functions', 'field-notes', 'guides.html', 'js'])
       await cp(join(ROOT, p), join(dir, p), { recursive: true });
     const file = join(dir, 'field-notes', ARTICLE + '.md');
     await writeFile(file, edit(await readFile(file, 'utf8')));

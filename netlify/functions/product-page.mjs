@@ -1381,11 +1381,11 @@ function renderPage({ product, specs, categorySegment, categoryPlural, categoryS
   // fit-guide card style above. Drafts never reach here
   // (_field-note-features.mjs), and none renders nothing.
   const fieldNotesHtml = (fieldNotes && fieldNotes.length)
-    ? '<div class="section-title">Featured in Field Notes</div>' +
+    ? '<div class="section-title">Featured in Guides</div>' +
       '<div class="fitguides fn-features">' +
         fieldNotes.map((n) => '<a class="fitguide" href="' + esc(n.href) + '">' +
           '<span class="fg-gun">' + esc(n.title) + '</span>' +
-          '<span class="fg-go">Read the field note &rarr;</span></a>').join('') +
+          '<span class="fg-go">Read the guide &rarr;</span></a>').join('') +
       '</div>'
     : '';
 
@@ -1533,6 +1533,12 @@ BUY_BTN_CSS +
 '.nav-menu .nav-sub summary::after { content: " ▾"; color: #6a6b6e; }' +
 '.nav-menu .nav-sub[open] summary::after { content: " ▴"; }' +
 '.nav-menu .nav-sub a { display: block; padding-left: 44px; }' +
+'.nav-drop { position: relative; display: flex; align-items: center; padding: 16px 0; margin: -16px 0; }' +
+'.nav-drop > .nav-link::after { content: " ▾"; color: #6a6b6e; }' +
+'.nav-drop-menu { display: none; position: absolute; top: 100%; left: -18px; min-width: 200px; padding: 6px 0; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.35); z-index: 101; }' +
+'.nav-drop:hover .nav-drop-menu, .nav-drop:focus-within .nav-drop-menu { display: block; }' +
+'.nav-drop-menu a { display: block; padding: 11px 18px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; text-decoration: none; white-space: nowrap; }' +
+'.nav-drop-menu a:hover, .nav-drop-menu a:focus { background: #17181b; color: #4a9edd; }' +
 '@media (min-width: 821px) {' +
 '  .nav-menu { position: absolute; top: 52px; right: 28px; min-width: 190px; background: #0e0f11; border: 0.5px solid #2a2b2e; border-top: 0; border-radius: 0 0 6px 6px; flex-direction: column; padding: 6px 0; z-index: 99; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }' +
 '  .nav-menu.open { display: flex; }' +
@@ -1555,10 +1561,10 @@ BUY_BTN_CSS +
 '<nav class="nav">' +
   '<a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>' +
   '<div class="nav-links">' +
-    '<a class="nav-link" href="gunforma-builds.html">Builds</a>' +
+    '<div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="build-templates.html">Build Templates</a></div></div>' +
     '<a class="nav-link active" href="gunforma-parts-catalog.html">Parts Catalog</a>' +
     '<a class="nav-link" href="gunforma-armory.html">Armory</a>' +
-    '<a class="nav-link" href="gunforma-gun-guides.html">Guides</a>' +
+    '<a class="nav-link" href="guides.html">Guides</a>' +
   '</div>' +
   '<div class="nav-right">' +
     '<a class="nav-btn nav-signin-inline" href="gunforma-signin.html" id="nav-signin">Sign in</a>' +
@@ -1567,10 +1573,11 @@ BUY_BTN_CSS +
     '<button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-menu"><span></span><span></span><span></span></button>' +
   '</div>' +
 '<div class="nav-menu" id="nav-menu">' +
-  '<a href="gunforma-builds.html">Builds</a>' +
+  '<a href="gunforma-builds.html">Community Builds</a>' +
+  '<a href="build-templates.html">Build Templates</a>' +
   '<a href="gunforma-parts-catalog.html">Parts Catalog</a>' +
   '<a href="gunforma-armory.html">Armory</a>' +
-  '<a href="gunforma-gun-guides.html">Guides</a>' +
+  '<a href="guides.html">Guides</a>' +
   navSubHtml() +
   '<a class="anon" href="gunforma-signin.html">Sign in</a>' +
   '<a class="anon" href="gunforma-signup.html">Create account</a>' +

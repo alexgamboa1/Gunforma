@@ -480,7 +480,7 @@ BUY_BTN_CSS +
     // Live Field Notes articles for this model — the reciprocal of the
     // article's own sibling links, so the cluster links both ways in
     // served HTML. fieldNoteLinksForGun() filters drafts, so a dead
-    // /field-notes/ URL can never be emitted here.
+    // /guides/ URL can never be emitted here.
     fieldNoteLinksForGun(gun.slug)
       .map((l) => '<a href="' + esc(l.href) + '">' + esc(l.label) + ' &rarr;</a>').join('') +
     '<a href="/parts/' + esc(familyMeta.categorySegment) + '">All P365 ' + esc(familyMeta.label.toLowerCase()) + ' &rarr;</a>' +
