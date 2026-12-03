@@ -1309,7 +1309,7 @@ test('gallery: Gun Guides shows Gunforma guides only — no Community tab, no gu
 test('gallery: a Gunforma guide names its theme; an unpublished one says so', () => {
   const { ctx } = gallery();
   set(ctx, `THEME_LABELS = { duty: 'Duty' };`);
-  assert.match(ctx.kickerHtml(CURATED_ROW, 'curated'), /^Gunforma guide · Duty$/);
+  assert.match(ctx.kickerHtml(CURATED_ROW, 'curated'), /^Build template · Duty$/);
   assert.match(ctx.kickerHtml({ ...CURATED_ROW, is_published: false }, 'curated'), /Draft/);
   assert.match(ctx.kickerHtml({ ...CURATED_ROW, category: 'competition_carry' }, 'curated'), /Competition carry/);
 });

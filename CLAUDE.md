@@ -616,8 +616,8 @@ read. It copies `build-og.mjs`'s URL shape and `gun-hub.mjs`'s chrome:
 collage at 1200x630 — the ~1.91:1 shape scrapers give the large card (see
 **SEO invariants**): a header band with the Gunforma logo
 (`assets/gunforma-logo.png`, 60px tall so it still reads when the card is
-shown ~500px wide) and "GUN GUIDE" or "ARMORY BUILD" (`bandLabel()`;
-`COLLAGE_VERSION` 4 moved every card off "COMMUNITY GUIDE") — a reader's
+shown ~500px wide) and "BUILD TEMPLATE" or "ARMORY BUILD" (`bandLabel()`;
+`COLLAGE_VERSION` 4 moved every card off "COMMUNITY GUIDE", 5 off "GUN GUIDE") — a reader's
 title never reads as a Gunforma guide — then the parts in build order
 (`BuildCategories.orderParts`, the browser file evaluated by
 `_build-categories.mjs`, never a server copy), up to six tiles with five

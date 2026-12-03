@@ -383,7 +383,7 @@ function pageDescription({ title, kind, model, username, parts, count, totalText
   while (shown.length && (leadFor(shown) + tail).length > META_DESCRIPTION_MAX) shown = shown.slice(0, -1);
   const core = leadFor(shown) + tail;
   const who = kind === 'curated'
-    ? ' A Gunforma guide for the ' + model + ', every part fit-checked.'
+    ? ' A Gunforma build template for the ' + model + ', every part fit-checked.'
     : ' A ' + model + ' build' + (username ? ' by ' + username : '') + ', spec’d in the Gunforma Armory.';
   return (core + who).length <= META_DESCRIPTION_MAX ? core + who : clampLine(core, META_DESCRIPTION_MAX);
 }
@@ -453,7 +453,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
   ];
 
   const eyebrow = kind === 'curated'
-    ? 'Gunforma guide' + (theme ? ' &middot; ' + esc(theme) : '')
+    ? 'Build template' + (theme ? ' &middot; ' + esc(theme) : '')
     : 'Armory build' + (username ? ' by @' + esc(username) : '');
 
   const html = '<!DOCTYPE html><html lang="en"><head>' +

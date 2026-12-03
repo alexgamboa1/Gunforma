@@ -193,7 +193,7 @@ test('published Gunforma guide: 200, apex canonical from the title, indexable, B
   assert.equal((html.match(/name="twitter:image" content="([^"]+)"/) || [])[1], ogImage);
   assert.doesNotMatch(html, /name="robots"/);
   assert.match(html, /<h1>Sig P365 Concealed Carry<\/h1>/);
-  assert.match(html, /Gunforma guide &middot; Concealed carry/);
+  assert.match(html, /Build template &middot; Concealed carry/);
   // A Build Template sits under Builds in the nav since 2026-12-02 (Alex).
   assert.match(html, /class="nav-link active" href="gunforma-builds\.html">Builds</);
   const ld = JSON.parse((html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1]);

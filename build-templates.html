@@ -503,7 +503,7 @@ function cardHtml(row, kind) {
 function kickerHtml(row, kind) {
   if (kind !== 'curated') return esc(modelName(row) || 'Build');
   var live = row.draft_of && CURATED.find(function (r) { return r.id === row.draft_of; });
-  return 'Gunforma guide' + (row.category ? ' · ' + esc(themeLabel(row.category)) : '') +
+  return 'Build template' + (row.category ? ' · ' + esc(themeLabel(row.category)) : '') +
     (row.is_published === false
       ? ' · <span class="draft">' + (live ? 'Draft of “' + esc(live.title) + '”' : 'Draft') + '</span>'
       : '');
