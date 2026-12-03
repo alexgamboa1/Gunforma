@@ -75,6 +75,7 @@ function reset() {
     unlinkMatchesNothing: false,
     inviteInsertFails:    false,
     resendFails:          false,
+    resendNoId:           false,   // a 2xx with no message id: not a send
   };
 }
 
@@ -162,10 +163,22 @@ globalThis.__fakeSupabase = { createClient: () => ({ from, auth: { admin } }) };
 globalThis.fetch = async (url, init) => {
   if (String(url) !== RESEND_URL) throw new Error('launch-invite made a network call this test does not expect: ' + url);
   const body = JSON.parse(init.body);
-  db.sent.push({ auth: init.headers.Authorization, from: body.from, to: body.to, subject: body.subject, html: body.html });
+  db.sent.push({ auth: init.headers.Authorization, from: body.from, to: body.to, subject: body.subject, html: body.html, text: body.text });
   if (db.resendFails) return new Response('simulated resend outage', { status: 500 });
+  if (db.resendNoId) return new Response('{}', { status: 200 });
   return new Response(JSON.stringify({ id: 'email_' + db.sent.length }), { status: 200 });
 };
+
+// The function's own log lines (logSend and the link line) are captured, not
+// printed, so the test can hold them to what they may say.
+const fnLogs = [];
+for (const k of ['log', 'error']) {
+  const orig = console[k].bind(console);
+  console[k] = (...a) => {
+    if (typeof a[0] === 'string' && a[0].startsWith('{"fn":')) fnLogs.push({ level: k, line: a[0] });
+    else orig(...a);
+  };
+}
 
 // ── load the real function ──────────────────────────────────────────────────
 let handler;
@@ -224,6 +237,7 @@ const owners = (id = BUILD) => [...new Set(db.photos.filter((p) => p.build_id ==
 const claim  = (email) => { invite(email).claimed_at = 'now'; db.profiles.find((p) => p.id === user(email).id).onboarding_complete = true; };
 // The raw token, read from where it is meant to be: the emailed URL.
 const tokenIn = (mail) => {
+  if (typeof mail === 'string') mail = { html: mail };
   const m = mail.html.match(/gunforma-claim\.html\?t=([A-Za-z0-9_-]+)/);
   assert.ok(m, 'the email carries no claim URL');
   return m[1];
@@ -334,14 +348,15 @@ test('invite: never overwrites a build linked to someone else, and never adopts 
   assert.equal(db.sent.length, 1, 'a refused invite sent an email');
 });
 
-test('invite: a Resend outage is reported as a warning with the resend command, and the row stays so --resend can repair it', async () => {
+test('invite: a Resend outage is a 502 naming Resend\'s error and the resend command, and the row stays so --resend can repair it', async () => {
   reset();
   db.resendFails = true;
   const r = await call({ email: 'a@example.com', build_id: BUILD });
-  assert.equal(r.status, 200);
-  assert.equal(r.body.success, true, 'the user and build are done — this is not a failure');
-  assert.match(r.body.warning, /email failed to send \(resend 500/);
-  assert.match(r.body.warning, /--resend a@example\.com/);
+  assert.equal(r.status, 502, 'an email Resend refused was answered as sent');
+  assert.notEqual(r.body.success, true);
+  assert.equal(r.body.email_failed, true);
+  assert.match(r.body.error, /Resend did not accept the email \(500: simulated resend outage\)/);
+  assert.match(r.body.error, /--resend a@example\.com/);
   assert.ok(user('a@example.com'));
   assert.equal(build().user_id, user('a@example.com').id);
   assert.ok(invite('a@example.com'), 'the invite row was lost with the email');
@@ -353,6 +368,31 @@ test('invite: a Resend outage is reported as a warning with the resend command, 
   assert.equal(fixed.body.resent, true);
   assert.equal(fixed.body.warning, undefined);
   assert.equal(invite('a@example.com').token_hash, sha256(tokenIn(db.sent[1])));
+});
+
+test('invite: a 2xx from Resend with no message id is not a send', async () => {
+  reset();
+  db.resendNoId = true;
+  const r = await call({ email: 'a@example.com', build_id: BUILD });
+  assert.equal(r.status, 502);
+  assert.equal(r.body.email_failed, true);
+  db.resendNoId = false;
+  const ok = await call({ email: 'a@example.com', build_id: BUILD, action: 'resend' });
+  assert.equal(ok.status, 200);
+  assert.match(ok.body.email_id, /^email_\d+$/, 'the Resend id is not passed back');
+});
+
+test('invite: the email carries a plain-text part with the same claim URL, and no markup or entities', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const mail = db.sent[0];
+  assert.equal(typeof mail.text, 'string', 'sent HTML only');
+  const url = `${CLAIM}?t=${tokenIn(mail)}`;
+  assert.ok(mail.text.split('\n').includes(url), 'the claim URL is not on a line of its own in the text part');
+  assert.doesNotMatch(mail.text, /<[a-z\/]|&[a-z#0-9]+;/i, 'markup or an HTML entity leaked into the text part');
+  assert.match(mail.text, /Claim your account/);
+  assert.match(mail.text, /good for 7 days/);
+  assert.match(mail.text, /You're one of the first builders/);
 });
 
 test('invite: a claim_invites insert that fails sends nothing and says so', async () => {
@@ -413,6 +453,175 @@ test('resend: needs an existing, unclaimed invite', async () => {
   assert.match(claimed.body.error, /already claimed/);
   assert.equal(snapshot(), before, 'a refused resend changed the row');
   assert.equal(db.sent.length, 1, 'a refused resend sent an email');
+});
+
+test('logs: every send logs Resend\'s id or its error, and no log line carries a token or an address', async () => {
+  reset();
+  fnLogs.length = 0;
+  await call({ email: 'a@example.com', build_id: BUILD });
+  db.resendFails = true;
+  await call({ email: 'a@example.com', build_id: BUILD, action: 'resend' });
+  db.resendFails = false;
+  const linked = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  const parsed = fnLogs.map((l) => ({ ...l, j: JSON.parse(l.line) }));
+  const ok = parsed.find((l) => l.j.what === 'invite');
+  assert.equal(ok.level, 'log');
+  assert.equal(ok.j.resend_id, 'email_1');
+  const bad = parsed.find((l) => l.j.what === 'resend');
+  assert.equal(bad.level, 'error');
+  assert.equal(bad.j.resend_id, null);
+  assert.match(bad.j.error, /simulated resend outage/);
+  assert.ok(parsed.find((l) => l.j.what === 'link'), 'a link is not logged');
+  const tokens = [...db.sent.map((m) => tokenIn(m)), tokenIn(linked.body.claim_url)];
+  for (const l of fnLogs) {
+    for (const t of tokens) assert.equal(l.line.includes(t), false, 'a raw token reached the function log');
+    assert.equal(l.line.includes('a@example.com'), false, 'an address reached the function log');
+  }
+});
+
+// ── link ────────────────────────────────────────────────────────────────────
+test('link: rotates the token exactly like resend, returns the URL instead of emailing it, and the old link dies', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const first = { ...invite('a@example.com') };
+  const oldToken = tokenIn(db.sent[0]);
+  const before = JSON.stringify({ users: db.users, builds: db.builds, photos: db.photos, profiles: db.profiles });
+
+  const r = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.success, true);
+  assert.equal(r.body.linked, true);
+  assert.equal(db.sent.length, 1, 'a link request sent an email');
+  assert.match(r.body.claim_url, /^https:\/\/gunforma\.com\/gunforma-claim\.html\?t=[A-Za-z0-9_-]{43}$/);
+
+  const inv = invite('a@example.com');
+  const token = tokenIn(r.body.claim_url);
+  assert.equal(db.invites.length, 1);
+  assert.equal(inv.id, first.id);
+  assert.equal(inv.token_hash, sha256(token), 'the returned token is not the stored one');
+  assert.notEqual(token, oldToken);
+  assert.equal(db.invites.some((i) => i.token_hash === sha256(oldToken)), false, 'the old link still redeems');
+  assert.equal(inv.send_count, 2);
+  assert.equal(r.body.expires_at, inv.expires_at);
+  const days = (new Date(inv.expires_at) - new Date(inv.last_sent_at)) / DAY_MS;
+  assert.ok(Math.abs(days - 7) < 1e-6, 'not a 7-day link');
+  assert.equal(JSON.stringify({ users: db.users, builds: db.builds, photos: db.photos, profiles: db.profiles }), before);
+
+  // The raw token is in that one response and nowhere in the database.
+  assert.equal(JSON.stringify(db).includes(token), false, 'the raw token was stored');
+
+  // A second link kills the first.
+  const again = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(db.invites.some((i) => i.token_hash === sha256(token)), false, 'the previous DM link still redeems');
+  assert.equal(invite('a@example.com').token_hash, sha256(tokenIn(again.body.claim_url)));
+});
+
+test('link: works without Resend — a DM link does not depend on email', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  db.resendFails = true;
+  const r = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(r.status, 200);
+  assert.equal(db.sent.length, 1);
+});
+
+test('link: only for an existing, unclaimed invite for THIS build, and only for the service role', async () => {
+  reset();
+  const none = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(none.status, 409);
+  assert.match(none.body.error, /nothing to link/);
+  assert.equal(none.body.claim_url, undefined);
+
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const wrong = await call({ email: 'a@example.com', build_id: OTHER, action: 'link' });
+  assert.equal(wrong.status, 409);
+  assert.match(wrong.body.error, /invite is for build/);
+  assert.equal(wrong.body.claim_url, undefined);
+
+  const anon = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' }, { role: 'anon' });
+  assert.equal(anon.status, 403);
+  assert.equal(anon.body.claim_url, undefined);
+
+  claim('a@example.com');
+  const before = snapshot();
+  const claimed = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(claimed.status, 409);
+  assert.equal(claimed.body.claimed, true);
+  assert.equal(claimed.body.claim_url, undefined);
+  assert.equal(snapshot(), before, 'a refused link rotated the token');
+});
+
+// ── the script's --link ─────────────────────────────────────────────────────
+// Runs scripts/launch-invites.js for real, against a local server standing in
+// for the function, and holds it to the one rule that matters: the URL goes to
+// stdout, alone, once — and nowhere else.
+async function runScript(args, answer, builders) {
+  const { createServer } = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const dir = await mkdtemp(join(tmpdir(), 'launch-invites-script-'));
+  const bpath = join(dir, 'builders.json');
+  await writeFile(bpath, JSON.stringify(builders));
+  const seen = [];
+  const server = createServer((req, res) => {
+    let b = '';
+    req.on('data', (d) => { b += d; });
+    req.on('end', () => {
+      seen.push(JSON.parse(b));
+      res.writeHead(answer.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(answer.body));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  try {
+    return await new Promise((resolve) => {
+      const child = spawn(process.execPath, [join(ROOT, 'scripts/launch-invites.js'), ...args], {
+        env: { ...process.env, FUNCTION_URL: `http://127.0.0.1:${port}/`, SUPABASE_SERVICE_ROLE_KEY: 'k', BUILDERS_PATH: bpath },
+      });
+      let out = '', err = '';
+      child.stdout.on('data', (d) => { out += d; });
+      child.stderr.on('data', (d) => { err += d; });
+      child.on('close', (code) => resolve({ code, out, err, seen }));
+    });
+  } finally {
+    server.close();
+  }
+}
+
+test('script --link: prints only the claim URL on stdout, sends action=link with the build from builders.json', async () => {
+  const url = 'https://gunforma.com/gunforma-claim.html?t=' + 'A'.repeat(43);
+  const r = await runScript(['--link', 'B@Example.com'],
+    { status: 200, body: { success: true, linked: true, claim_url: url, user_id: 'u1', build_id: BUILD, expires_at: '2026-12-10T00:00:00Z' } },
+    [{ email: 'other@example.com', build_id: OTHER }, { email: 'b@example.com', build_id: BUILD }]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, url + '\n', 'stdout must be the URL and nothing else');
+  assert.equal(r.err.includes('A'.repeat(43)), false, 'the token leaked into stderr');
+  assert.deepEqual(r.seen, [{ email: 'b@example.com', build_id: BUILD, action: 'link' }]);
+  assert.match(r.err, /Nothing was emailed/);
+});
+
+test('script --link: prints nothing on stdout when the function refuses or answers without a claim URL', async () => {
+  const builders = [{ email: 'b@example.com', build_id: BUILD }];
+  const refused = await runScript(['--link', 'b@example.com'],
+    { status: 409, body: { error: 'already claimed: …', claimed: true } }, builders);
+  assert.equal(refused.code, 1);
+  assert.equal(refused.out, '');
+
+  const old = await runScript(['--link', 'b@example.com'],
+    { status: 200, body: { success: true, user_id: 'u1', build_id: BUILD } }, builders);   // an older function
+  assert.equal(old.code, 1);
+  assert.equal(old.out, '');
+  assert.match(old.err, /did not return a claim link/);
+
+  const offsite = await runScript(['--link', 'b@example.com'],
+    { status: 200, body: { success: true, linked: true, claim_url: 'https://evil.example/x?t=abc' } }, builders);
+  assert.equal(offsite.code, 1);
+  assert.equal(offsite.out, '', 'a URL that is not a gunforma claim link was printed');
+
+  const missing = await runScript(['--link', 'nobody@example.com'], { status: 200, body: {} }, builders);
+  assert.equal(missing.code, 1);
+  assert.equal(missing.seen.length, 0, 'an email not in builders.json reached the function');
+  assert.equal(missing.out, '');
 });
 
 // ── release ─────────────────────────────────────────────────────────────────

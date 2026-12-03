@@ -20,7 +20,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { newToken, sha256Hex } from '../_shared/token.ts';
-import { inviteEmail, reminderEmail, sendEmail, SITE } from '../_shared/email.ts';
+import { inviteEmail, reminderEmail, sendEmail, SITE, logSend } from '../_shared/email.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -94,7 +94,8 @@ async function reissue(supabase: any, resendKey: string, invite: any, kind: 'inv
 
   const claimUrl = `${CLAIM_PAGE}?t=${raw}`;
   const mail = kind === 'reminder' ? reminderEmail(claimUrl) : inviteEmail(claimUrl);
-  const res = await sendEmail({ apiKey: resendKey, to: invite.email, subject: mail.subject, html: mail.html });
+  const res = await sendEmail({ apiKey: resendKey, to: invite.email, subject: mail.subject, html: mail.html, text: mail.text });
+  logSend('resend-claim', kind, invite.id, res);
   return { ...res, expiresIso };
 }
 

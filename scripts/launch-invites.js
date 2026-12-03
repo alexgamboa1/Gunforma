@@ -22,6 +22,14 @@
 //       A fresh 7-day claim link. For a builder whose link expired or who lost
 //       the email. Only works while they have NOT claimed.
 //
+//   node scripts/launch-invites.js --link    someone@example.com
+//       Exactly --resend's fresh 7-day link (the old one dies), but nothing is
+//       emailed: the claim URL is printed, alone, on stdout, for you to send
+//       as a DM. Only for a builder who has NOT claimed. The URL is a sign-in
+//       credential for their account until they claim — it goes to them and
+//       nowhere else. This script writes it to stdout once and logs it
+//       nowhere: no file, no other line, not in the summary.
+//
 //   node scripts/launch-invites.js --release someone@example.com
 //       Undo an invite nobody claimed: the build goes back to having no
 //       owner and the unclaimed account is deleted. For a mistyped address —
@@ -52,14 +60,20 @@ function flagValue(name) {
   return v.trim().toLowerCase();
 }
 const RESEND_EMAIL  = flagValue('--resend');
+const LINK_EMAIL    = flagValue('--link');
 const RELEASE_EMAIL = flagValue('--release');
-if (RESEND_EMAIL && RELEASE_EMAIL) {
-  console.error('\x1b[31merror: use --resend or --release, not both\x1b[0m');
+if ([RESEND_EMAIL, LINK_EMAIL, RELEASE_EMAIL].filter(Boolean).length > 1) {
+  console.error('\x1b[31merror: use one of --resend, --link or --release\x1b[0m');
   process.exit(1);
 }
-const ACTION       = RESEND_EMAIL ? 'resend' : RELEASE_EMAIL ? 'release' : 'invite';
-const TARGET_EMAIL = RESEND_EMAIL || RELEASE_EMAIL;
-const BUILDERS_PATH = path.resolve(__dirname, 'builders.json');
+const ACTION       = RESEND_EMAIL ? 'resend' : LINK_EMAIL ? 'link' : RELEASE_EMAIL ? 'release' : 'invite';
+const TARGET_EMAIL = RESEND_EMAIL || LINK_EMAIL || RELEASE_EMAIL;
+// --link's stdout is the URL and nothing else, so it can be piped or copied
+// whole. Everything a human reads goes to stderr instead.
+const say = ACTION === 'link' ? (...a) => console.error(...a) : (...a) => console.log(...a);
+// BUILDERS_PATH is overridable for scripts/launch-invite.test.mjs only, which
+// runs this file against a fake function and a builders.json of its own.
+const BUILDERS_PATH = process.env.BUILDERS_PATH || path.resolve(__dirname, 'builders.json');
 const FUNCTION_URL  = process.env.FUNCTION_URL
   || 'https://lagjjcpclvzrjlrswojt.supabase.co/functions/v1/launch-invite';
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -75,7 +89,7 @@ function c(color, s) {
 // warning passes something louder, because the whole failure this guards
 // against was a half-finished invite reading like a clean one.
 function log(icon, entry, message, color, msgColor) {
-  console.log(`${c(color, icon)} ${entry.email.padEnd(40)} ${c(msgColor || 'grey', message)}`);
+  say(`${c(color, icon)} ${entry.email.padEnd(40)} ${c(msgColor || 'grey', message)}`);
 }
 
 function readAndValidate() {
@@ -163,7 +177,7 @@ async function sendOne(entry) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async function main() {
-  if (DRY_RUN) console.log(c('bold', '\n== DRY RUN — no network calls will be made ==\n'));
+  if (DRY_RUN) say(c('bold', '\n== DRY RUN — no network calls will be made ==\n'));
   preflightEnv();
   let entries = readAndValidate();
 
@@ -175,15 +189,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     entries = entries.filter(e => e.email.toLowerCase() === TARGET_EMAIL);
     if (entries.length !== 1) {
       console.error(c('red', `error: ${TARGET_EMAIL} is not in builders.json`));
-      console.error(c('grey', '      --resend and --release look the build up there. Check the spelling.'));
+      console.error(c('grey', '      --resend, --link and --release look the build up there. Check the spelling.'));
       process.exit(1);
     }
-    console.log(c('bold', `action:   ${ACTION}`));
+    say(c('bold', `action:   ${ACTION}`));
   }
 
-  console.log(c('grey', `endpoint: ${FUNCTION_URL}`));
-  console.log(c('grey', `entries:  ${entries.length}`));
-  console.log(c('grey', `delay:    ${DELAY_MS}ms between calls\n`));
+  say(c('grey', `endpoint: ${FUNCTION_URL}`));
+  say(c('grey', `entries:  ${entries.length}`));
+  say(c('grey', `delay:    ${DELAY_MS}ms between calls\n`));
 
   let ok = 0, skipped = 0, failed = 0;
   // Invited, not claimed yet. Listed at the end with the command that sends
@@ -226,7 +240,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         // success:true from a resend or a release would mean the deployed
         // function is an older one that ignored `action` and ran a normal
         // invite instead — so it is a failure here, not a green tick.
-        if (ACTION === 'resend' && !body.resent) {
+        if (ACTION === 'link' && !(body.linked && typeof body.claim_url === 'string' && /^https:\/\/gunforma\.com\/gunforma-claim\.html\?t=[A-Za-z0-9_-]+$/.test(body.claim_url))) {
+          // An older function answers a link request as... nothing it knows;
+          // a newer one that returns something unexpected is not printed
+          // either. Never print a URL we cannot vouch for.
+          log('✗', entry, 'the function did not return a claim link — is the new launch-invite deployed?', 'red');
+          failed++;
+        } else if (ACTION === 'link') {
+          // The one line on stdout. The old link is dead from this moment.
+          console.log(body.claim_url);
+          log('✓', entry, `fresh link printed above (user_id=${body.user_id}) — good for 7 days, until ${body.expires_at}. Any earlier link is dead. Nothing was emailed.`, 'green');
+          ok++;
+        } else if (ACTION === 'resend' && !body.resent) {
           log('✗', entry, 'the function did not report a resend — is the new launch-invite deployed?', 'red');
           failed++;
         } else if (ACTION === 'release' && !body.released) {
@@ -257,37 +282,39 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // point is that it must not be missed. Re-running the batch is NOT the
   // remedy, so say so rather than leaving the operator to discover it.
   if (warnings.length) {
-    console.log('');
-    console.log(c('magenta', c('bold', `${warnings.length} invite(s) half-finished — these need fixing by hand:`)));
+    say('');
+    say(c('magenta', c('bold', `${warnings.length} invite(s) half-finished — these need fixing by hand:`)));
     warnings.forEach(w => {
-      console.log(c('magenta', `  ${w.entry.email}`));
-      console.log(c('grey',    `    build_id ${w.entry.build_id}${w.userId ? `  user_id ${w.userId}` : ''}`));
-      console.log(c('grey',    `    ${w.warning}`));
+      say(c('magenta', `  ${w.entry.email}`));
+      say(c('grey',    `    build_id ${w.entry.build_id}${w.userId ? `  user_id ${w.userId}` : ''}`));
+      say(c('grey',    `    ${w.warning}`));
     });
-    console.log(c('grey', '  Re-running this batch will not repair them: launch-invite skips any'));
-    console.log(c('grey', '  build that already has a user_id, so these entries return "already"'));
-    console.log(c('grey', '  on the next run and the unfinished half stays unfinished.'));
+    say(c('grey', '  Re-running this batch will not repair them: launch-invite skips any'));
+    say(c('grey', '  build that already has a user_id, so these entries return "already"'));
+    say(c('grey', '  on the next run and the unfinished half stays unfinished.'));
   }
 
   if (unclaimed.length) {
-    console.log('');
-    console.log(c('yellow', c('bold', `${unclaimed.length} invited, not claimed yet:`)));
+    say('');
+    say(c('yellow', c('bold', `${unclaimed.length} invited, not claimed yet:`)));
     unclaimed.forEach(u => {
-      console.log(c('yellow', `  ${u.entry.email}`) + c('grey', u.invitedAt ? `   invited ${u.invitedAt}` : ''));
+      say(c('yellow', `  ${u.entry.email}`) + c('grey', u.invitedAt ? `   invited ${u.invitedAt}` : ''));
     });
-    console.log(c('grey', '  A claim link lasts 7 days. To send one of them a fresh link:'));
-    console.log(c('grey', '    node scripts/launch-invites.js --resend <email>'));
+    say(c('grey', '  A claim link lasts 7 days. To send one of them a fresh link:'));
+    say(c('grey', '    node scripts/launch-invites.js --resend <email>'));
+    say(c('grey', '  or to print one to DM them instead of emailing it:'));
+    say(c('grey', '    node scripts/launch-invites.js --link <email>'));
   }
 
-  console.log('');
+  say('');
   const launched = ok + warnings.length;
-  const verb = ACTION === 'resend' ? 'Re-sent' : ACTION === 'release' ? 'Released' : 'Launched';
+  const verb = ACTION === 'resend' ? 'Re-sent' : ACTION === 'link' ? 'Linked' : ACTION === 'release' ? 'Released' : 'Launched';
   const summary =
     `${verb} ${launched} of ${entries.length} invites` +
     (warnings.length ? ` — ${warnings.length} WITH WARNINGS` : '') +
     `. ${skipped} skipped. ${failed} failed.`;
   // Warnings colour the summary like a failure on purpose: a batch that only
   // half-worked must not read as a clean run.
-  console.log(c(failed || warnings.length ? 'red' : 'green', summary));
+  say(c(failed || warnings.length ? 'red' : 'green', summary));
   process.exit(failed || warnings.length ? 1 : 0);
 })();

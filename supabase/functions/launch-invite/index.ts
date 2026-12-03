@@ -21,6 +21,10 @@
 //            already has an unclaimed invite is reported, not re-sent.
 //   resend   a fresh 7-day token + a new branded invite, for an unclaimed
 //            invite. (The public/claim-page resend path is resend-claim.)
+//   link     exactly resend's rotation (fresh 7-day token, the old link dies),
+//            but NO email: the claim URL comes back in the response, for an
+//            admin to send by DM. The only response that ever carries a raw
+//            token, and only to the service-role caller.
 //   release  undo an UNCLAIMED invite: unlink the build, hand photos back to an
 //            admin, delete the account (its claim_invites row cascades away).
 //
@@ -34,7 +38,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { newToken } from '../_shared/token.ts';
-import { inviteEmail, sendEmail, SITE } from '../_shared/email.ts';
+import { inviteEmail, sendEmail, logSend, SITE } from '../_shared/email.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -91,7 +95,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CLAIM_PAGE = `${SITE}/gunforma-claim.html`;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const ACTIONS = ['invite', 'resend', 'release'];
+const ACTIONS = ['invite', 'resend', 'link', 'release'];
 
 // listUsers paginates 50 at a time with no email filter; a launch batch is ~30
 // users, so cap the scan at 1000.
@@ -187,24 +191,46 @@ Deno.serve(async (req) => {
   async function finishWithEmail(userId: string, rawToken: string, expiresIso: string, resent: boolean): Promise<Response> {
     const claimUrl = `${CLAIM_PAGE}?t=${rawToken}`;
     const mail = inviteEmail(claimUrl);
-    const res = await sendEmail({ apiKey: resendKey!, to: email, subject: mail.subject, html: mail.html });
+    const res = await sendEmail({ apiKey: resendKey!, to: email, subject: mail.subject, html: mail.html, text: mail.text });
+    logSend('launch-invite', resent ? 'resend' : 'invite', userId, res);
     if (!res.ok) {
+      // Not a 200. The row and the account are in place, so this is not a
+      // half-finished invite either — the one missing piece is the email, and
+      // --resend (or --link) supplies it. Said as a failure so nothing reads
+      // it as sent.
       return json(req, {
-        success: true,
+        error: `the invite row is ready but Resend did not accept the email (${res.status}: ${res.body}). `
+          + `Retry with: node scripts/launch-invites.js --resend ${email}  (or --link to DM it)`,
+        email_failed: true,
         user_id: userId,
         build_id: buildId,
         expires_at: expiresIso,
-        warning: `invite row is ready but the email failed to send (resend ${res.status}: ${res.body}). `
-          + `Retry with: node scripts/launch-invites.js --resend ${email}`,
-      }, 200);
+      }, 502);
     }
-    return json(req, { success: true, resent, user_id: userId, build_id: buildId, expires_at: expiresIso });
+    return json(req, { success: true, resent, user_id: userId, build_id: buildId, expires_at: expiresIso, email_id: res.id });
   }
 
-  // ============================ action: resend ============================
-  if (action === 'resend') {
+  // A fresh token onto an existing, unclaimed invite row — the step resend and
+  // link share. Written BEFORE the token goes anywhere, so a URL is only ever
+  // handed out for a hash that is already stored; the old hash is overwritten
+  // here, which is what kills the old link.
+  // deno-lint-ignore no-explicit-any
+  async function rotate(inv: any): Promise<{ raw: string; expiresIso: string } | Response> {
+    const { raw, hash } = await newToken();
+    const expiresIso = new Date(Date.now() + SEVEN_DAYS_MS).toISOString();
+    const prev = typeof inv.send_count === 'number' ? inv.send_count : 0;
+    const { error: updErr } = await supabase
+      .from('claim_invites')
+      .update({ token_hash: hash, expires_at: expiresIso, last_sent_at: new Date().toISOString(), send_count: prev + 1 })
+      .eq('id', inv.id);
+    if (updErr) return json(req, { error: 'could not write the fresh claim token: ' + updErr.message }, 500);
+    return { raw, expiresIso };
+  }
+
+  // ===================== action: resend / link =====================
+  if (action === 'resend' || action === 'link') {
     if (!invite) {
-      return json(req, { error: 'nothing to resend: no invite exists for this email — send a normal invite instead' }, 409);
+      return json(req, { error: `nothing to ${action}: no invite exists for this email — send a normal invite instead` }, 409);
     }
     if (invite.claimed_at) {
       return json(req, {
@@ -214,16 +240,21 @@ Deno.serve(async (req) => {
         build_id: invite.build_id,
       }, 409);
     }
-    // Fresh token onto the existing row, THEN send.
-    const { raw, hash } = await newToken();
-    const expiresIso = new Date(Date.now() + SEVEN_DAYS_MS).toISOString();
-    const prev = typeof invite.send_count === 'number' ? invite.send_count : 0;
-    const { error: updErr } = await supabase
-      .from('claim_invites')
-      .update({ token_hash: hash, expires_at: expiresIso, last_sent_at: new Date().toISOString(), send_count: prev + 1 })
-      .eq('id', invite.id);
-    if (updErr) return json(req, { error: 'could not write the fresh claim token: ' + updErr.message }, 500);
-    return await finishWithEmail(invite.user_id, raw, expiresIso, true);
+    // The build in builders.json must be the build this invite is for: the
+    // pairing was written down at invite time, and a link for the wrong
+    // pairing would be a claim URL nobody can check.
+    if (invite.build_id && invite.build_id !== buildId) {
+      return json(req, { error: `refusing to ${action}: this email's invite is for build ${invite.build_id}, not ${buildId}` }, 409);
+    }
+    const rotated = await rotate(invite);
+    if (rotated instanceof Response) return rotated;
+    if (action === 'resend') return await finishWithEmail(invite.user_id, rotated.raw, rotated.expiresIso, true);
+    console.log(JSON.stringify({ fn: 'launch-invite', what: 'link', user_id: invite.user_id, expires_at: rotated.expiresIso }));
+    return json(req, {
+      success: true, linked: true,
+      claim_url: `${CLAIM_PAGE}?t=${rotated.raw}`,
+      user_id: invite.user_id, build_id: invite.build_id, expires_at: rotated.expiresIso,
+    });
   }
 
   // ============================ action: release ============================
