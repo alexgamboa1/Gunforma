@@ -76,18 +76,18 @@ var NAV_P365_SUB =
   '</details>';
 
 // The Builds dropdown on the desktop bar (Alex, 2026-12-02): Community
-// Builds and Build Guides under one Builds item. Opens on hover and focus
+// Builds and Build Templates under one Builds item. Opens on hover and focus
 // (page CSS, .nav-drop); the Builds label itself goes to Community Builds,
 // so a click never dead-ends. The closing </div> ends the .nav-drop wrapper
 // the bar opens. Same markup as every static copy — check-nav.mjs.
 var NAV_BUILDS_DROP =
   '<div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a>' +
-  '<a href="build-templates.html">Build Guides</a></div></div>';
+  '<a href="build-templates.html">Build Templates</a></div></div>';
 
 var NAV_MENU =
   '<div class="nav-menu" id="nav-menu">' +
     '<a href="gunforma-builds.html">Community Builds</a>' +
-    '<a href="build-templates.html">Build Guides</a>' +
+    '<a href="build-templates.html">Build Templates</a>' +
     '<a href="gunforma-parts-catalog.html">Parts Catalog</a>' +
     '<a href="gunforma-armory.html">Armory</a>' +
     '<a href="guides.html">Guides</a>' +

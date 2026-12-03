@@ -15,10 +15,10 @@
 //     already links home), Armory active ONLY on gunforma-armory.html,
 //     and NO flat "Your P365" bar link anywhere. Since 2026-12-02 (Alex)
 //     Builds is a dropdown — Community Builds (gunforma-builds.html) and
-//     Build Guides (build-templates.html) — lit on either page, and
+//     Build Templates (build-templates.html) — lit on either page, and
 //     Guides is the blog (guides.html), lit only there
 //   - hamburger, in three groups (Alex, 2026-10-29): Community Builds /
-//     Build Guides / Parts Catalog / Armory / Guides (desktop order), then
+//     Build Templates / Parts Catalog / Armory / Guides (desktop order), then
 //     the "Your P365" dropdown as
 //     its own group framed by two blue dividers (its own borders), the
 //     account items nav.js appends landing below the second line — and the
@@ -69,13 +69,13 @@ const CSS_FILES = [
 const DESKTOP = [
   ['gunforma-builds.html', 'Builds'],
   ['gunforma-builds.html', 'Community Builds'],
-  ['build-templates.html', 'Build Guides'],
+  ['build-templates.html', 'Build Templates'],
   ['gunforma-parts-catalog.html', 'Parts Catalog'],
   ['gunforma-armory.html', 'Armory'],
   ['guides.html', 'Guides'],
 ];
 // The Builds dropdown's markup, the same in every static copy.
-const BUILDS_DROP_RE = /<div class="nav-drop"><a class="nav-link(?: active)?" href="gunforma-builds\.html">Builds<\/a><div class="nav-drop-menu"><a href="gunforma-builds\.html">Community Builds<\/a><a href="build-templates\.html">Build Guides<\/a><\/div><\/div>/;
+const BUILDS_DROP_RE = /<div class="nav-drop"><a class="nav-link(?: active)?" href="gunforma-builds\.html">Builds<\/a><div class="nav-drop-menu"><a href="gunforma-builds\.html">Community Builds<\/a><a href="build-templates\.html">Build Templates<\/a><\/div><\/div>/;
 const BUILDS_PAGES = ['gunforma-builds.html', 'build-templates.html'];
 const DROPDOWN = [
   ...GUN_HUBS.map((h) => [hubPath(h.gun), GUN_META[h.gun]]),
@@ -91,7 +91,7 @@ const ANON_ROWS = [
 ];
 const MENU_AROUND = [
   ['gunforma-builds.html', 'Community Builds'],
-  ['build-templates.html', 'Build Guides'],
+  ['build-templates.html', 'Build Templates'],
   ['gunforma-parts-catalog.html', 'Parts Catalog'],
   ['gunforma-armory.html', 'Armory'],
   ['guides.html', 'Guides'],
@@ -183,8 +183,8 @@ for (const file of STATIC_PAGES) {
   if (sub) good = sameList(links(sub), DROPDOWN, file, 'NAV_P365_SUB') && good; else good = false;
   const menu = region(t, 'class="nav-menu"', '</div>\';', file, 'NAV_MENU');
   if (menu) {
-    const idx = ['Community Builds</a>', 'Build Guides</a>', 'Parts Catalog</a>', 'Armory</a>', 'guides.html">Guides</a>', 'NAV_P365_SUB', 'Sign in</a>', 'Create account</a>'].map((m) => menu.indexOf(m));
-    if (idx.some((i) => i === -1) || idx.some((i, n) => n && i < idx[n - 1])) { fail(`${file}: NAV_MENU is not Community Builds, Build Guides, Parts Catalog, Armory, Guides, the dropdown, the signed-out rows`); good = false; }
+    const idx = ['Community Builds</a>', 'Build Templates</a>', 'Parts Catalog</a>', 'Armory</a>', 'guides.html">Guides</a>', 'NAV_P365_SUB', 'Sign in</a>', 'Create account</a>'].map((m) => menu.indexOf(m));
+    if (idx.some((i) => i === -1) || idx.some((i, n) => n && i < idx[n - 1])) { fail(`${file}: NAV_MENU is not Community Builds, Build Templates, Parts Catalog, Armory, Guides, the dropdown, the signed-out rows`); good = false; }
   } else good = false;
   // Both states: the signed-in paint must remove the anon rows, and the
   // anon branch must restore them, or a sign-in shows both groups at once
@@ -201,7 +201,7 @@ for (const file of STATIC_PAGES) {
   if (guideBars !== 2) { fail(`${file}: the full and full-authed bars each carry Guides with activeIf (found ${guideBars})`); good = false; }
   const buildBars = (t.match(/<div class="nav-drop"><a class="nav-link' \+ \(activeIf\('gunforma-builds\.html'\) \|\| activeIf\('build-templates\.html'\)\) \+ '" href="gunforma-builds\.html">Builds<\/a>' \+\s+NAV_BUILDS_DROP \+/g) || []).length;
   if (buildBars !== 2) { fail(`${file}: the full and full-authed bars each carry the Builds dropdown (found ${buildBars})`); good = false; }
-  if (!t.includes(`'<div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a>' +\n  '<a href="build-templates.html">Build Guides</a></div></div>';`)) {
+  if (!t.includes(`'<div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a>' +\n  '<a href="build-templates.html">Build Templates</a></div></div>';`)) {
     fail(`${file}: NAV_BUILDS_DROP is missing or drifted`); good = false;
   }
   if (t.includes('href="/">Home</a>')) { fail(`${file}: a Home bar link survives — the logo is the way home (Alex, 2026-10-31)`); good = false; }
@@ -245,8 +245,8 @@ for (const file of ['netlify/functions/product-page.mjs', 'netlify/functions/par
   if (bar) good = sameList(links(bar), DESKTOP, file, 'desktop') && good; else good = false;
   const menu = region(t, 'class="nav-menu" id="nav-menu"', '</nav>', file, 'hamburger menu');
   if (menu) {
-    const idx = ['Community Builds</a>', 'Build Guides</a>', 'Parts Catalog</a>', 'Armory</a>', 'guides.html">Guides</a>', 'navSubHtml()', 'Sign in</a>', 'Create account</a>'].map((m) => menu.indexOf(m));
-    if (idx.some((i) => i === -1) || idx.some((i, n) => n && i < idx[n - 1])) { fail(`${file}: menu is not Community Builds, Build Guides, Parts Catalog, Armory, Guides, navSubHtml(), the signed-out rows`); good = false; }
+    const idx = ['Community Builds</a>', 'Build Templates</a>', 'Parts Catalog</a>', 'Armory</a>', 'guides.html">Guides</a>', 'navSubHtml()', 'Sign in</a>', 'Create account</a>'].map((m) => menu.indexOf(m));
+    if (idx.some((i) => i === -1) || idx.some((i, n) => n && i < idx[n - 1])) { fail(`${file}: menu is not Community Builds, Build Templates, Parts Catalog, Armory, Guides, navSubHtml(), the signed-out rows`); good = false; }
     if (!BUILDS_DROP_RE.test(t)) { fail(`${file}: the Builds dropdown markup is missing or drifted`); good = false; }
   } else good = false;
   if (t.includes('>Your P365</a>')) { fail(`${file}: a flat "Your P365" link survives`); good = false; }
@@ -389,7 +389,7 @@ for (const file of CSS_FILES) {
 pass('the three-line button and its desktop panel exist in every copy (or failures above name them)');
 
 if (failures) {
-  console.error('\n' + failures + ' nav failure(s). Every nav copy must carry Builds (Community Builds / Build Guides dropdown)/Parts Catalog/Armory/Guides on the bar (no Home — the logo links home) and the "Your P365" GUN_HUBS dropdown in the hamburger — see scripts/check-nav.mjs header.');
+  console.error('\n' + failures + ' nav failure(s). Every nav copy must carry Builds (Community Builds / Build Templates dropdown)/Parts Catalog/Armory/Guides on the bar (no Home — the logo links home) and the "Your P365" GUN_HUBS dropdown in the hamburger — see scripts/check-nav.mjs header.');
   process.exit(1);
 }
 console.log('\nevery nav copy carries the Armory link and the Your P365 dropdown.');

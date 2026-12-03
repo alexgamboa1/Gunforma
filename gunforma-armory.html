@@ -453,7 +453,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <nav class="nav">
   <a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>
   <div class="nav-links">
-    <div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="build-templates.html">Build Guides</a></div></div>
+    <div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="build-templates.html">Build Templates</a></div></div>
     <a class="nav-link" href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a class="nav-link active" href="gunforma-armory.html">Armory</a>
     <a class="nav-link" href="guides.html">Guides</a>
@@ -466,7 +466,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   </div>
   <div class="nav-menu" id="nav-menu">
     <a href="gunforma-builds.html">Community Builds</a>
-      <a href="build-templates.html">Build Guides</a>
+      <a href="build-templates.html">Build Templates</a>
     <a href="gunforma-parts-catalog.html">Parts Catalog</a>
     <a href="gunforma-armory.html">Armory</a>
     <a href="guides.html">Guides</a>
@@ -534,7 +534,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
           <button type="button" class="btn-block primary" id="btn-share" disabled>Share</button>
           <button type="button" class="btn-block ghost" id="btn-save" disabled>Save</button>
           <p class="save-note" id="save-note">Share gets you a link, no account needed. Save keeps it in your account.</p>
-          <a class="btn-block ghost" href="build-templates.html">Browse Build Guides</a>
+          <a class="btn-block ghost" href="build-templates.html">Browse Build Templates</a>
         </div>
       </aside>
     </div>
@@ -2767,7 +2767,7 @@ function renderEditBanner() {
         (STATE.savedId ? '.' : ' — nothing is saved yet.');
     } else if (STATE.target === 'curated') {
       head = 'Draft · Gunforma guide';
-      body = 'Saving updates the draft <b>' + esc(STATE.title || 'this guide') + '</b>. It isn’t on Build Guides until you publish it.';
+      body = 'Saving updates the draft <b>' + esc(STATE.title || 'this guide') + '</b>. It isn’t on Build Templates until you publish it.';
     } else {
       head = 'Editing · Armory build';
       body = 'Saving updates <b>' + esc(STATE.title || 'this build') + '</b> in place.';
@@ -2818,8 +2818,8 @@ function renderSaveOpts(hasParts) {
         : '') +
       '<label class="save-check"><input type="checkbox" id="save-published"' + (c.published ? ' checked' : '') + '> ' +
         (STATE.draftOf
-          ? 'Publish — replaces “' + esc(STATE.draftOfTitle || 'the live guide') + '” on Build Guides'
-          : 'Publish — show on Build Guides') + '</label>' +
+          ? 'Publish — replaces “' + esc(STATE.draftOfTitle || 'the live guide') + '” on Build Templates'
+          : 'Publish — show on Build Templates') + '</label>' +
       '<div class="save-opts-note">' + (c.published
         ? 'Once published it’s locked. To change it later, Edit opens a draft.'
         : 'Saved as a draft: only admins see it, and you can keep editing.') + '</div>' +
@@ -3500,7 +3500,7 @@ async function saveGuide(opts) {
     setEditParam(STATE.target, STATE.savedId);
     persistDraft();
     if (STATE.target === 'curated') {
-      toast('Draft saved. It isn’t on Build Guides until you publish it.', 'build-templates.html', 'See it there');
+      toast('Draft saved. It isn’t on Build Templates until you publish it.', 'build-templates.html', 'See it there');
     } else if (opts.after === 'panel') {
       // Share: the link, the export and the "Don't lose it" box, right here.
       openSharePanel();

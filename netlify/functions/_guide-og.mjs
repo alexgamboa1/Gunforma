@@ -131,7 +131,7 @@ export function parseOgPath(pathname) {
 export async function shareImageFor(found, variants, { loadCategories = loadBuildCategories } = {}) {
   const title = guideTitle(found && found.row);
   const count = guideParts(found && found.row).length;
-  const alt = (found && found.kind === 'curated' ? 'Build Guide: ' : 'Armory build: ') + title + ' — ' + count + (count === 1 ? ' part' : ' parts') + ' on the ' + guideModel(found && found.row);
+  const alt = (found && found.kind === 'curated' ? 'Build Template: ' : 'Armory build: ') + title + ' — ' + count + (count === 1 ? ' part' : ' parts') + ' on the ' + guideModel(found && found.row);
   try {
     const BuildCategories = await loadCategories();
     if (!BuildCategories) throw new Error('js/build-categories.js is not in the bundle');

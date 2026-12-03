@@ -194,7 +194,7 @@ test('published Gunforma guide: 200, apex canonical from the title, indexable, B
   assert.doesNotMatch(html, /name="robots"/);
   assert.match(html, /<h1>Sig P365 Concealed Carry<\/h1>/);
   assert.match(html, /Gunforma guide &middot; Concealed carry/);
-  // A Build Guide sits under Builds in the nav since 2026-12-02 (Alex).
+  // A Build Template sits under Builds in the nav since 2026-12-02 (Alex).
   assert.match(html, /class="nav-link active" href="gunforma-builds\.html">Builds</);
   const ld = JSON.parse((html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1]);
   assert.equal(ld[0]['@type'], 'ItemList');
