@@ -72,6 +72,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .filter-clear { margin-left: auto; font-family: inherit; font-size: 11px; padding: 6px 12px; background: transparent; border: 0.5px solid #d5d3ca; color: #666; border-radius: 4px; cursor: pointer; }
 .filter-clear:hover { color: #a25334; border-color: #eec2ae; }
 .filter-clear[disabled] { opacity: 0.4; cursor: not-allowed; }
+/* "Filter & sort" — phones only (<=600px). The bar collapses behind this
+   one button so the first screen shows builds; opening it shows the same
+   three selects and Clear in place. Hidden on wider screens, where the bar
+   is always open. */
+.filter-toggle { display: none; }
 
 /* GRID */
 .builds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
@@ -134,8 +139,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .post-tile-sub   { font-size: 11.5px; color: #888; line-height: 1.5; max-width: 220px; }
 
 /* Hide the shared nav's "+ Post your build" CTA on this page only — the
-   grid tile above IS the primary CTA here, so the nav button is redundant
-   noise. Scoped by class so a future .nav-btn (without .cta) is untouched. */
+   header button (and, on wider screens, the grid tile) is the CTA here, so
+   the nav button is redundant noise. Scoped by class so a future .nav-btn (without .cta) is untouched. */
 .nav-right .nav-btn.cta { display: none; }
 .fire-btn { display: inline-flex; align-items: center; gap: 4px; font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; background: #fafaf8; border: 0.5px solid #d5d3ca; border-radius: 20px; color: #666; cursor: pointer; transition: all 0.15s; }
 .fire-btn:hover { border-color: #d85a30; color: #d85a30; }
@@ -168,6 +173,24 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   .filter-bar .filter-clear { width: 100%; margin-left: 0; }
   .builds-grid { grid-template-columns: 1fr; gap: 14px; }
   .footer-bar { padding: 14px 16px; }
+}
+/* PHONES — get a build onto the first screen. Desktop is untouched. */
+@media (max-width: 600px) {
+  .page { padding-top: 14px; }
+  .page-header { gap: 10px; margin-bottom: 12px; }
+  .page-title { font-size: 22px; }
+  .page-sub { margin-top: 2px; line-height: 1.4; }
+  .page-count { margin-top: 3px; }
+  .filter-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 14px; margin-bottom: 14px; font-family: inherit; font-size: 13px; font-weight: 600; color: #333; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 6px; cursor: pointer; }
+  .filter-toggle::after { content: "▾"; color: #888; }
+  .filter-toggle[aria-expanded="true"] { margin-bottom: 8px; }
+  .filter-toggle[aria-expanded="true"]::after { content: "▴"; }
+  .filter-toggle:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
+  .filter-bar { display: none; }
+  .filter-bar.open { display: flex; }
+  /* The header's "+ Post your build" covers it here; the tile stays on wider
+     screens (and the empty states carry their own button). */
+  .post-tile { display: none; }
 }
 .nav-toggle { display: block; background: none; border: 0; padding: 8px; margin: 0 -8px 0 0; cursor: pointer; }
 .nav-toggle span { display: block; width: 20px; height: 2px; background: #e8e6e1; border-radius: 2px; }
@@ -257,7 +280,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <a class="btn-armory" href="gunforma-post-build.html">+ Post your build</a>
   </div>
 
-  <div class="filter-bar">
+  <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-bar" onclick="toggleFilterBar()">Filter &amp; sort</button>
+  <div class="filter-bar" id="filter-bar">
     <span class="filter-label">Platform</span>
     <select class="filter-select" id="filter-platform" onchange="onFilterChange()">
       <option value="">All platforms</option>
@@ -477,6 +501,7 @@ function renderGrid() {
 
   document.getElementById('page-count').textContent = list.length ? list.length+' build'+(list.length!==1?'s':'') : '';
   document.getElementById('filter-clear').disabled = !hasActiveFilters();
+  syncFilterToggle();
 
   if (!BUILDS.length) {
     container.innerHTML =
@@ -565,6 +590,30 @@ function hasActiveFilters() {
          document.getElementById('filter-activity').value ||
          document.getElementById('filter-sort').value !== 'newest';
 }
+
+// The phone-only "Filter & sort" button: its label counts the active
+// filters (the same three hasActiveFilters() reads), and it opens the bar
+// in place. Closed by default; open on the first render when a filter is
+// already set (a value the browser restored on Back or reload). Display
+// only — filtering is renderGrid()'s, unchanged.
+let filterToggleSynced = false;
+function activeFilterCount() {
+  return (document.getElementById('filter-platform').value ? 1 : 0) +
+         (document.getElementById('filter-activity').value ? 1 : 0) +
+         (document.getElementById('filter-sort').value !== 'newest' ? 1 : 0);
+}
+function setFilterBarOpen(open) {
+  document.getElementById('filter-bar').classList.toggle('open', open);
+  document.getElementById('filter-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function syncFilterToggle() {
+  const n = activeFilterCount();
+  document.getElementById('filter-toggle').textContent = 'Filter & sort' + (n ? ' · ' + n : '');
+  if (!filterToggleSynced) { filterToggleSynced = true; if (n) setFilterBarOpen(true); }
+}
+window.toggleFilterBar = function() {
+  setFilterBarOpen(document.getElementById('filter-toggle').getAttribute('aria-expanded') !== 'true');
+};
 
 window.onFilterChange = function() { renderGrid(); };
 window.clearFilters = function() {
