@@ -50,8 +50,8 @@ Facts about how the site works:
 
 ## Articles
 
-- [Guides](https://gunforma.com/field-notes.html): P365 buyer's guides and fit-checked rankings.
-- [Best P365 FUSE Slides](https://gunforma.com/field-notes/best-p365-fuse-slides): every aftermarket P365 FUSE slide in the catalog, grouped by the barrel each takes, with frame fit on P365, XL and XMacro grips.
+- [Guides](https://gunforma.com/guides.html): P365 buyer's guides and fit-checked rankings.
+- [Best P365 FUSE Slides](https://gunforma.com/guides/best-p365-fuse-slides): every aftermarket P365 FUSE slide in the catalog, grouped by the barrel each takes, with frame fit on P365, XL and XMacro grips.
 - [How Gunforma checks parts](https://gunforma.com/how-gunforma-checks-parts.html): where the specs come from, how fit is decided, and what verified and likely mean.
 
 ## Index

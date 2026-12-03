@@ -1,6 +1,6 @@
 // guide-share — /gg/<slug>-<uuid>, every Gun Guide's own shareable page.
 // ─────────────────────────────────────────────────────────────────────────
-// Before this a guide lived only inside gunforma-gun-guides.html, drawn in
+// Before this a guide lived only inside build-templates.html, drawn in
 // the browser: nothing a crawler could read, nothing a reader could link
 // to. This renders the guide in served HTML — H1, theme or builder, model,
 // every part with its photo and a link to its /parts/ page, the live total,
@@ -71,7 +71,7 @@ import { CURATED_SELECT, COMMUNITY_SELECT, VARIANT_SELECT, fetchGuide, fetchVari
 import { shareImageFor, guideTitle, guideModel, OG_DEFAULT_URL, OG_DEFAULT_W, OG_DEFAULT_H } from './_guide-og.mjs';
 
 const SITE = 'https://gunforma.com';
-const GALLERY = '/gunforma-gun-guides.html';
+const GALLERY = '/build-templates.html';
 // A reader's saved build is an Armory build, not a Gun Guide (Alex,
 // 2026-11-02): Gun Guides lists Gunforma's own guides only, so an Armory
 // build's crumb leads back to the Armory, where it was made.

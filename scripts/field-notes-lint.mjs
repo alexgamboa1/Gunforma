@@ -61,7 +61,8 @@ export function lintNote(src, { nameCheck } = {}) {
       const url = m[1];
       const host = (url.match(/^https?:\/\/([^/]+)/i) || [])[1];
       if (host && RETAILER_HOSTS.some((h) => host === h || host.endsWith('.' + h))) fail(at(n), 'prose link to a retailer (' + host + ') — use a ::price block');
-      if (/^\/field-notes\//.test(url) && !/^\/field-notes\/[a-z0-9-]+$/.test(url)) fail(at(n), 'a file under /field-notes/ is unreachable (the rewrite is forced) — put images under /assets/');
+      if (/^\/field-notes(\/|\.html|$)/.test(url)) fail(at(n), 'the old /field-notes address 301s — link /guides/<slug> or /guides.html directly');
+      else if (/^\/guides\//.test(url) && !/^\/guides\/[a-z0-9-]+$/.test(url)) fail(at(n), 'a file under /guides/ is unreachable (the rewrite is forced) — put images under /assets/');
     }
   };
   let inFence = false;

@@ -1,7 +1,7 @@
 // _field-notes-admin — the pure text surgery behind the admin field-notes
 // editor (admin-field-notes.mjs): edit ONE registry row in
 // _field-notes-meta.mjs, insert a new one, add or remove ONE card in
-// field-notes.html, and read the skill's ```registry-row``` block. No
+// guides.html, and read the skill's ```registry-row``` block. No
 // network, no filesystem — every function takes the file's text and
 // returns new text, so scripts/admin-field-notes.test.mjs can hold each to
 // "every other byte unchanged".
@@ -17,13 +17,13 @@
 // shape is refused in words rather than guessed at.
 
 export const REGISTRY_PATH = 'netlify/functions/_field-notes-meta.mjs';
-export const INDEX_PATH = 'field-notes.html';
+export const INDEX_PATH = 'guides.html';
 export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const notePath = (slug) => 'field-notes/' + slug + '.md';
 
 // The only paths a save may write (admin-field-notes.mjs refuses anything
-// else). field-notes.html is written by publish/unpublish only, and only
+// else). guides.html is written by publish/unpublish only, and only
 // the one card — the guard requires a live article's card in the same
 // commit that flips its draft flag.
 export function isWritablePath(path) {
@@ -183,7 +183,7 @@ export async function verifyRegistryEdit(before, after, slug, expected) {
   return b;
 }
 
-// ── field-notes.html: one card per live article, newest first ───────────
+// ── guides.html: one card per live article, newest first ───────────
 const escH = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtShort = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -195,7 +195,7 @@ export function cardHtml({ slug, meta, published }) {
     ? '<div class="card-img" style="background-image:url(\'' + escH(meta.cover).replace(/\(|\)/g, encodeURIComponent) + '\');background-size:cover;background-position:center;">'
     : '<div class="card-img">';
   return (
-    '      <a href="/field-notes/' + slug + '" class="post-card" data-category="' + escH(meta.category) + '">\n' +
+    '      <a href="/guides/' + slug + '" class="post-card" data-category="' + escH(meta.category) + '">\n' +
     '        ' + img + '\n' +
     '          <span class="card-type-badge ' + badge[0] + '">' + badge[1] + '</span>\n' +
     '        </div>\n' +
@@ -214,9 +214,9 @@ export function cardHtml({ slug, meta, published }) {
 const GRID_OPEN = '<div class="posts-grid" id="postsGrid">\n';
 function cardSpans(html) {
   const g = html.indexOf(GRID_OPEN);
-  if (g === -1) throw new Error('field-notes.html: the posts grid is not where it should be');
+  if (g === -1) throw new Error('guides.html: the posts grid is not where it should be');
   const spans = [];
-  const re = /      <a href="\/field-notes\/([a-z0-9-]+)" class="post-card"[\s\S]*?\n      <\/a>\n/g;
+  const re = /      <a href="\/guides\/([a-z0-9-]+)" class="post-card"[\s\S]*?\n      <\/a>\n/g;
   re.lastIndex = g;
   let m;
   const gridEnd = html.indexOf('\n    </div>', g);
@@ -231,7 +231,7 @@ export function insertCard(html, card, slug, published, publishedOf) {
   if (spans.some((s) => s.slug === slug)) return html;
   const before = spans.find((s) => (publishedOf(s.slug) || '') < published);
   const at = before ? before.start : (spans.length ? spans[spans.length - 1].end : gridBody);
-  if (at > gridEnd) throw new Error('field-notes.html: card position outside the grid');
+  if (at > gridEnd) throw new Error('guides.html: card position outside the grid');
   return html.slice(0, at) + card + html.slice(at);
 }
 

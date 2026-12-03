@@ -10,7 +10,7 @@
 // SENDS, and what it then tells the person, is only pinned here.
 //
 // This runs the REAL inline scripts of gunforma-armory.html and
-// gunforma-gun-guides.html in node:vm, beside the real shared modules, with
+// build-templates.html in node:vm, beside the real shared modules, with
 // a stubbed DOM and a stubbed supabase client that records every write.
 //
 // Run: node --test scripts/guide-editor.test.mjs
@@ -1278,7 +1278,7 @@ test('names: a reader\'s build reads "Armory build" in the Armory, never "commun
 // ── The gallery ────────────────────────────────────────────────────────────
 
 function gallery() {
-  const page = loadPage('gunforma-gun-guides.html', 'GUN GUIDES');
+  const page = loadPage('build-templates.html', 'GUN GUIDES');
   return page;
 }
 const CURATED_ROW = { id: GUIDE_ID, title: 'Sig P365 Duty', category: 'duty', is_published: true, platform_id: PLAT, parts_snapshot: [] };
@@ -1300,7 +1300,7 @@ test('gallery: Edit and Delete show to admins only', () => {
 // Alex, 2026-11-02: Gun Guides is Gunforma's guides only. A reader's saved
 // build is an Armory build, listed in their My Armory and profile.
 test('gallery: Gun Guides shows Gunforma guides only — no Community tab, no gun_guides read', () => {
-  const html = read('gunforma-gun-guides.html');
+  const html = read('build-templates.html');
   assert.doesNotMatch(html, /id="tab-community"|>Community builds</, 'the Community builds tab is gone');
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('GUN GUIDES'));
   assert.doesNotMatch(script, /from\('gun_guides'\)/, 'the gallery never reads Armory builds');

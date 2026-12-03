@@ -250,7 +250,7 @@ test('the fixture renders every guide block, tracked, honest, merged', async () 
   for (const s of ['holosun-507k-x2', 'holosun-507c-x2', 'sig-sauer-p365-17rd-mag']) {
     // Page-absolute, never a bare #fragment: the chrome's <base href="/"/>
     // would resolve that against the homepage (found on deploy preview 204).
-    assert.ok(h.includes('href="/field-notes/renderer-check#rank-' + s + '"'), 'picks jumps to the rank anchor for ' + s);
+    assert.ok(h.includes('href="/guides/renderer-check#rank-' + s + '"'), 'picks jumps to the rank anchor for ' + s);
     assert.ok(!h.includes('href="#rank-' + s + '"'), 'no bare fragment href — <base> would send it to the homepage');
     assert.ok(h.includes('id="rank-' + s + '"'), 'the rank card carries the anchor ' + s);
   }

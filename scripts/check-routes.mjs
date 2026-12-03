@@ -527,7 +527,7 @@ for (const [label, path, want] of [
          !/name=["']robots["'][^>]*noindex/.test(body),
          `${p}: a published Gunforma guide is indexable`, r.headers.get('x-guide-share') + '/' + r.headers.get('x-guide-share-index'));
       ok(body.includes('<h1>' + escHtml(g.title) + '</h1>'), `${p}: the H1 is the guide's title`);
-      ok(/class="nav-link active" href="gunforma-gun-guides\.html">Guides</.test(body), `${p}: Guides is the active nav item`);
+      ok(/class="nav-link active" href="gunforma-builds\.html">Builds</.test(body), `${p}: Builds (Build Templates' dropdown) is the active nav item`);
       const parts = Number(r.headers.get('x-guide-share-parts'));
       const buys = Number(r.headers.get('x-guide-share-buy'));
       const snapshot = Array.isArray(g.parts_snapshot) ? g.parts_snapshot.filter(Boolean).length : 0;
@@ -877,7 +877,7 @@ for (const [label, path, want] of [
      'and to the hub of every one of those models', hubs.length + ' hub links, ' + linked.length + ' guide links');
 }
 
-// ── Field Notes articles: /field-notes/<slug> ───────────────────────────
+// ── Guides articles: /guides/<slug> (field-note.mjs) ────────────────────
 // field-note.mjs serves a declared article from a Markdown file bundled
 // with the function (included_files) behind a FORCED rewrite. Three things
 // here can only be seen on the wire: that the forced rule beats the static
@@ -894,8 +894,8 @@ for (const [label, path, want] of [
   const NOINDEX = /<meta[^>]+name=["']robots["'][^>]+noindex/i;
   const same = (ratio) => { const [a, b] = String(ratio || '').split('/'); return a !== undefined && a === b; };
 
-  let r = await get('/field-notes/not-an-article');
-  ok(r.status === 404 && r.fieldNote === 'none', '/field-notes/<undeclared>: the function\'s own 404', `${r.status}, x-field-note=${r.fieldNote}`);
+  let r = await get('/guides/not-an-article');
+  ok(r.status === 404 && r.fieldNote === 'none', '/guides/<undeclared>: the function\'s own 404', `${r.status}, x-field-note=${r.fieldNote}`);
   for (const a of FIELD_NOTES) {
     const raw = fieldNotePath(a.slug) + '.md';
     r = await get(raw);
@@ -954,8 +954,10 @@ for (const [label, path, want] of [
     ['/terms-of-service',       '/terms-of-service.html'],
     ['/builder-agreement',      '/builder-agreement.html'],
     ['/how-gunforma-checks-parts', '/how-gunforma-checks-parts.html'],
-    ['/field-notes',            '/field-notes.html'],
-    ['/field-notes/',           '/field-notes.html'],
+    ['/guides',                 '/guides.html'],
+    ['/guides/',                '/guides.html'],
+    ['/build-templates',        '/build-templates.html'],
+    ['/build-templates/',       '/build-templates.html'],
     ['/builds',                 '/gunforma-builds.html'],
     ['/build',                  '/gunforma-builds.html'],
     ['/gunforma-post-build-v6.html', '/gunforma-post-build.html'],
@@ -965,9 +967,44 @@ for (const [label, path, want] of [
     ok(r.status === 301, `${from}: 301`, r.status);
     ok(loc === to, `  -> ${to}`, r.location);
   }
-  for (const p of ['/gunforma-builds.html', '/gunforma-parts-catalog.html', '/gunforma-legal.html', '/field-notes.html', '/how-gunforma-checks-parts.html']) {
+  for (const p of ['/gunforma-builds.html', '/gunforma-parts-catalog.html', '/gunforma-legal.html', '/guides.html', '/build-templates.html', '/how-gunforma-checks-parts.html']) {
     const r = await get(p);
     ok(r.status === 200 && r.canon[0] === 'https://gunforma.com' + p, `${p}: 200 and canonical to itself`, r.status + ' ' + (r.canon[0] || 'none'));
+  }
+}
+
+// ── the moved URLs: one hop to the new address, never a 200 ────────────
+// 2026-12: the blog index and articles moved from /field-notes to /guides,
+// and the templates gallery from gunforma-gun-guides.html to
+// build-templates.html, so the URLs match the nav labels. Every old address
+// must 301 straight to its final one (the Location itself answers 200, not
+// another 301), and the Markdown source must never answer 200 from either
+// prefix. Asserted for every declared live article.
+{
+  console.log('\n── moved URLs');
+  const { FIELD_NOTES, fieldNotePath } = await import('../netlify/functions/_field-notes-meta.mjs');
+  const pairs = [
+    ['/field-notes',               '/guides.html'],
+    ['/field-notes/',              '/guides.html'],
+    ['/field-notes.html',          '/guides.html'],
+    ['/gunforma-gun-guides.html',  '/build-templates.html'],
+    ['/gunforma-gun-guides',       '/build-templates.html'],
+  ];
+  for (const a of FIELD_NOTES.filter((n) => !n.draft)) {
+    pairs.push(['/field-notes/' + a.slug, fieldNotePath(a.slug)]);
+    pairs.push(['/field-notes/' + a.slug + '.md', fieldNotePath(a.slug) + '.md']);
+  }
+  for (const [from, to] of pairs) {
+    const r = await get(from);
+    const loc = (r.location || '').replace(/^https?:\/\/[^/]+/, '');
+    ok(r.status === 301 && loc === to, `${from}: 301 -> ${to}`, `${r.status} ${r.location || ''}`);
+    const t = await get(to);
+    if (to.endsWith('.md')) {
+      ok(t.status === 404 && !/^---\n/.test(t.body || ''), `  ${to}: 404, never the Markdown`, t.status);
+    } else {
+      ok(t.status === 200, `  ${to}: 200 in one hop`, t.status);
+      ok(t.canon.length === 1 && t.canon[0] === 'https://gunforma.com' + to, `  ${to}: canonical to itself`, t.canon.join(' | ') || 'none');
+    }
   }
 }
 
@@ -1636,7 +1673,7 @@ for (const [label, path, want] of [
 // ([build.processing.html] pretty_urls = false); this is the wire half.
 {
   console.log('\n── static pages serve .html links (Pretty URLs off)');
-  for (const p of ['/', '/gunforma-builds.html', '/gunforma-parts-catalog.html', '/field-notes.html']) {
+  for (const p of ['/', '/gunforma-builds.html', '/gunforma-parts-catalog.html', '/guides.html']) {
     const r = await get(p);
     const bare = (r.body.match(/href=['"]\/gunforma-(?:builds|parts-catalog|legal|signin|post-build)['"]/g) || []).length;
     ok(r.status === 200 && bare === 0, `${p}: no bare /gunforma-* link in the served HTML`, bare + ' bare link(s)');

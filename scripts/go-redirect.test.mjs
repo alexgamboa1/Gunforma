@@ -69,7 +69,7 @@ const req = (path, headers = {}) => new Request('https://gunforma.com' + path, {
   headers: {
     'user-agent': 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
     'sec-fetch-mode': 'navigate', 'sec-fetch-user': '?1',
-    referer: 'https://gunforma.com/field-notes/renderer-check',
+    referer: 'https://gunforma.com/guides/renderer-check',
     'x-go-debug': '1',
     ...headers,
   },
@@ -86,7 +86,7 @@ test('s and loc are written as source and section; the redirect never carries th
   assert.equal(row.link_id, LINK);
   assert.equal(row.source, 'renderer-check');
   assert.equal(row.section, 'picks');
-  assert.equal(row.referrer_path, '/field-notes/renderer-check');
+  assert.equal(row.referrer_path, '/guides/renderer-check');
   assert.ok(row.user_agent && row.sec_fetch === 'navigate/?1' && row.is_bot === false, 'the #176 client columns ride along');
 });
 

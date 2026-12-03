@@ -23,7 +23,7 @@
 // sentence.
 //
 // WHAT A SAVE MAY WRITE (isWritablePath): field-notes/<slug>.md, the
-// registry netlify/functions/_field-notes-meta.mjs, and field-notes.html —
+// registry netlify/functions/_field-notes-meta.mjs, and guides.html —
 // the last only on publish/unpublish, one card, because the build guard
 // requires a live article's index card in the same commit that flips its
 // draft flag. Every other path is refused before any request is sent. A
@@ -281,7 +281,7 @@ async function publish(user, { slug, publish: on }) {
   const pr = await openPr(branch, title,
     (on ? 'Publishes' : 'Unpublishes') + ' `' + slug + '`: flips `draft` in its registry row' +
     (first ? ', sets `published` and `updated` to ' + today() + ' and adds "First published." (first publish)' : '') +
-    ', and ' + (on ? 'adds' : 'removes') + ' its card in `field-notes.html` — the build guard requires the index card in the same commit that flips the flag. The change goes live when this is merged.' + by(user) + PR_FOOTER);
+    ', and ' + (on ? 'adds' : 'removes') + ' its card in `guides.html` — the build guard requires the index card in the same commit that flips the flag. The change goes live when this is merged.' + by(user) + PR_FOOTER);
   return { pr };
 }
 

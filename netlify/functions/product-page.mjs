@@ -1561,10 +1561,10 @@ BUY_BTN_CSS +
 '<nav class="nav">' +
   '<a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>' +
   '<div class="nav-links">' +
-    '<div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="gunforma-gun-guides.html">Build Guides</a></div></div>' +
+    '<div class="nav-drop"><a class="nav-link" href="gunforma-builds.html">Builds</a><div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a><a href="build-templates.html">Build Guides</a></div></div>' +
     '<a class="nav-link active" href="gunforma-parts-catalog.html">Parts Catalog</a>' +
     '<a class="nav-link" href="gunforma-armory.html">Armory</a>' +
-    '<a class="nav-link" href="field-notes.html">Guides</a>' +
+    '<a class="nav-link" href="guides.html">Guides</a>' +
   '</div>' +
   '<div class="nav-right">' +
     '<a class="nav-btn nav-signin-inline" href="gunforma-signin.html" id="nav-signin">Sign in</a>' +
@@ -1574,10 +1574,10 @@ BUY_BTN_CSS +
   '</div>' +
 '<div class="nav-menu" id="nav-menu">' +
   '<a href="gunforma-builds.html">Community Builds</a>' +
-  '<a href="gunforma-gun-guides.html">Build Guides</a>' +
+  '<a href="build-templates.html">Build Guides</a>' +
   '<a href="gunforma-parts-catalog.html">Parts Catalog</a>' +
   '<a href="gunforma-armory.html">Armory</a>' +
-  '<a href="field-notes.html">Guides</a>' +
+  '<a href="guides.html">Guides</a>' +
   navSubHtml() +
   '<a class="anon" href="gunforma-signin.html">Sign in</a>' +
   '<a class="anon" href="gunforma-signup.html">Create account</a>' +

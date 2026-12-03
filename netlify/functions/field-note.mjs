@@ -1,4 +1,4 @@
-// field-note — server-renders /field-notes/:slug, a Field Notes article,
+// field-note — server-renders /guides/:slug, a Field Notes article,
 // from a Markdown file inside the site's real chrome, with two live-data
 // blocks no static gun blog can have: the price of a part today, and
 // whether it fits a given pistol, both read from the catalog on every
@@ -25,7 +25,7 @@
 // A SLUG RENDERS ONLY IF DECLARED in _field-notes-meta.mjs; a file alone
 // is not a page. An undeclared slug, a path that is not a slug, and a
 // `.md` asked for by name all 404 before any read — which is what lets the
-// /field-notes/* rewrite be forced (netlify.toml) without serving the raw
+// /guides/* rewrite be forced (netlify.toml) without serving the raw
 // Markdown. A DRAFT is served only off the apex: on gunforma.com it is a
 // 404, on a deploy preview it is the page, with noindex and no caching.
 //
@@ -62,8 +62,8 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function extractSlug(req) {
   const url = new URL(req.url);
   const splat = url.searchParams.get('splat');
-  const path = splat != null && splat !== '' ? '/field-notes/' + splat.replace(/^\/+/, '') : url.pathname;
-  const m = path.match(/^\/field-notes\/([^/]+)\/?$/);
+  const path = splat != null && splat !== '' ? '/guides/' + splat.replace(/^\/+/, '') : url.pathname;
+  const m = path.match(/^\/guides\/([^/]+)\/?$/);
   if (!m) return null;
   let slug;
   try { slug = decodeURIComponent(m[1]); } catch { return null; }

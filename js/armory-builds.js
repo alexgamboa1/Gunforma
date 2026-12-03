@@ -23,7 +23,7 @@
 // to nothing. A failed variants read draws swatches and no total; the list
 // still shows.
 //
-// The card and grid are the Gun Guides card's design (gunforma-gun-guides.html
+// The card and grid are the Gun Guides card's design (build-templates.html
 // .gcard / .guide-grid): the first five parts in build order as 4:3 tiles and
 // a "+N" tile for the rest, kicker, title, then a footer with the total and
 // the part count. Thumbnails are the SAVED option's photo, else its colour's
@@ -161,7 +161,7 @@
     return url;
   }
 
-  // Values are gunforma-gun-guides.html's .guide-grid / .gcard rules, under
+  // Values are build-templates.html's .guide-grid / .gcard rules, under
   // this module's own prefix: the profile and the Armory have their own
   // .card / .part-card rules these must not land on.
   var CSS =

@@ -51,10 +51,10 @@ export function navHtml({ active } = {}) {
   '<div class="nav-links">' +
     '<div class="nav-drop"><a class="nav-link' + on('builds') + '" href="gunforma-builds.html">Builds</a>' +
       '<div class="nav-drop-menu"><a href="gunforma-builds.html">Community Builds</a>' +
-      '<a href="gunforma-gun-guides.html">Build Guides</a></div></div>' +
+      '<a href="build-templates.html">Build Guides</a></div></div>' +
     '<a class="nav-link' + on('parts') + '" href="gunforma-parts-catalog.html">Parts Catalog</a>' +
     '<a class="nav-link' + on('armory') + '" href="gunforma-armory.html">Armory</a>' +
-    '<a class="nav-link' + on('guides') + '" href="field-notes.html">Guides</a>' +
+    '<a class="nav-link' + on('guides') + '" href="guides.html">Guides</a>' +
   '</div>' +
   '<div class="nav-right">' +
     '<a class="nav-btn nav-signin-inline" href="gunforma-signin.html" id="nav-signin">Sign in</a>' +
@@ -64,10 +64,10 @@ export function navHtml({ active } = {}) {
   '</div>' +
 '<div class="nav-menu" id="nav-menu">' +
   '<a href="gunforma-builds.html">Community Builds</a>' +
-  '<a href="gunforma-gun-guides.html">Build Guides</a>' +
+  '<a href="build-templates.html">Build Guides</a>' +
   '<a href="gunforma-parts-catalog.html">Parts Catalog</a>' +
   '<a href="gunforma-armory.html">Armory</a>' +
-  '<a href="field-notes.html">Guides</a>' +
+  '<a href="guides.html">Guides</a>' +
   navSubHtml() +
   // The signed-out bottom group, under the dropdown's second blue line.
   // class="anon" is what nav.js's signed-in paint removes (navScript()

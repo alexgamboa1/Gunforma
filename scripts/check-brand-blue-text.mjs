@@ -48,12 +48,12 @@ export const BANNED = ['#4a9edd', '#2a7bbd'];
 export const FILES = [
   'gunforma-parts-catalog.html',
   'gunforma-build-detail.html',
-  'gunforma-gun-guides.html',
+  'build-templates.html',
   'netlify/functions/gun-hub.mjs',
   'netlify/functions/_page-chrome.mjs',
   // Wave 2 — pages
   'index.html', 'gunforma-armory.html', 'gunforma-builds.html', 'gunforma-profile.html',
-  'gunforma-post-build.html', 'gunforma-notifications.html', 'field-notes.html',
+  'gunforma-post-build.html', 'gunforma-notifications.html', 'guides.html',
   'how-gunforma-checks-parts.html', 'gunforma-legal.html', 'privacy-policy.html',
   'terms-of-service.html', 'builder-agreement.html', 'gunforma-signin.html',
   'gunforma-signup.html', 'gunforma-complete-profile.html', 'auth-callback.html',
@@ -86,11 +86,11 @@ const NO_CTA = ['.nav-link.active', '.nav-menu .nav-sub', '.nav-menu a:hover', '
 // file → the dark-background selectors it keeps (each measured, Wave 1 / Wave 2)
 const KEEP = {
   'gunforma-parts-catalog.html': ALL_NAV, 'gunforma-build-detail.html': [...ALL_NAV, '.part-lightbox-close:focus-visible'],
-  'gunforma-gun-guides.html': ALL_NAV, 'netlify/functions/_page-chrome.mjs': ALL_NAV,
+  'build-templates.html': ALL_NAV, 'netlify/functions/_page-chrome.mjs': ALL_NAV,
   'netlify/functions/gun-hub.mjs': ['a'],
   // the six pages whose CTA is a white-text FILL moved it to #1d6fb8, so they keep no CTA rule
   'index.html': [...NO_CTA, '.btn-ghost:hover', '.btn-outline-light:hover'],
-  'field-notes.html': NO_CTA, 'builder-agreement.html': NO_CTA, 'privacy-policy.html': NO_CTA,
+  'guides.html': NO_CTA, 'builder-agreement.html': NO_CTA, 'privacy-policy.html': NO_CTA,
   'terms-of-service.html': NO_CTA, 'gunforma-post-build.html': [...NO_CTA, '.toast-check'],
   'gunforma-armory.html': ALL_NAV, 'gunforma-builds.html': ALL_NAV, 'gunforma-notifications.html': ALL_NAV,
   'gunforma-profile.html': [...ALL_NAV, '.avatar', '.profile-edit-btn:hover', '.tab-btn.active'],

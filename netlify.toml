@@ -481,33 +481,93 @@
   status = 301
   force = true
 
-# Was a 200 rewrite (a second live address for field-notes.html, whose
-# canonical says .html). Both slash forms, so neither leaves a 200 behind.
+# The blog index and the templates gallery moved (2026-12): field-notes.html
+# is guides.html and gunforma-gun-guides.html is build-templates.html, so
+# the URLs match the nav labels. Every old address 301s straight to its
+# final one — no chains, and none of them still answers 200 — and the bare
+# forms of the new pages 301 to their .html canonical like every other
+# static page. All exact rules, so they sit ABOVE the two wildcards below:
+# /guides/ and /field-notes/ would otherwise be swallowed by them.
+[[redirects]]
+  from = "/guides"
+  to = "/guides.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/guides/"
+  to = "/guides.html"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/field-notes"
-  to = "/field-notes.html"
+  to = "/guides.html"
   status = 301
   force = true
 
 [[redirects]]
   from = "/field-notes/"
-  to = "/field-notes.html"
+  to = "/guides.html"
   status = 301
   force = true
 
-# Field Notes articles — /field-notes/<slug>, server-rendered by
-# field-note.mjs from field-notes/<slug>.md (bundled with the function by
-# included_files above). BELOW the two exact rules, so /field-notes and
-# /field-notes/ still 301 to the index and only a real slug reaches the
-# function. force = true is REQUIRED and is what keeps the Markdown off the
-# wire: publish = "." serves field-notes/<slug>.md as a static file at the
-# same prefix, and without force the file would win. The function 404s any
-# path that is not a declared slug — a `.md` suffix fails its slug test —
-# so forcing the rule never serves the source. Same :splat note as /fit/*.
 [[redirects]]
-  from = "/field-notes/*"
+  from = "/field-notes.html"
+  to = "/guides.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/gunforma-gun-guides.html"
+  to = "/build-templates.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/gunforma-gun-guides"
+  to = "/build-templates.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/build-templates"
+  to = "/build-templates.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/build-templates/"
+  to = "/build-templates.html"
+  status = 301
+  force = true
+
+# Guides articles — /guides/<slug>, server-rendered by field-note.mjs from
+# field-notes/<slug>.md (bundled with the function by included_files above;
+# the content folder keeps its name). BELOW the exact rules, so /guides and
+# /guides/ still 301 to the index and only a real slug reaches the function.
+# force = true is REQUIRED: without it a static file under the same prefix
+# would win over the function (it is what kept field-notes/<slug>.md off the
+# wire when articles lived under /field-notes/). The function 404s any path
+# that is not a declared slug — a `.md` suffix fails its slug test — so
+# forcing the rule never serves a source file. Same :splat note as /fit/*.
+[[redirects]]
+  from = "/guides/*"
   to = "/.netlify/functions/field-note?splat=:splat"
   status = 200
+  force = true
+
+# The old article prefix: every /field-notes/<anything> 301s to the same
+# path under /guides/, one hop. force = true is what keeps the Markdown off
+# the wire now — publish = "." would otherwise serve field-notes/<slug>.md
+# as a static file at /field-notes/<slug>.md, and an unforced rule loses to
+# a real file. With it, /field-notes/<slug>.md 301s to /guides/<slug>.md,
+# which the function 404s. (/field-notes and /field-notes/ are caught by
+# the exact rules above first.)
+[[redirects]]
+  from = "/field-notes/*"
+  to = "/guides/:splat"
+  status = 301
   force = true
 
 # Static crawler-facing index of every product, grouped by category — see
