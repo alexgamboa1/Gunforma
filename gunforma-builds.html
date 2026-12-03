@@ -9,13 +9,13 @@
 <link rel="shortcut icon" href="/favicon.ico?v=12026" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=12026" />
 <link rel="manifest" href="/site.webmanifest?v=12026" />
-<title>Community builds — Gunforma</title>
+<title>Community Builds — Gunforma</title>
 <link rel="canonical" href="https://gunforma.com/gunforma-builds.html" />
-<meta name="description" content="Browse community pistol builds with full parts lists, photos, and pricing. Filter by platform, activity, and sort by cost or popularity." />
+<meta name="description" content="Real SIG P365 builds from Gunforma members: photos, the full parts list and what each one cost. Every part links to the catalog." />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Gunforma" />
-<meta property="og:title" content="Community builds — Gunforma" />
-<meta property="og:description" content="Browse community pistol builds with full parts lists, photos, and pricing. Filter by platform, activity, and sort by cost or popularity." />
+<meta property="og:title" content="Community Builds — Gunforma" />
+<meta property="og:description" content="Real SIG P365 builds from Gunforma members: photos, the full parts list and what each one cost. Every part links to the catalog." />
 <meta property="og:url" content="https://gunforma.com/gunforma-builds.html" />
 <meta property="og:image" content="https://gunforma.com/og-default.png" />
 <meta property="og:image:type" content="image/png" />
@@ -23,8 +23,8 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Gunforma logo" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Community builds — Gunforma" />
-<meta name="twitter:description" content="Browse community pistol builds with full parts lists, photos, and pricing. Filter by platform, activity, and sort by cost or popularity." />
+<meta name="twitter:title" content="Community Builds — Gunforma" />
+<meta name="twitter:description" content="Real SIG P365 builds from Gunforma members: photos, the full parts list and what each one cost. Every part links to the catalog." />
 <meta name="twitter:image" content="https://gunforma.com/og-default.png" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -47,9 +47,22 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 /* PAGE */
 .page { max-width: 1240px; margin: 0 auto; padding: 28px 32px 64px; }
-.page-header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 .page-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
-.page-count { font-size: 12px; color: #666; }
+.page-sub { font-size: 12.5px; color: #666; margin-top: 4px; max-width: 560px; }
+.page-count { font-size: 12px; color: #666; margin-top: 6px; }
+.btn-armory { font-size: 12px; font-weight: 700; color: #fff; background: #1d6fb8; border: 0.5px solid #1d6fb8; padding: 9px 14px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
+.btn-armory:hover { background: #175a96; }
+/* BUILDS SWITCH — the Community Builds / Build Templates segmented control.
+   Byte-identical in gunforma-builds.html and build-templates.html (markup
+   and this block); scripts/check-builds-switch.mjs holds the two copies. */
+.bswitch { display: inline-flex; gap: 3px; padding: 3px; margin-bottom: 14px; background: #fff; border: 0.5px solid #d5d3ca; border-radius: 6px; }
+.bswitch-seg { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; font-size: 12px; font-weight: 600; color: #333; text-decoration: none; border-radius: 4px; white-space: nowrap; }
+.bswitch-seg:hover { color: #1d6fb8; background: #f4f3ee; }
+.bswitch-seg[aria-current="page"] { color: #fff; background: #1d6fb8; }
+.bswitch-seg:focus-visible { outline: 2px solid #1d6fb8; outline-offset: 2px; }
+@media (max-width: 600px) { .bswitch { display: flex; width: 100%; } .bswitch-seg { flex: 1; min-height: 44px; } }
+/* /BUILDS SWITCH */
 
 /* FILTER BAR */
 .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; background: #fff; border: 0.5px solid #e5e5e5; border-radius: 6px; margin-bottom: 22px; }
@@ -235,8 +248,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 <div class="page">
   <div class="page-header">
-    <div class="page-title">Community builds</div>
-    <div class="page-count" id="page-count"></div>
+    <div>
+      <div class="bswitch" role="navigation" aria-label="Builds"><a class="bswitch-seg" href="gunforma-builds.html" aria-current="page">Community Builds</a><a class="bswitch-seg" href="build-templates.html">Build Templates</a></div>
+      <div class="page-title">Community Builds</div>
+      <div class="page-sub">Real pistols, built and carried by Gunforma members — photos, the full parts list, and what it cost. Every part links back to the catalog, so you can see exactly what's on the gun and whether it fits yours. Every build is reviewed before it goes live.</div>
+      <div class="page-count" id="page-count"></div>
+    </div>
+    <a class="btn-armory" href="gunforma-post-build.html">+ Post your build</a>
   </div>
 
   <div class="filter-bar">
