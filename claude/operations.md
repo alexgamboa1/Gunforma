@@ -88,12 +88,16 @@ What to do instead, by case. Every command looks the build up in
 | What happened | Do this |
 |---|---|
 | The link expired, or they lost the email, and they have **not** claimed | `node scripts/launch-invites.js --resend <email>` — a fresh link to the same account. Nothing else changes. |
+| The email is not reaching them (never opened), or you would rather DM them | `node scripts/launch-invites.js --link <email>` — the same fresh 7-day link as `--resend` (any earlier link dies), printed alone on stdout instead of emailed. Send it to that builder only: until they claim, it signs whoever opens it into their account. |
 | The address was typed wrong, or the invite should not have gone out | `node scripts/launch-invites.js --release <email>` — the build goes back to having no owner, its photo rows go back to the admin, the unclaimed account is deleted. Then correct `builders.json` and run normally. |
-| They clicked the link but never finished, or cannot get back in | Nothing for you to run. **Forgot password?** on the sign-in page emails a link that opens a "choose a new password" form; from there they are sent on to pick a username. |
+| They clicked the link but never finished, or cannot get back in | Usually nothing to run. While they are still signed in, every page that loads `js/nav.js` shows "Finish claiming your build: pick a username →" (to `gunforma-complete-profile.html`, which marks the claim done), and a return to the claim page shows the form again. Signed out: re-clicking the link works for 7 days, `--link` gives them a fresh one, and **Forgot password?** works too. |
 | Who has not claimed yet? | Run `node scripts/launch-invites.js` again. A plain run never emails anyone already invited; it prints each builder as claimed or not. |
 
-`--resend` and `--release` refuse a builder who has already claimed, with a 409 that
-says why. `--release` moves everything off the account and reads it back before it
+`--resend`, `--link` and `--release` refuse a builder who has already claimed, with a
+409 that says why; `--resend` and `--link` also refuse when the invite's build is not
+the one `builders.json` pairs with that email. **`--release` also refuses any account
+that has ever signed in** — it is for an invite nobody opened — so an invite that was
+opened and then abandoned cannot be released by the script. `--release` moves everything off the account and reads it back before it
 deletes the account, so a step that silently did nothing stops the delete.
 
 `--resend` rests on one fact about Supabase that the tests cannot prove:
@@ -102,7 +106,15 @@ it. That is how `supabase/auth` reads (`internal/api/invite.go`: an existing use
 refused only `if isConfirmed`). Until it has been watched once on a real address, treat
 it as read, not verified.
 
-`invite-builder` (the one-off function behind `batch-invite.js`) has neither action and
+**A failed send is a 502, not a warning** (since the DM-links PR): `launch-invite`
+answers 502 with Resend's own error and the `--resend` / `--link` command when Resend
+refuses the email or returns no message id; the row and the account are in place, so
+either command repairs it. Every send logs one line to the function's logs — Resend's
+message id or its error, never the address or the claim URL — and that id is what to
+look up in Resend's dashboard to see delivered / bounced / spam. Invite and reminder
+emails carry a plain-text part beside the HTML (`renderText()` in `_shared/email.ts`).
+
+`invite-builder` (the one-off function behind `batch-invite.js`) has none of these actions and
 still refuses any address that exists.
 
 ### Invited builders set a password when they claim

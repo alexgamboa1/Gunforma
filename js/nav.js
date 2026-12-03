@@ -408,6 +408,46 @@ function wireNavAuth() {
   }
 }
 
+// The unfinished-claim nudge. A signed-in account with no username has not
+// finished claiming: an invited builder who left the claim form (d5d297e1 did
+// exactly that on 2026-10-18, came back signed in on 10-20, and nothing on the
+// site asked them to finish), or a sign-up that never reached
+// complete-profile. One slim bar directly under the nav, on every page that
+// loads this file, until a username exists. It cannot be dismissed — it goes
+// when the reason does. gunforma-complete-profile.html sets the username and
+// onboarding_complete, and the profiles trigger mark_claim_claimed stamps
+// claim_invites.claimed_at from that, so the link finishes an invite too.
+//
+// Never on the two pages that ARE the fix (neither loads nav.js today; the
+// path check keeps that true if one ever does). Shown only on a positive
+// answer: a failed get_my_profile() is no evidence of a missing username, so
+// it shows nothing, the same direction the nav itself fails.
+var CLAIM_NUDGE_EXEMPT = /(^|\/)(gunforma-claim|gunforma-complete-profile)\.html$/;
+function claimNudgeWanted(user, profile, pathname) {
+  if (!user || !profile) return false;
+  if (CLAIM_NUDGE_EXEMPT.test(pathname || '')) return false;
+  return !(profile.username && String(profile.username).trim());
+}
+function syncClaimNudge(show, navEl) {
+  document.querySelectorAll('#claim-nudge').forEach(function (el) { el.remove(); });
+  if (!show || !navEl || !navEl.parentNode) return;
+  if (!document.getElementById('claim-nudge-styles')) {
+    var st = document.createElement('style');
+    st.id = 'claim-nudge-styles';
+    st.textContent =
+      '#claim-nudge{display:block;background:#1d6fb8;color:#ffffff;text-align:center;' +
+      'font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;' +
+      'padding:9px 16px;text-decoration:none}' +
+      '#claim-nudge:hover,#claim-nudge:focus{background:#175a96}';
+    document.head.appendChild(st);
+  }
+  var a = document.createElement('a');
+  a.id = 'claim-nudge';
+  a.href = 'gunforma-complete-profile.html';
+  a.textContent = 'Finish claiming your build: pick a username \u2192';
+  navEl.parentNode.insertBefore(a, navEl.nextSibling);
+}
+
 // Exposed globally so pages that need to trigger a nav refresh from their own
 // code (e.g. after an in-app sign-out) can call it.
 async function updateNavAuth() {
@@ -428,6 +468,7 @@ async function updateNavAuth() {
   // (querySelectorAll, not getElementById, because concurrent invocations can
   // duplicate the id and getElementById only ever returns the first match).
   if (!user) {
+    syncClaimNudge(false);
     document.querySelectorAll('#nav-inbox, #nav-admin-queue, #nav-admin-post')
       .forEach(function (el) { el.remove(); });
     // .admin rather than a.admin: the group's label is a div, and it has to
@@ -478,6 +519,8 @@ async function updateNavAuth() {
     var res = await window.sb.rpc('get_my_profile').maybeSingle();
     profile = res.data;
   } catch (e) { /* nav degrades gracefully to email, and to non-admin */ }
+  // After the await, so concurrent callers sweep and insert once each.
+  syncClaimNudge(claimNudgeWanted(user, profile, location.pathname), signInEl.closest('nav'));
   var displayName = (profile && profile.username) || user.email || 'Signed in';
   var isAdmin = !!(profile && profile.role === 'admin');
   signInEl.textContent = displayName;

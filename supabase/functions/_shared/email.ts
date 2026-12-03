@@ -83,6 +83,42 @@ export function renderShell(s: Shell): string {
 </table>`;
 }
 
+// The plain-text part sent beside the HTML. An HTML-only message is a spam
+// signal, and a text-only client otherwise shows nothing useful. Built from
+// the same words as the HTML, entities decoded, with the URL on its own line
+// so it stays clickable when a client wraps the text.
+export interface TextShell {
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  finePrint: string;
+}
+export function decodeEntities(s: string): string {
+  return String(s ?? '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&mdash;/g, '\u2014').replace(/&rarr;/g, '\u2192').replace(/&middot;/g, '\u00b7')
+    .replace(/&copy;/g, '\u00a9').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+}
+export function renderText(t: TextShell): string {
+  return [
+    'GUNFORMA',
+    '',
+    decodeEntities(t.heading),
+    '',
+    decodeEntities(t.body),
+    '',
+    decodeEntities(t.ctaLabel).replace(/\s*\u2192\s*$/, '') + ':',
+    t.ctaUrl,
+    '',
+    decodeEntities(t.finePrint),
+    '',
+    '\u00a9 2026 Gunforma \u00b7 Your pistol. Your loadout.',
+    '',
+  ].join('\n');
+}
+
 // The 7-day fine print, shared by invite and reminder. Matches the committed
 // invite-email-template.html copy.
 const FINE_PRINT_7DAY =
@@ -90,44 +126,59 @@ const FINE_PRINT_7DAY =
   'If you weren&#39;t expecting this, ignore it &mdash; no account is activated until you claim it.';
 
 // The launch invite: your build is up, come claim it.
-export function inviteEmail(claimUrl: string): { subject: string; html: string } {
+const INVITE_BODY = 'You&#39;re one of the first builders on Gunforma. Your build is already up on the site &mdash; click below to set up your profile and claim it as yours.';
+export function inviteEmail(claimUrl: string): { subject: string; html: string; text: string } {
   return {
     subject: 'Your build is live on Gunforma',
     html: renderShell({
       preheaderText: 'Claim your account and set your username &mdash; takes about a minute.',
       eyebrow: 'Your build is live',
       heading: 'Claim your account',
-      bodyHtml: '<p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 28px;">You&#39;re one of the first builders on Gunforma. Your build is already up on the site &mdash; click below to set up your profile and claim it as yours.</p>',
+      bodyHtml: `<p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 28px;">${INVITE_BODY}</p>`,
       ctaUrl: claimUrl,
       ctaLabel: 'Claim my account &rarr;',
       finePrintHtml: FINE_PRINT_7DAY,
+    }),
+    text: renderText({
+      heading: 'Claim your account', body: INVITE_BODY,
+      ctaLabel: 'Claim my account', ctaUrl: claimUrl, finePrint: FINE_PRINT_7DAY,
     }),
   };
 }
 
 // The hour-20 reminder: still waiting on you.
-export function reminderEmail(claimUrl: string): { subject: string; html: string } {
+const REMINDER_BODY = 'Your build went live yesterday. Claim it and pick your username before someone else grabs it.';
+export function reminderEmail(claimUrl: string): { subject: string; html: string; text: string } {
   return {
     subject: 'Your build is still waiting on Gunforma',
     html: renderShell({
       preheaderText: 'Claim it and pick your username before someone else grabs it.',
       eyebrow: 'Still waiting',
       heading: 'Your build is still waiting',
-      bodyHtml: '<p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 28px;">Your build went live yesterday. Claim it and pick your username before someone else grabs it.</p>',
+      bodyHtml: `<p style="font-size:14px;color:#555;line-height:1.7;margin:0 0 28px;">${REMINDER_BODY}</p>`,
       ctaUrl: claimUrl,
       ctaLabel: 'Claim my account &rarr;',
       finePrintHtml: FINE_PRINT_7DAY,
     }),
+    text: renderText({
+      heading: 'Your build is still waiting', body: REMINDER_BODY,
+      ctaLabel: 'Claim my account', ctaUrl: claimUrl, finePrint: FINE_PRINT_7DAY,
+    }),
   };
 }
 
-// The Resend POST, in one place. Returns a small result the caller logs.
+// The Resend POST, in one place. Returns what Resend actually said: the
+// message id on success (the handle to look a message up in Resend's log —
+// delivered, bounced, marked spam), Resend's own error text otherwise. A 2xx
+// with no id is NOT a send: ok is false, so no caller reports a message
+// Resend never accepted. Callers log the result with logSend().
 export async function sendEmail(opts: {
   apiKey: string;
   to: string;
   subject: string;
   html: string;
-}): Promise<{ ok: boolean; status: number; body: string }> {
+  text?: string;
+}): Promise<{ ok: boolean; status: number; body: string; id: string | null }> {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${opts.apiKey}`, 'Content-Type': 'application/json' },
@@ -136,9 +187,23 @@ export async function sendEmail(opts: {
       to: opts.to,
       subject: opts.subject,
       html: opts.html,
+      ...(opts.text ? { text: opts.text } : {}),
       headers: { 'List-Unsubscribe': '<mailto:build@gunforma.com?subject=unsubscribe>' },
     }),
   });
-  const body = res.ok ? '' : (await res.text()).slice(0, 300);
-  return { ok: res.ok, status: res.status, body };
+  const raw = await res.text().catch(() => '');
+  let id: string | null = null;
+  if (res.ok) {
+    try { const j = JSON.parse(raw); id = typeof j?.id === 'string' && j.id ? j.id : null; } catch { /* not JSON */ }
+  }
+  const ok = res.ok && !!id;
+  return { ok, status: res.status, body: ok ? '' : (raw || 'no response body').slice(0, 300), id };
+}
+
+// One log line per send, in the function's logs (Supabase → Edge Functions →
+// Logs). The Resend id or the error, never the address or the claim URL: the
+// URL carries the token, and the log is not where a credential belongs.
+export function logSend(fn: string, what: string, ref: string | null, r: { ok: boolean; status: number; body: string; id: string | null }) {
+  const line = JSON.stringify({ fn, what, ref, resend_status: r.status, resend_id: r.id, error: r.ok ? null : r.body });
+  if (r.ok) console.log(line); else console.error(line);
 }

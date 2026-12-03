@@ -105,6 +105,7 @@ check "product-page fit line"     scripts/build-fit-line.test.mjs
 check "armory share pages"        scripts/armory-share.test.mjs
 check "the ♥ is one module"       scripts/favorites.test.mjs
 check "sign-in ?next= is safe"     scripts/safe-next.test.mjs
+check "invite claim keeps the builder" scripts/claim-flow.test.mjs
 check "comp label copies agree"    scripts/comp-label.test.mjs
 check "catalog spec filter wiring" scripts/spec-filter.test.mjs
 check "hero photo follows default"  scripts/hero-image.test.mjs

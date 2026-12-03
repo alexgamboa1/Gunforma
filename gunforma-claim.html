@@ -42,14 +42,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 @keyframes fade-in { to { opacity: 1; transform: translateY(0); } }
 .build-preview-photo { aspect-ratio: 16 / 10; background: #efece5; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .build-preview-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.build-preview-photo-fallback { font-size: 10px; color: #b8b5ac; letter-spacing: 0.08em; text-transform: uppercase; }
-.build-preview-body { padding: 14px 16px 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.build-preview-meta { min-width: 0; }
-.build-preview-eyebrow { font-size: 9px; color: #1d6fb8; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
-.build-preview-name { font-size: 15px; font-weight: 700; color: #1a1a1a; line-height: 1.25; margin-bottom: 3px; }
-.build-preview-platform { font-size: 11px; color: #666; }
-.build-preview-link { flex-shrink: 0; font-size: 11px; font-weight: 700; color: #1d6fb8; text-decoration: none; padding: 6px 10px; border: 0.5px solid #a7cdec; border-radius: 4px; white-space: nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
-.build-preview-link:hover { background: #1d6fb8; color: #fff; border-color: #1d6fb8; }
 
 /* FORM */
 .field { margin-bottom: 16px; }
@@ -111,6 +103,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 /* GATE / EXPIRED STATES */
 .gate { display: flex; align-items: center; justify-content: center; min-height: 200px; font-size: 12px; color: #888; }
 .state-expired { text-align: center; padding: 12px 0; }
+.state-claimed { text-align: center; padding: 4px 0; }
+.state-claimed .build-preview { text-align: left; }
+.btn-secondary { width: 100%; margin-top: 10px; font-size: 13px; font-weight: 700; background: #fff; color: #1d6fb8; border: 1px solid #1d6fb8; padding: 13px 16px; border-radius: 6px; cursor: pointer; font-family: inherit; letter-spacing: 0.04em; }
+.btn-secondary:hover { background: #f2f7fc; }
+.copy-fallback { display: block; margin-top: 6px; color: #1a1a1a; word-break: break-all; user-select: all; }
 .state-expired-icon { font-size: 32px; margin-bottom: 12px; color: #999; }
 .state-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
 .state-sub { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
@@ -121,8 +118,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   .card { padding: 22px 18px; }
   .hero-strip { padding: 32px 20px 40px; }
   .hero-title { font-size: 22px; }
-  .build-preview-body { flex-direction: column; align-items: flex-start; }
-  .build-preview-link { align-self: stretch; text-align: center; }
 }
 .nav-toggle { display: none; background: none; border: 0; padding: 8px; margin: 0 -8px 0 0; cursor: pointer; }
 .nav-toggle span { display: block; width: 20px; height: 2px; background: #e8e6e1; border-radius: 2px; }
@@ -150,7 +145,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 </nav>
 
 <div class="hero-strip">
-  <div class="hero-eyebrow">Welcome</div>
+  <div class="hero-eyebrow" id="hero-eyebrow">Welcome</div>
   <div class="hero-title" id="hero-title">Welcome to Gunforma</div>
   <p class="hero-sub" id="hero-sub">You're one of the first 30 builders. Your build is already live.</p>
 </div>
@@ -195,13 +190,43 @@ var passwordSaved = null;
 var PASSWORD_MIN = 8;   // same floor as gunforma-signup.html
 
 // ============================================================
-// INIT — three cases
+// INIT — four cases, in this order
 //   (A) a magic-link/invite session is already in the URL hash → set it up,
 //       then fetch the linked build and render the form.
-//   (B) a durable 7-day token is in ?t= → redeem it to a fresh magic link and
+//   (B) no hash, but this browser is ALREADY signed in as an invited builder
+//       who has not finished (user_metadata.invited, onboarding_complete not
+//       true) → the form, straight away. This is the reload and the
+//       come-back-later case: before it, both read "That invite didn't work"
+//       to someone who was signed in the whole time. It runs before (C) so a
+//       reload does not spend a redemption minting a link it does not need.
+//   (C) a durable 7-day token is in ?t= → redeem it to a fresh magic link and
 //       redirect (it comes back as case A).
-//   (C) neither (or the hash carried an auth error) → expired screen.
+//   (D) none of those (or the hash carried an auth error) → expired screen.
+//
+// ?t= stays in the address bar. The token is stashed in sessionStorage before
+// the magic-link round trip (which returns without it) and put back after
+// case A cleans the session tokens out of the URL, so a reload in a browser
+// that has lost its session still has the token to redeem.
 // ============================================================
+var TOKEN_STASH = 'gf-claim-token';
+function rememberToken(t) { try { if (t) sessionStorage.setItem(TOKEN_STASH, t); } catch (e) { /* private mode */ } }
+function recallToken()    { try { return sessionStorage.getItem(TOKEN_STASH) || ''; } catch (e) { return ''; } }
+function cleanUrlKeepingToken(t) {
+  history.replaceState({}, '', window.location.pathname + (t ? '?t=' + encodeURIComponent(t) : ''));
+}
+// Signed in as an invited builder who has not finished claiming? A positive
+// answer only: a failed profile read is not evidence of anything.
+async function unfinishedInviteSession() {
+  var { data } = await sb.auth.getSession();
+  var user = data && data.session && data.session.user;
+  if (!user || !(user.user_metadata && user.user_metadata.invited)) return null;
+  try {
+    var res = await sb.rpc('get_my_profile').maybeSingle();
+    if (res.error || !res.data) return null;
+    if (res.data.onboarding_complete === true) return null;
+  } catch (e) { return null; }
+  return user;
+}
 (async function init() {
   var search       = new URLSearchParams(window.location.search || '');
   var durableToken = search.get('t');
@@ -222,14 +247,21 @@ var PASSWORD_MIN = 8;   // same floor as gunforma-signup.html
     });
     if (sessErr || !sessData || !sessData.session) return showExpired(durableToken);
     CURRENT_USER = sessData.session.user;
-    // Clean the tokens out of the address bar so a refresh doesn't re-consume
-    // them and they don't linger in browser history.
-    history.replaceState({}, '', window.location.pathname);
+    // Clean the session tokens out of the address bar so a refresh doesn't
+    // re-consume them and they don't linger in browser history — but keep
+    // ?t=, so a reload still has the durable token.
+    cleanUrlKeepingToken(durableToken || recallToken());
     // fall through to the build fetch + renderForm below
-  } else if (durableToken) {
-    return redeemToken(durableToken);
   } else {
-    return showExpired(durableToken);
+    var resumed = await unfinishedInviteSession();
+    if (resumed) {
+      CURRENT_USER = resumed;
+      // fall through to the build fetch + renderForm below
+    } else if (durableToken) {
+      return redeemToken(durableToken);
+    } else {
+      return showExpired(durableToken);
+    }
   }
 
   // Best-effort fetch of the linked build. Some invited users may have no
@@ -287,6 +319,20 @@ async function redeemToken(token) {
   var link = res.data && res.data.action_link;
   if (!link) return showExpired(token);
   // Hand off to the magic link, which returns to this page with a hash session.
+  // The token rides in sessionStorage (same tab, same origin) because the
+  // link comes back without it; see cleanUrlKeepingToken().
+  rememberToken(token);
+  // redeem-claim always points the link back at gunforma.com. Off the apex
+  // (localhost:8794, the one other origin redeem-claim answers) send it back
+  // here instead, so the page under test is the one that receives the
+  // session. Production's link is left exactly as the function made it.
+  if (window.location.origin !== 'https://gunforma.com') {
+    try {
+      var u = new URL(link);
+      u.searchParams.set('redirect_to', window.location.origin + window.location.pathname);
+      link = u.toString();
+    } catch (e) { /* use the link as made */ }
+  }
   window.location.href = link;
 }
 
@@ -343,25 +389,20 @@ function showAlreadyClaimed() {
 function renderForm() {
   var email = CURRENT_USER.email || '';
 
+  // The build's photo and nothing else above the form. No name, no "Your
+  // build is live", and above all no "View your build →": that link opened
+  // the build in a new tab, the build already looked finished, and the
+  // builder who tapped it (d5d297e1, 2026-10-18) never came back to the form.
+  // The way to the build is the success state, after the claim.
   var buildPreviewHtml = '';
-  if (LINKED_BUILD) {
-    var photoHtml = LINKED_BUILD.heroPath
-      ? '<img src="'+escH(photoUrl(LINKED_BUILD.heroPath))+'" alt="'+escH(LINKED_BUILD.name)+'" loading="lazy" onerror="this.parentElement.innerHTML=\'<div class=&quot;build-preview-photo-fallback&quot;>Hero photo unavailable</div>\'"/>'
-      : '<div class="build-preview-photo-fallback">No hero photo yet</div>';
+  if (LINKED_BUILD && LINKED_BUILD.heroPath) {
     buildPreviewHtml =
-      '<div class="build-preview">'+
-        '<div class="build-preview-photo">'+photoHtml+'</div>'+
-        '<div class="build-preview-body">'+
-          '<div class="build-preview-meta">'+
-            '<div class="build-preview-eyebrow">Your build is live</div>'+
-            '<div class="build-preview-name">'+escH(LINKED_BUILD.name)+'</div>'+
-            (LINKED_BUILD.platform ? '<div class="build-preview-platform">'+escH(LINKED_BUILD.platform)+'</div>' : '')+
-          '</div>'+
-          '<a class="build-preview-link" href="'+buildPath(LINKED_BUILD.id, LINKED_BUILD.name)+'" target="_blank" rel="noopener">View your build →</a>'+
+      '<div class="build-preview build-preview-photo-only">'+
+        '<div class="build-preview-photo">'+
+          '<img src="'+escH(photoUrl(LINKED_BUILD.heroPath))+'" alt="'+escH(LINKED_BUILD.name)+'" loading="lazy" onerror="this.closest(\'.build-preview\').remove()"/>'+
         '</div>'+
       '</div>';
   }
-
   document.getElementById('card').innerHTML =
     '<div class="global-error" id="global-error"></div>'+
     buildPreviewHtml +
@@ -564,11 +605,60 @@ async function handleClaim() {
     return;
   }
 
-  // Success — send them straight to their build if we found one, otherwise home.
-  if (LINKED_BUILD && LINKED_BUILD.id) {
-    window.location.href = buildPath(LINKED_BUILD.id, LINKED_BUILD.name);
+  // Claimed. The token is spent (redeem-claim answers already_claimed from
+  // here on), so drop it from the URL and the stash, then say so in place.
+  try { sessionStorage.removeItem(TOKEN_STASH); } catch (e) { /* ignore */ }
+  cleanUrlKeepingToken('');
+  showClaimed(username);
+}
+
+// ============================================================
+// RENDER — claimed: the build, and a way to share it
+// ============================================================
+function showClaimed(username) {
+  document.getElementById('hero-eyebrow').textContent = 'Claimed';
+  document.getElementById('hero-title').textContent = 'You’re in, @' + username;
+  document.getElementById('hero-sub').textContent   = '';
+  var nav = document.querySelector('.nav .nav-link');
+  if (nav) nav.remove();   // "Not you? Sign out" belongs to the unclaimed form
+  if (!(LINKED_BUILD && LINKED_BUILD.id)) {
+    document.getElementById('card').innerHTML =
+      '<div class="state-claimed">'+
+        '<div class="state-title">Your account is ready, @'+escH(username)+'</div>'+
+        '<a class="btn-submit" href="/" style="text-decoration:none;">Go to Gunforma →</a>'+
+      '</div>';
+    return;
+  }
+  var path = buildPath(LINKED_BUILD.id, LINKED_BUILD.name);
+  var photo = LINKED_BUILD.heroPath
+    ? '<div class="build-preview build-preview-photo-only"><div class="build-preview-photo">'+
+        '<img src="'+escH(photoUrl(LINKED_BUILD.heroPath))+'" alt="'+escH(LINKED_BUILD.name)+'" onerror="this.closest(\'.build-preview\').remove()"/>'+
+      '</div></div>'
+    : '';
+  document.getElementById('card').innerHTML =
+    '<div class="state-claimed">'+
+      photo +
+      '<div class="state-title">Your build is live under @'+escH(username)+'</div>'+
+      '<div class="state-sub">'+escH(LINKED_BUILD.name)+'</div>'+
+      '<a class="btn-submit" href="'+escH(path)+'" style="text-decoration:none;">View your build →</a>'+
+      '<button type="button" class="btn-secondary" id="copy-build-link" onclick="copyBuildLink()">Copy link to share</button>'+
+      '<div class="card-footer" id="copy-note"></div>'+
+    '</div>';
+}
+
+async function copyBuildLink() {
+  var url = buildUrl(LINKED_BUILD.id, LINKED_BUILD.name);
+  var btn  = document.getElementById('copy-build-link');
+  var note = document.getElementById('copy-note');
+  var ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* blocked: show it */ }
+  if (ok) {
+    btn.textContent = 'Link copied ✓';
+    note.textContent = '';
   } else {
-    window.location.href = 'index.html';
+    // Clipboard refused (an in-app browser, an old Safari): show the link so
+    // it can be copied by hand rather than claiming a copy that did not happen.
+    note.innerHTML = 'Copy this link: <span class="copy-fallback">'+escH(url)+'</span>';
   }
 }
 
