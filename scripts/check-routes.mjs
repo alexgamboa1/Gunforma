@@ -1008,6 +1008,27 @@ for (const [label, path, want] of [
   }
 }
 
+// ── the Community Builds / Build Templates switch, as served ───────────
+// gunforma-builds.html is served by builds-page.mjs with cards injected, so
+// the header a reader gets is the function's output, not the file. Both
+// pages must serve the switch with aria-current on their own segment, the
+// page title and the "+ Post your build" / Armory button.
+{
+  console.log('\n── builds switch');
+  for (const [p, own, title, btn] of [
+    ['/gunforma-builds.html', 'gunforma-builds.html', 'Community Builds', 'href="gunforma-post-build.html">+ Post your build</a>'],
+    ['/build-templates.html', 'build-templates.html', 'Build Templates', 'href="gunforma-armory.html">Build yours in the Armory'],
+  ]) {
+    const r = await get(p);
+    const sw = (r.body.match(/<div class="bswitch"[^>]*>[\s\S]*?<\/div>/) || [''])[0];
+    ok(r.status === 200 && /href="gunforma-builds\.html"/.test(sw) && /href="build-templates\.html"/.test(sw), `${p}: serves the builds switch`, r.status);
+    ok(new RegExp('href="' + own.replace('.', '\\.') + '" aria-current="page"').test(sw) && (sw.match(/aria-current/g) || []).length === 1,
+       `  aria-current on its own segment only`);
+    ok(r.body.includes('<div class="page-title">' + title + '</div>') && r.body.includes('<div class="page-sub">') && r.body.includes(btn),
+       `  title "${title}", description and button served`);
+  }
+}
+
 // ── app screens are noindex; content is not ──────────────────────────────
 // A noindex that lands on a content page is the quietest way to lose it,
 // and the bare profile page (an app screen) is the same file /u/<username>
