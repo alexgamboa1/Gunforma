@@ -12,7 +12,10 @@
 //   SERVICE-ROLE, by email:  POST { email, kind? }  with the service-role bearer
 //       Used by scripts/claim-status.js. `kind` is 'invite' (default) or
 //       'reminder' (the hour-20 copy). Returns real detail, since the caller is
-//       trusted. No public rate limit on this path.
+//       trusted. No public rate limit on this path. An invite whose builder
+//       used the one-click unsubscribe (claim_invites.unsubscribed_at) is
+//       skipped here — reminders and admin resends both stop. The public
+//       path above still sends: the builder asked for that one.
 //
 // Deploy:
 //   supabase functions deploy resend-claim --project-ref lagjjcpclvzrjlrswojt
@@ -20,7 +23,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { newToken, sha256Hex } from '../_shared/token.ts';
-import { inviteEmail, reminderEmail, sendEmail, SITE, logSend } from '../_shared/email.ts';
+import { inviteEmail, reminderEmail, sendEmail, SITE, logSend, loadEmailBuild, unsubscribeUrl, isUnsubscribed } from '../_shared/email.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -73,7 +76,7 @@ const RESEND_MAX_PER_24H = 3;
 // email. Returns the Resend result. On the public path, rate-limit state is
 // checked by the caller before this runs.
 // deno-lint-ignore no-explicit-any
-async function reissue(supabase: any, resendKey: string, invite: any, kind: 'invite' | 'reminder', bumpResendWindow: { count: number; startIso: string } | null) {
+async function reissue(supabase: any, resendKey: string, unsubBase: { url: string; key: string }, invite: any, kind: 'invite' | 'reminder', bumpResendWindow: { count: number; startIso: string } | null) {
   const { raw, hash } = await newToken();
   const expiresIso = new Date(Date.now() + SEVEN_DAYS_MS).toISOString();
   const nowIso = new Date().toISOString();
@@ -93,8 +96,10 @@ async function reissue(supabase: any, resendKey: string, invite: any, kind: 'inv
   if (updErr) return { ok: false, status: 500, body: 'db: ' + updErr.message, expiresIso };
 
   const claimUrl = `${CLAIM_PAGE}?t=${raw}`;
-  const mail = kind === 'reminder' ? reminderEmail(claimUrl) : inviteEmail(claimUrl);
-  const res = await sendEmail({ apiKey: resendKey, to: invite.email, subject: mail.subject, html: mail.html, text: mail.text });
+  const build = await loadEmailBuild(supabase, invite.build_id || null);
+  const mail = kind === 'reminder' ? reminderEmail(claimUrl, build) : inviteEmail(claimUrl, build);
+  const unsub = await unsubscribeUrl(unsubBase.url, invite.id, unsubBase.key);
+  const res = await sendEmail({ apiKey: resendKey, to: invite.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribeUrl: unsub });
   logSend('resend-claim', kind, invite.id, res);
   return { ...res, expiresIso };
 }
@@ -117,6 +122,7 @@ Deno.serve(async (req) => {
   });
 
   const serviceCall = isServiceRole(req);
+  const unsubBase = { url: supabaseUrl, key: serviceKey };
 
   // ---------------- service-role path: by email, real detail ----------------
   if (serviceCall && body.email) {
@@ -124,7 +130,7 @@ Deno.serve(async (req) => {
     const kind = body.kind === 'reminder' ? 'reminder' : 'invite';
     const { data: invite, error } = await supabase
       .from('claim_invites')
-      .select('id, email, claimed_at, send_count')
+      .select('id, email, build_id, claimed_at, send_count')
       .eq('email', email)
       .is('claimed_at', null)
       .order('created_at', { ascending: false })
@@ -132,8 +138,11 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (error) return json(req, { ok: false, error: 'lookup failed: ' + error.message }, 500);
     if (!invite) return json(req, { ok: true, skipped: true, reason: 'no open invite for this email' });
+    if (await isUnsubscribed(supabase, invite.id)) {
+      return json(req, { ok: true, skipped: true, reason: 'unsubscribed: this builder used the one-click unsubscribe' });
+    }
 
-    const r = await reissue(supabase, resendKey, invite, kind, null);
+    const r = await reissue(supabase, resendKey, unsubBase, invite, kind, null);
     if (!r.ok) return json(req, { ok: false, error: `send failed (${r.status}): ${r.body}` }, 502);
     return json(req, { ok: true, resent: true, kind, email, expires_at: r.expiresIso });
   }
@@ -146,7 +155,7 @@ Deno.serve(async (req) => {
 
   const { data: invite } = await supabase
     .from('claim_invites')
-    .select('id, email, claimed_at, send_count, resend_count, resend_window_start')
+    .select('id, email, build_id, claimed_at, send_count, resend_count, resend_window_start')
     .eq('token_hash', tokenHash)
     .maybeSingle();
 
@@ -164,7 +173,7 @@ Deno.serve(async (req) => {
     count = (invite.resend_count || 0) + 1; startIso = new Date(winStart).toISOString();
   }
 
-  await reissue(supabase, resendKey, invite, 'invite', { count, startIso });
+  await reissue(supabase, resendKey, unsubBase, invite, 'invite', { count, startIso });
   // Always generic, whether or not the send itself succeeded.
   return json(req, { message: GENERIC });
 });

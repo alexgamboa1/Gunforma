@@ -21,6 +21,8 @@
 //            already has an unclaimed invite is reported, not re-sent.
 //   resend   a fresh 7-day token + a new branded invite, for an unclaimed
 //            invite. (The public/claim-page resend path is resend-claim.)
+//            Refused (409) once the builder has used the one-click
+//            unsubscribe (claim_invites.unsubscribed_at); `link` is not.
 //   link     exactly resend's rotation (fresh 7-day token, the old link dies),
 //            but NO email: the claim URL comes back in the response, for an
 //            admin to send by DM. The only response that ever carries a raw
@@ -38,7 +40,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { newToken } from '../_shared/token.ts';
-import { inviteEmail, sendEmail, logSend, SITE } from '../_shared/email.ts';
+import { inviteEmail, sendEmail, logSend, SITE, loadEmailBuild, unsubscribeUrl, isUnsubscribed } from '../_shared/email.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -188,10 +190,15 @@ Deno.serve(async (req) => {
   // and shape the response. Shared by invite (new row) and resend (updated
   // row). The DB write happens at each call site so the token hash is stored
   // before the email carrying the raw token ever leaves.
-  async function finishWithEmail(userId: string, rawToken: string, expiresIso: string, resent: boolean): Promise<Response> {
+  // The email shows the builder their own build (name in the subject, hero
+  // photo in the body) and carries the one-click unsubscribe URL signed for
+  // THIS invite. Neither read can stop the send: loadEmailBuild falls back to
+  // "your build" and no photo.
+  async function finishWithEmail(userId: string, inviteId: string, rawToken: string, expiresIso: string, resent: boolean): Promise<Response> {
     const claimUrl = `${CLAIM_PAGE}?t=${rawToken}`;
-    const mail = inviteEmail(claimUrl);
-    const res = await sendEmail({ apiKey: resendKey!, to: email, subject: mail.subject, html: mail.html, text: mail.text });
+    const mail = inviteEmail(claimUrl, await loadEmailBuild(supabase, buildId));
+    const unsub = await unsubscribeUrl(supabaseUrl!, inviteId, serviceKey!);
+    const res = await sendEmail({ apiKey: resendKey!, to: email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribeUrl: unsub });
     logSend('launch-invite', resent ? 'resend' : 'invite', userId, res);
     if (!res.ok) {
       // Not a 200. The row and the account are in place, so this is not a
@@ -246,9 +253,18 @@ Deno.serve(async (req) => {
     if (invite.build_id && invite.build_id !== buildId) {
       return json(req, { error: `refusing to ${action}: this email's invite is for build ${invite.build_id}, not ${buildId}` }, 409);
     }
+    // A builder who pressed unsubscribe gets no more email from us unless they
+    // ask for it on the claim page. A DM link is not an email, so `link` still
+    // works. Checked before the rotation, so a refused resend changes nothing.
+    if (action === 'resend' && await isUnsubscribed(supabase, invite.id)) {
+      return json(req, {
+        error: 'refusing to resend: this builder unsubscribed from invite email. Use --link to DM them a fresh link instead',
+        unsubscribed: true, user_id: invite.user_id, build_id: invite.build_id,
+      }, 409);
+    }
     const rotated = await rotate(invite);
     if (rotated instanceof Response) return rotated;
-    if (action === 'resend') return await finishWithEmail(invite.user_id, rotated.raw, rotated.expiresIso, true);
+    if (action === 'resend') return await finishWithEmail(invite.user_id, invite.id, rotated.raw, rotated.expiresIso, true);
     console.log(JSON.stringify({ fn: 'launch-invite', what: 'link', user_id: invite.user_id, expires_at: rotated.expiresIso }));
     return json(req, {
       success: true, linked: true,
@@ -409,5 +425,5 @@ Deno.serve(async (req) => {
   if (insErr || !inserted) {
     return json(req, { success: true, user_id: userId, build_id: buildId, warning: 'user + build ready but the claim-invite row failed: ' + (insErr?.message || 'no row') }, 200);
   }
-  return await finishWithEmail(userId, raw, expiresIso, false);
+  return await finishWithEmail(userId, inserted.id, raw, expiresIso, false);
 });

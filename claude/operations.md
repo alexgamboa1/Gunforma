@@ -114,6 +114,34 @@ message id or its error, never the address or the claim URL — and that id is w
 look up in Resend's dashboard to see delivered / bounced / spam. Invite and reminder
 emails carry a plain-text part beside the HTML (`renderText()` in `_shared/email.ts`).
 
+**The invite comes from Alex** (since 2026-12-04, after a test invite landed in Yahoo
+Spam with its links disabled while Gmail filed it in Primary). From is
+`Alex at Gunforma <alex@gunforma.com>`, Reply-To `alex@gunforma.com` — Cloudflare
+Email Routing forwards it, so a builder's reply reaches a person. The subject is the
+build's name ("P365 Complete Build is up on Gunforma"), the body is a short note with
+the build's hero photo (through the Netlify Image CDN on gunforma.com), and the claim
+URL is never printed. Auth email still goes as `build@gunforma.com` through Supabase's
+SMTP; only `launch-invite` and `resend-claim` send through `_shared/email.ts`.
+
+**One-click unsubscribe.** Every invite and reminder carries
+`List-Unsubscribe: <https://…/functions/v1/invite-unsubscribe?i=<invite id>&s=<sig>>, <mailto:alex@gunforma.com?subject=unsubscribe>`
+and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058). The signature is
+an HMAC of the invite id keyed by the service-role key; the URL never carries the
+claim token. A POST stamps `claim_invites.unsubscribed_at`; a GET never does (mail
+scanners fetch every URL). After an opt-out, the reminder (`claim-status.js`, via
+`resend-claim`'s service path) and an admin resend (`--resend`, or `resend-claim` by
+email) are refused or skipped, saying why. `--link` still works — a DM is not an email
+— and so does the claim page's own "send me a fresh link", which the builder asked for.
+`invite-unsubscribe` is deployed with **`verify_jwt = false`** (`supabase/config.toml`),
+because a mailbox provider POSTs with no apikey; the signature is the credential.
+Rotating the service-role key invalidates every unsubscribe link already sent (the
+mailto beside it still works).
+
+Order, as always: deploy `launch-invite`, `resend-claim` and `invite-unsubscribe`
+first, then `supabase db push --linked` for `*_claim_invites_unsubscribed.sql`. Until
+the column exists every send still goes out (the opt-out read fails as "not
+unsubscribed") and a one-click POST answers 500, because nothing was recorded.
+
 `invite-builder` (the one-off function behind `batch-invite.js`) has none of these actions and
 still refuses any address that exists.
 
@@ -148,6 +176,7 @@ published six times across `privacy-policy.html`, `terms-of-service.html` and
 |---|---|
 | `contact@gunforma.com` | published in the legal pages; data requests, disputes |
 | `build@gunforma.com` | the From on every auth email; builder replies |
+| `alex@gunforma.com` | the From and Reply-To on the claim invite and its reminder |
 | catch-all | **status unverified — confirm this is enabled** |
 
 Destination is a single external mailbox, verified by Cloudflare. A destination
