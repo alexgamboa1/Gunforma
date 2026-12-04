@@ -66,13 +66,16 @@ function reset() {
   db = {
     users:    [{ id: ADMIN, email: 'admin@gunforma.test', email_confirmed_at: 'x', last_sign_in_at: 'x' }],
     profiles: [{ id: ADMIN, role: 'admin', created_at: '2026-01-01', onboarding_complete: true }],
-    builds:   [{ id: BUILD, user_id: null }, { id: OTHER, user_id: null }],
-    photos:   [{ id: 'p1', build_id: BUILD, user_id: ADMIN }, { id: 'p2', build_id: BUILD, user_id: ADMIN },
-               { id: 'p3', build_id: OTHER, user_id: ADMIN }],
+    builds:   [{ id: BUILD, user_id: null, name: 'P365 Complete Build' }, { id: OTHER, user_id: null, name: 'Other <Build> & Co' }],
+    // p2 is the hero on purpose: the email must pick the hero, not the first row.
+    photos:   [{ id: 'p1', build_id: BUILD, user_id: ADMIN, storage_path: 'adm/b1/second.jpg', is_hero: false, position: 1 },
+               { id: 'p2', build_id: BUILD, user_id: ADMIN, storage_path: 'adm/b1/hero.jpg', is_hero: true, position: 2 },
+               { id: 'p3', build_id: OTHER, user_id: ADMIN, storage_path: 'adm/b2/hero.jpg', is_hero: true, position: 1 }],
     invites:  [],          // public.claim_invites
-    sent:     [],          // every Resend POST: { auth, from, to, subject, html }
+    sent:     [],          // every Resend POST: { auth, from, reply_to, to, subject, html, text, headers }
     // Switches for the failures worth simulating.
     unlinkMatchesNothing: false,
+    unsubColumnMissing:   false,   // before *_claim_invites_unsubscribed.sql is applied
     inviteInsertFails:    false,
     resendFails:          false,
     resendNoId:           false,   // a 2xx with no message id: not a send
@@ -88,7 +91,7 @@ function from(table) {
   if (!key) throw new Error('launch-invite reached a table the fake does not have: ' + table);
   const q = { filters: [], patch: null, insertRow: null, wantRows: false, single: false, lim: null, ord: null };
   const api = {
-    select()      { q.wantRows = true; return api; },
+    select(cols)  { q.wantRows = true; q.cols = cols || ''; return api; },
     update(patch) { q.patch = patch; q.wantRows = false; return api; },
     insert(row)   { q.insertRow = row; q.wantRows = false; return api; },
     eq(col, val)  { q.filters.push((r) => r[col] === val); return api; },
@@ -100,6 +103,12 @@ function from(table) {
     then(resolve, reject) { return Promise.resolve().then(run).then(resolve, reject); },
   };
   function run() {
+    // Before the migration, any read or write naming the new column fails the
+    // whole statement, the way PostgREST answers 42703.
+    if (key === 'invites' && db.unsubColumnMissing &&
+        ((q.cols || '').includes('unsubscribed_at') || (q.patch && 'unsubscribed_at' in q.patch))) {
+      return { data: null, error: { message: 'column claim_invites.unsubscribed_at does not exist' } };
+    }
     if (q.insertRow) {
       if (key === 'invites' && db.inviteInsertFails) {
         return { data: null, error: { message: 'insert refused (simulated)' } };
@@ -163,7 +172,7 @@ globalThis.__fakeSupabase = { createClient: () => ({ from, auth: { admin } }) };
 globalThis.fetch = async (url, init) => {
   if (String(url) !== RESEND_URL) throw new Error('launch-invite made a network call this test does not expect: ' + url);
   const body = JSON.parse(init.body);
-  db.sent.push({ auth: init.headers.Authorization, from: body.from, to: body.to, subject: body.subject, html: body.html, text: body.text });
+  db.sent.push({ auth: init.headers.Authorization, from: body.from, reply_to: body.reply_to, to: body.to, subject: body.subject, html: body.html, text: body.text, headers: body.headers });
   if (db.resendFails) return new Response('simulated resend outage', { status: 500 });
   if (db.resendNoId) return new Response('{}', { status: 200 });
   return new Response(JSON.stringify({ id: 'email_' + db.sent.length }), { status: 200 });
@@ -180,26 +189,29 @@ for (const k of ['log', 'error']) {
   };
 }
 
-// ── load the real function ──────────────────────────────────────────────────
+// ── load the real functions ─────────────────────────────────────────────────
+// launch-invite, resend-claim and invite-unsubscribe, each with the real
+// _shared modules and the fake client, each captured from its Deno.serve.
 let handler;
-const env = { SUPABASE_URL: 'http://fake', SUPABASE_SERVICE_ROLE_KEY: 'env-service-key', RESEND_API_KEY: RESEND_KEY };
+const env = { SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'env-service-key', RESEND_API_KEY: RESEND_KEY };
+let served = null;
 globalThis.Deno = {
   env: { get: (k) => env[k] },
-  serve: (fn) => { handler = fn; },
+  serve: (fn) => { served = fn; },
 };
 
 if (typeof nodeModule.stripTypeScriptTypes !== 'function') {
   throw new Error('launch-invite.test.mjs needs Node 22.13 or newer (node:module stripTypeScriptTypes). This is Node ' + process.version);
 }
-{
-  const IMPORT = "import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';";
-  const ts = await readFile(SRC, 'utf8');
+const IMPORT = "import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';";
+let shared;   // the stripped _shared/email module, for signing and rendering in tests
+async function loadFn(name) {
+  const ts = await readFile(join(FN_DIR, name, 'index.ts'), 'utf8');
   // If the import lines change, this must fail loudly rather than test a file
   // that still reaches for the real client or the real modules.
-  assert.ok(ts.includes(IMPORT), 'launch-invite no longer imports supabase-js the way this test expects');
-  assert.ok(ts.includes("from '../_shared/token.ts'") && ts.includes("from '../_shared/email.ts'"),
-    'launch-invite no longer imports the _shared modules the way this test expects');
-  const dir = await mkdtemp(join(tmpdir(), 'launch-invite-'));
+  assert.ok(ts.includes(IMPORT), name + ' no longer imports supabase-js the way this test expects');
+  assert.ok(ts.includes("from '../_shared/email.ts'"), name + ' no longer imports _shared/email.ts the way this test expects');
+  const dir = await mkdtemp(join(tmpdir(), name + '-'));
   await mkdir(join(dir, '_shared'));
   // The shared modules are real: the hash the test recomputes is the hash
   // the function stores only if token.ts is the one under test.
@@ -213,9 +225,19 @@ if (typeof nodeModule.stripTypeScriptTypes !== 'function') {
     .replace("'../_shared/email.ts'", "'./_shared/email.mjs'"));
   const out = join(dir, 'index.mjs');
   await writeFile(out, js);
+  served = null;
   await import(pathToFileURL(out).href);
-  assert.equal(typeof handler, 'function', 'the function never called Deno.serve');
+  assert.equal(typeof served, 'function', name + ' never called Deno.serve');
+  if (!shared) shared = await import(pathToFileURL(join(dir, '_shared', 'email.mjs')).href);
+  return served;
 }
+{
+  const ts = await readFile(SRC, 'utf8');
+  assert.ok(ts.includes("from '../_shared/token.ts'"), 'launch-invite no longer imports _shared/token.ts the way this test expects');
+}
+handler = await loadFn('launch-invite');
+const resendClaim = await loadFn('resend-claim');
+const unsubscribeFn = await loadFn('invite-unsubscribe');
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (role) => `h.${b64({ role })}.s`;
@@ -268,8 +290,9 @@ test('invite: creates a confirmed user, links the build and its photos, stores s
   const mail = db.sent[0];
   assert.equal(mail.auth, 'Bearer ' + RESEND_KEY);
   assert.equal(mail.to, 'a@example.com');
-  assert.equal(mail.from, 'Gunforma <build@gunforma.com>');
-  assert.equal(mail.subject, 'Your build is live on Gunforma');
+  assert.equal(mail.from, 'Alex at Gunforma <alex@gunforma.com>');
+  assert.equal(mail.reply_to, 'alex@gunforma.com');
+  assert.equal(mail.subject, 'P365 Complete Build is up on Gunforma');
   const raw = tokenIn(mail);
   assert.match(raw, /^[A-Za-z0-9_-]{43}$/, '32 random bytes as base64url');
   assert.ok(mail.html.includes(`${CLAIM}?t=${raw}`));
@@ -390,9 +413,9 @@ test('invite: the email carries a plain-text part with the same claim URL, and n
   const url = `${CLAIM}?t=${tokenIn(mail)}`;
   assert.ok(mail.text.split('\n').includes(url), 'the claim URL is not on a line of its own in the text part');
   assert.doesNotMatch(mail.text, /<[a-z\/]|&[a-z#0-9]+;/i, 'markup or an HTML entity leaked into the text part');
-  assert.match(mail.text, /Claim your account/);
-  assert.match(mail.text, /good for 7 days/);
-  assert.match(mail.text, /You're one of the first builders/);
+  assert.match(mail.text, /Claim your build:/);
+  assert.match(mail.text, /This link works for 7 days\./);
+  assert.match(mail.text, /Hey, it's Alex from Gunforma\. I put your P365 Complete Build up on the site:/);
 });
 
 test('invite: a claim_invites insert that fails sends nothing and says so', async () => {
@@ -426,7 +449,7 @@ test('resend: rotates the token on the existing row, kills the old link, and cha
   assert.notEqual(inv.token_hash, oldHash, 'the token was not rotated');
   assert.equal(db.sent.length, 2);
   assert.equal(db.sent[1].to, 'a@example.com');
-  assert.equal(db.sent[1].subject, 'Your build is live on Gunforma');
+  assert.equal(db.sent[1].subject, 'P365 Complete Build is up on Gunforma');
   const newToken = tokenIn(db.sent[1]);
   assert.notEqual(newToken, oldToken);
   assert.equal(inv.token_hash, sha256(newToken), 'the emailed token is not the stored one');
@@ -736,4 +759,250 @@ test('rejects the anon key, an unknown action, a bad body and a missing Resend k
   assert.equal(db.users.length, 1);
   assert.equal(db.invites.length, 0);
   assert.equal(db.sent.length, 0);
+});
+
+// ── the email itself (2026-12-04: from Alex, shows the build, one-click) ─────
+const THIRD = '33333333-3333-4333-8333-333333333333';
+const PROSE = [
+  "Hey, it's Alex from Gunforma. I put your P365 Complete Build up on the site:",
+  "It's under your name, but your name won't show on it until you claim it. It takes about 30 seconds: you pick a username and it's yours.",
+  'Any questions, just reply to this email.',
+  'Alex',
+  'This link works for 7 days.',
+];
+// What a reader sees in the HTML: tags gone, entities decoded, space collapsed.
+const visible = (html) => html
+  .replace(/<head>[\s\S]*?<\/head>/, '').replace(/<div style="display:none[\s\S]*?<\/div>/, '')
+  .replace(/<[^>]+>/g, ' ').replace(/&rarr;/g, '→').replace(/&middot;/g, '·').replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\s+/g, ' ').trim();
+const postTo = (fn, url, method = 'POST') => fn(new Request(url, {
+  method,
+  headers: method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {},
+  body: method === 'POST' ? 'List-Unsubscribe=One-Click' : undefined,
+}));
+const unsubUrlOf = (mail) => {
+  const m = mail.headers['List-Unsubscribe'].match(/^<(https:[^>]+)>/);
+  assert.ok(m, 'List-Unsubscribe carries no https URL');
+  return m[1];
+};
+async function claimFn(body, { service = true } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (service) headers.authorization = `Bearer ${jwt('service_role')}`;
+  const res = await resendClaim(new Request('http://fn/resend-claim', { method: 'POST', headers, body: JSON.stringify(body) }));
+  return { status: res.status, body: await res.json() };
+}
+
+test('email: sent from Alex at gunforma.com, replies go to Alex, and List-Unsubscribe is the one-click pair', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const mail = db.sent[0];
+  const inv = invite('a@example.com');
+  assert.equal(mail.from, 'Alex at Gunforma <alex@gunforma.com>');
+  assert.equal(mail.reply_to, 'alex@gunforma.com');
+  const sig = await shared.unsubscribeSig(inv.id, 'env-service-key');
+  assert.equal(mail.headers['List-Unsubscribe'],
+    `<https://fake.supabase.co/functions/v1/invite-unsubscribe?i=${inv.id}&s=${sig}>, <mailto:alex@gunforma.com?subject=unsubscribe>`);
+  assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  // The unsubscribe URL names the invite, never the claim token or the address.
+  assert.equal(mail.headers['List-Unsubscribe'].includes(tokenIn(mail)), false, 'the claim token is in the unsubscribe header');
+  assert.equal(mail.headers['List-Unsubscribe'].includes('a@example.com'), false);
+  // The POST header never goes out without an https URL to POST to.
+  assert.deepEqual(shared.mailHeaders(null), { 'List-Unsubscribe': '<mailto:alex@gunforma.com?subject=unsubscribe>' });
+  assert.equal(shared.mailHeaders('http://plain.example/u')['List-Unsubscribe-Post'], undefined);
+  // A resend is signed for the same invite.
+  await call({ email: 'a@example.com', build_id: BUILD, action: 'resend' });
+  assert.equal(db.sent[1].headers['List-Unsubscribe'], mail.headers['List-Unsubscribe']);
+  assert.equal(db.sent[1].reply_to, 'alex@gunforma.com');
+});
+
+test('email: shows the builder their build — name in the subject and the note, the hero photo on gunforma.com with alt text', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const { subject, html } = db.sent[0];
+  assert.equal(subject, 'P365 Complete Build is up on Gunforma');
+  assert.ok(html.includes('I put your <strong style="color:#ffffff;font-weight:600;">P365 Complete Build</strong> up on the site:'));
+  const photo = 'https://gunforma.com/.netlify/images?url='
+    + encodeURIComponent('https://lagjjcpclvzrjlrswojt.supabase.co/storage/v1/object/public/build-photos/adm/b1/hero.jpg')
+    + '&amp;w=960&amp;h=720&amp;fit=cover&amp;fm=jpg';
+  assert.ok(html.includes(`<img src="${photo}"`), 'the hero photo (not the first row) through the Netlify Image CDN');
+  assert.match(html, /alt="Photo of P365 Complete Build"/);
+  assert.equal(html.includes('second.jpg'), false);
+  // The photo sits between the first sentence and the second.
+  const v = visible(html);
+  assert.ok(html.indexOf('up on the site:') < html.indexOf(photo) && html.indexOf(photo) < html.indexOf('under your name'));
+  assert.ok(v.indexOf('Claim your build →') > v.indexOf('under your name'));
+  assert.ok(v.indexOf('Any questions') > v.indexOf('Claim your build →'));
+
+  // A builder's own name is text, never markup — in the note and the alt.
+  reset();
+  await call({ email: 'b@example.com', build_id: OTHER });
+  assert.equal(db.sent[0].subject, 'Other <Build> & Co is up on Gunforma');
+  assert.ok(db.sent[0].html.includes('Other &lt;Build&gt; &amp; Co'));
+  assert.equal(db.sent[0].html.includes('<Build>'), false, 'a build name reached the email as markup');
+});
+
+test('email: all black, written as a note — no system-card copy, and the raw link only as a short fallback low down', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const { html } = db.sent[0];
+  const url = `${CLAIM}?t=${tokenIn(db.sent[0])}`;
+  assert.match(html, /<body bgcolor="#0e0f11" style="margin:0;padding:0;background:#0e0f11;">/);
+  assert.doesNotMatch(html, /background:\s*#fff/i, 'a white panel is back');
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  for (const gone of ['ignore it', 'Claim your account', 'Claim my account', 'first builders', 'copy and paste']) {
+    assert.equal(html.includes(gone), false, `"${gone}" is back in the email`);
+  }
+  const v = visible(html);
+  for (const p of PROSE) assert.ok(v.includes(p), 'the HTML does not say: ' + p);
+  // The claim URL is only ever an href: never printed as visible text.
+  assert.equal(v.includes(url), false, 'the long token link is printed in the email');
+  assert.equal(html.split(`href="${url}"`).length - 1, 2, 'the button and the fallback, nothing else');
+  const fallback = v.search(/Button not working\? Use this link ?\./);
+  assert.ok(fallback > 0, 'no short fallback line');
+  assert.ok(fallback > v.lastIndexOf(' Alex '), 'the fallback is above the signature');
+});
+
+test('email: the plain-text part is the note, word for word', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const mail = db.sent[0];
+  const url = `${CLAIM}?t=${tokenIn(mail)}`;
+  assert.equal(mail.text, [
+    "Hey, it's Alex from Gunforma. I put your P365 Complete Build up on the site:",
+    '',
+    '[Photo: P365 Complete Build]',
+    '',
+    "It's under your name, but your name won't show on it until you claim it. It takes about 30 seconds: you pick a username and it's yours.",
+    '',
+    'Claim your build:',
+    url,
+    '',
+    'Any questions, just reply to this email.',
+    '',
+    'Alex',
+    '',
+    'This link works for 7 days.',
+    '',
+    'Gunforma · gunforma.com',
+    '',
+  ].join('\n'));
+  const v = visible(mail.html);
+  for (const line of mail.text.split('\n')) {
+    if (!line || line === url || line.startsWith('[Photo:') || line === 'Claim your build:') continue;
+    assert.ok(v.includes(line), 'the text part says what the HTML does not: ' + line);
+  }
+});
+
+test('email: a build with no name and no photo still sends, as "your build", with no empty image', async () => {
+  reset();
+  db.builds.push({ id: THIRD, user_id: null, name: null });
+  const r = await call({ email: 'c@example.com', build_id: THIRD });
+  assert.equal(r.status, 200);
+  const mail = db.sent[0];
+  assert.equal(mail.subject, 'Your build is up on Gunforma');
+  assert.match(mail.text, /^Hey, it's Alex from Gunforma\. I put your build up on the site:$/m);
+  assert.equal(mail.text.includes('[Photo'), false);
+  assert.equal(mail.html.includes('.netlify/images'), false, 'an image with no photo behind it');
+  assert.equal((mail.html.match(/<img /g) || []).length, 1, 'only the logo');
+});
+
+test('resend-claim: the reminder is a note from Alex about the build, signed for its invite', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  const r = await claimFn({ email: 'a@example.com', kind: 'reminder' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.resent, true);
+  const mail = db.sent[1];
+  assert.equal(mail.subject, 'P365 Complete Build is still waiting for you on Gunforma');
+  assert.equal(mail.from, 'Alex at Gunforma <alex@gunforma.com>');
+  assert.equal(mail.reply_to, 'alex@gunforma.com');
+  assert.match(mail.text, /^Hey, it's Alex again\. Your P365 Complete Build is still up on Gunforma:$/m);
+  assert.ok(mail.html.includes('adm%2Fb1%2Fhero.jpg'));
+  assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  assert.equal(unsubUrlOf(mail), unsubUrlOf(db.sent[0]), 'the reminder is signed for a different invite');
+  assert.equal(invite('a@example.com').token_hash, sha256(tokenIn(mail)));
+});
+
+test('unsubscribe: a signed POST stamps the invite once; GET, a bad signature and a wrong id write nothing', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  await call({ email: 'b@example.com', build_id: OTHER });
+  const url = unsubUrlOf(db.sent[0]);
+  const otherUrl = unsubUrlOf(db.sent[1]);
+
+  // GET never unsubscribes: link scanners fetch every URL they see.
+  const get = await postTo(unsubscribeFn, url, 'GET');
+  assert.equal(get.status, 200);
+  assert.match(await get.text(), /Unsubscribe button/);
+  assert.equal(invite('a@example.com').unsubscribed_at, undefined, 'a GET unsubscribed');
+
+  // A tampered signature, and a's id with b's signature, are refused.
+  const bad = await postTo(unsubscribeFn, url.replace(/s=[^&]+$/, 's=AAAA'));
+  assert.equal(bad.status, 400);
+  const otherId = new URL(otherUrl).searchParams.get('i');
+  const swapped = await postTo(unsubscribeFn, url.replace(/i=[^&]+/, 'i=' + otherId));
+  assert.equal(swapped.status, 400);
+  const noSig = await postTo(unsubscribeFn, url.replace(/&s=.*$/, ''));
+  assert.equal(noSig.status, 400);
+  assert.equal(invite('a@example.com').unsubscribed_at, undefined);
+  assert.equal(invite('b@example.com').unsubscribed_at, undefined);
+
+  const ok = await postTo(unsubscribeFn, url);
+  assert.equal(ok.status, 200);
+  assert.match(await ok.text(), /You're unsubscribed/);
+  const stamp = invite('a@example.com').unsubscribed_at;
+  assert.ok(stamp, 'the opt-out was not recorded');
+  assert.equal(invite('b@example.com').unsubscribed_at, undefined, 'another invite was unsubscribed');
+  // Again: still 200, and the first time is the one kept.
+  const again = await postTo(unsubscribeFn, url);
+  assert.equal(again.status, 200);
+  assert.equal(invite('a@example.com').unsubscribed_at, stamp);
+  // Only the opt-out changed.
+  assert.equal(invite('a@example.com').claimed_at, null);
+  assert.equal(db.sent.length, 2, 'unsubscribing sent an email');
+});
+
+test('unsubscribe: stops the reminder and the admin resend, not a DM link or the builder\'s own request', async () => {
+  reset();
+  await call({ email: 'a@example.com', build_id: BUILD });
+  await postTo(unsubscribeFn, unsubUrlOf(db.sent[0]));
+  const hash = invite('a@example.com').token_hash;
+
+  const reminder = await claimFn({ email: 'a@example.com', kind: 'reminder' });
+  assert.equal(reminder.status, 200);
+  assert.equal(reminder.body.skipped, true);
+  assert.match(reminder.body.reason, /unsubscribed/);
+  const adminResend = await claimFn({ email: 'a@example.com' });
+  assert.equal(adminResend.body.skipped, true);
+
+  const resend = await call({ email: 'a@example.com', build_id: BUILD, action: 'resend' });
+  assert.equal(resend.status, 409);
+  assert.equal(resend.body.unsubscribed, true);
+  assert.match(resend.body.error, /unsubscribed.*--link/);
+  assert.equal(db.sent.length, 1, 'an unsubscribed builder was emailed');
+  assert.equal(invite('a@example.com').token_hash, hash, 'a refused resend rotated the token');
+
+  // A DM is not an email.
+  const link = await call({ email: 'a@example.com', build_id: BUILD, action: 'link' });
+  assert.equal(link.status, 200);
+  assert.equal(db.sent.length, 1);
+  // The builder asking for a fresh link on the claim page still gets one.
+  const own = await claimFn({ token: tokenIn(link.body.claim_url) }, { service: false });
+  assert.equal(own.status, 200);
+  assert.equal(db.sent.length, 2, 'the builder asked for a link and got nothing');
+});
+
+test('unsubscribe: before the migration, a missing column never stops a send, and an opt-out that cannot be stored says so', async () => {
+  reset();
+  db.unsubColumnMissing = true;
+  const r = await call({ email: 'a@example.com', build_id: BUILD });
+  assert.equal(r.status, 200);
+  const resend = await call({ email: 'a@example.com', build_id: BUILD, action: 'resend' });
+  assert.equal(resend.status, 200, 'the opt-out read stopped a resend before the column exists');
+  const reminder = await claimFn({ email: 'a@example.com', kind: 'reminder' });
+  assert.equal(reminder.body.resent, true);
+  assert.equal(db.sent.length, 3);
+  const post = await postTo(unsubscribeFn, unsubUrlOf(db.sent[2]));
+  assert.equal(post.status, 500, 'an opt-out that was not stored answered as done');
 });

@@ -147,6 +147,15 @@ function printTable(invites) {
     for (const inv of due) {
       if (DRY_RUN) { console.log(c('cyan', `◇ would remind ${inv.email}`)); continue; }
       const r = await sendReminder(inv.email);
+      // resend-claim answers ok + skipped when there is nothing to send — the
+      // builder used the one-click unsubscribe, or the invite closed between
+      // the read and the call. Nothing went out, so it is not "reminded" and
+      // reminded_at is not stamped.
+      if (r.status >= 200 && r.status < 300 && r.body && r.body.ok && r.body.skipped) {
+        console.log(c('yellow', `• skipped ${inv.email}: ${r.body.reason || 'nothing to send'}`));
+        await new Promise(res => setTimeout(res, 800));
+        continue;
+      }
       if (r.status >= 200 && r.status < 300 && r.body && r.body.ok) {
         const stamped = await stampReminded(inv.id);
         console.log(c('green', `✓ reminded ${inv.email}`) + (stamped ? '' : c('red', ' (but reminded_at stamp failed — may remind again next run)')));
