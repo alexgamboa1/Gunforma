@@ -15,7 +15,8 @@
 --     own row with role 'admin' (42501), and can insert it with the
 --     default role
 --   - that non-admin is still refused raising their own role by UPDATE
---     and by insert-on-conflict-update
+--     (P0001, the unchanged update branch) and by insert-on-conflict-update
+--     (42501: the insert branch refuses the proposed row first)
 --   - an admin caller may still insert a row naming another role
 
 begin;
@@ -80,11 +81,12 @@ begin
     if sqlerrm like 'REACHED%' then raise; end if;
   end;
   begin
+    -- The INSERT branch judges the proposed row before ON CONFLICT is
+    -- resolved, so this is refused there (42501), never reaching UPDATE.
     insert into public.profiles (id, username, role) values (u_new, 'rg_new', 'admin')
       on conflict (id) do update set role = 'admin';
     raise exception 'REACHED: a non-admin upserted their own role to admin';
-  exception when raise_exception then
-    if sqlerrm like 'REACHED%' then raise; end if;
+  exception when insufficient_privilege then null;
   end;
 
   execute 'reset role';
