@@ -148,6 +148,16 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/photo-changes.sql
 
+      # Outreach: the pipeline view's stage rules (an expired link is never
+      # lost) and follow-up rules, the invite triggers writing the timeline
+      # (opened / claimed / declined / revoked, a release marking the person
+      # lost), test rows flagged, no claim token storable in a note, and
+      # nothing readable by anon or authenticated.
+      - name: outreach stages, follow-ups and timeline triggers hold
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/outreach.sql
+
       - name: Stop the local stack
         if: always()
         run: supabase stop --no-backup || true

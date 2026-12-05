@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/assets/gunforma-mark.png" />
+<link rel="icon" type="image/png" href="/favicon-96x96.png?v=12026" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=12026" />
+<link rel="shortcut icon" href="/favicon.ico?v=12026" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=12026" />
+<link rel="manifest" href="/site.webmanifest?v=12026" />
+<title>Admin — Outreach — Gunforma</title>
+<meta name="description" content="Admin CRM for bringing builders onto Gunforma: every person, every invite, every follow-up." />
+<meta name="robots" content="noindex, nofollow" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* Chrome copied from gunforma-admin-data.html — the admin pages share this
+   look by convention (each carries its own copy; they are not site-nav
+   copies, see CLAUDE.md "The nav exists in 16 places"). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #1a1a1a; min-height: 100vh; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+a { color: #1d6fb8; }
+
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 52px; border-bottom: 0.5px solid #2a2b2e; background: #0e0f11; position: sticky; top: 0; z-index: 200; }
+.nav-logo { display: flex; align-items: center; text-decoration: none; }
+.nav-logo img { height: 22px; width: auto; display: block; }
+.nav-logo img.nav-logo-mark { display: none; }
+@media (max-width: 600px) { .nav { padding: 0 16px; } .nav-logo img.nav-logo-full { display: none; } .nav-logo img.nav-logo-mark { display: block; } }
+.nav-admin-tag { font-size: 9px; color: #f9b860; background: rgba(249,184,96,0.12); border: 0.5px solid #6b4a1e; padding: 3px 8px; border-radius: 3px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; margin-left: 12px; }
+.nav-right-link { font-size: 11px; color: #ffffff; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; }
+.nav-right-link.here { color: #f9b860; }
+.nav-right { display: flex; align-items: center; gap: 18px; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: 12px; }
+.nav-right .nav-right-link { margin-left: 0; white-space: nowrap; }
+@media (max-width: 600px) { .nav-right { gap: 11px; } .nav-right .nav-right-link { font-size: 10px; letter-spacing: 0.03em; } }
+
+.page-header { padding: 24px 36px 18px; border-bottom: 0.5px solid #e5e5e5; background: #fafaf8; display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.page-eyebrow { font-size: 10px; color: #1d6fb8; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+.page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.page-sub { font-size: 13px; color: #666; max-width: 640px; line-height: 1.55; margin-top: 4px; }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.gate { padding: 60px 36px; font-size: 14px; color: #666; }
+.gate strong { color: #1a1a1a; font-size: 18px; display: block; margin-bottom: 6px; }
+.wrap { padding: 20px 36px 80px; display: flex; flex-direction: column; gap: 20px; max-width: 1240px; }
+@media (max-width: 700px) { .page-header, .wrap { padding-left: 14px; padding-right: 14px; } }
+
+.card { border: 0.5px solid #e5e5e5; border-radius: 6px; padding: 16px 18px; background: #fff; }
+.card-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.card-title .muted { color: #888; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.banner { border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.6; background: #eef6fd; border: 0.5px solid #b9d7f0; color: #24557d; }
+.banner.warn { background: #fdf6ec; border-color: #ecd4ad; color: #7d5a24; }
+.banner.err { background: #fdeeee; border-color: #efbcbc; color: #7d2424; }
+.empty { font-size: 12px; color: #888; padding: 6px 0; }
+
+/* filters */
+.filters { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.filters label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; font-weight: 700; margin-right: 6px; }
+.seg { display: inline-flex; border: 0.5px solid #ccc; border-radius: 4px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; padding: 5px 11px; border: 0; background: #fff; cursor: pointer; color: #1a1a1a; }
+.seg button + button { border-left: 0.5px solid #ccc; }
+.seg button.on { background: #0e0f11; color: #fff; }
+select.sel { font: inherit; font-size: 12px; padding: 5px 8px; border: 0.5px solid #ccc; border-radius: 4px; background: #fff; max-width: 220px; }
+
+/* funnel */
+.funnel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .funnel { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stage-box { border: 0.5px solid #e5e5e5; border-radius: 6px; padding: 10px 12px; background: #fafaf8; cursor: pointer; text-align: left; font: inherit; }
+.stage-box:hover { border-color: #bbb; }
+.stage-box.on { border-color: #0e0f11; box-shadow: 0 0 0 1px #0e0f11; }
+.stage-name { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; font-weight: 700; }
+.stage-count { font-size: 24px; font-weight: 700; margin-top: 2px; }
+.stage-pct { font-size: 11px; color: #555; margin-top: 1px; min-height: 15px; }
+
+/* follow up */
+.fu-list { display: flex; flex-direction: column; }
+.fu-row { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 0.5px solid #f0f0f0; flex-wrap: wrap; }
+.fu-row:last-child { border-bottom: 0; }
+.fu-who { font-weight: 700; font-size: 13px; cursor: pointer; min-width: 140px; }
+.fu-why { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.fu-actions { display: flex; gap: 6px; }
+
+/* table */
+.tabs { display: flex; gap: 0; border-bottom: 0.5px solid #e5e5e5; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; }
+.tab { font: inherit; font-size: 12px; font-weight: 700; padding: 8px 12px; border: 0; background: none; cursor: pointer; color: #666; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tab.on { color: #1a1a1a; border-bottom-color: #0e0f11; }
+.tab .n { color: #888; font-weight: 400; margin-left: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; font-weight: 700; padding: 6px 8px; border-bottom: 0.5px solid #e5e5e5; white-space: nowrap; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: #1a1a1a; }
+th .dir { color: #1a1a1a; }
+td { padding: 8px; border-bottom: 0.5px solid #f0f0f0; vertical-align: middle; line-height: 1.45; }
+tr.p-row { cursor: pointer; }
+tr.p-row:hover td { background: #fafaf8; }
+.p-name { font-weight: 700; }
+.p-sub { font-size: 11px; color: #888; }
+.thumbs { display: flex; gap: 4px; }
+.thumb { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; background: #f3f3f1; display: block; }
+.thumb-none { width: 34px; height: 34px; border-radius: 4px; background: #f3f3f1; font-size: 8px; color: #888; display: flex; align-items: center; justify-content: center; text-align: center; }
+.thumb-more { font-size: 11px; color: #666; align-self: center; margin-left: 2px; }
+@media (max-width: 700px) { .hide-sm { display: none; } td, th { padding: 7px 5px; } }
+
+.pill { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 3px; padding: 2px 7px; border: 0.5px solid transparent; white-space: nowrap; }
+.pill-prospect { background: #f3f3f1; border-color: #ddd; color: #555; }
+.pill-ready    { background: #f3effd; border-color: #cfc3ef; color: #4b3a83; }
+.pill-invited  { background: #fdf6ec; border-color: #ecd4ad; color: #7d5a24; }
+.pill-opened   { background: #eef6fd; border-color: #b9d7f0; color: #24557d; }
+.pill-claimed  { background: #eefdf0; border-color: #b9e8c2; color: #1d6b2e; }
+.pill-active   { background: #1d6b2e; border-color: #1d6b2e; color: #fff; }
+.pill-lost     { background: #f3f3f1; border-color: #ddd; color: #666; }
+.pill-expired  { background: #fdeeee; border-color: #efbcbc; color: #8a2a2a; }
+.pill-reason   { background: #fff; border-color: #ddd; color: #444; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 11px; }
+.pill-reason.hot { border-color: #efbcbc; color: #8a2a2a; }
+.chan { font-size: 11px; font-weight: 700; color: #444; }
+
+.btn { font: inherit; font-size: 12px; font-weight: 700; padding: 7px 13px; border-radius: 4px; border: 0.5px solid #ccc; background: #fff; color: #1a1a1a; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: #f6f6f4; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: #0e0f11; border-color: #0e0f11; color: #fff; }
+.btn-primary:hover { background: #26272b; }
+.btn-danger { border-color: #d7a2a2; color: #8a2a2a; }
+.btn-danger:hover { background: #fdeeee; }
+.btn-sm { font-size: 11px; padding: 5px 10px; }
+
+/* drawer + modals */
+.scrim { position: fixed; inset: 0; background: rgba(14,15,17,0.45); z-index: 300; display: none; }
+.scrim.show { display: block; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; z-index: 310; overflow-y: auto; box-shadow: -8px 0 24px rgba(0,0,0,0.12); transform: translateX(105%); transition: transform 0.18s ease; }
+.drawer.show { transform: translateX(0); }
+.drawer-head { position: sticky; top: 0; background: #fff; padding: 16px 18px 12px; border-bottom: 0.5px solid #e5e5e5; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; z-index: 1; }
+.drawer-title { font-size: 18px; font-weight: 700; word-break: break-word; }
+.drawer-body { padding: 14px 18px 40px; display: flex; flex-direction: column; gap: 16px; }
+.section-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; font-weight: 700; margin-bottom: 6px; }
+.action-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 12px; }
+.kv .k { color: #666; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; padding-top: 6px; }
+.kv input, .kv textarea, .kv select, .field input, .field textarea, .field select {
+  font: inherit; font-size: 13px; width: 100%; padding: 7px 9px; border: 0.5px solid #ccc; border-radius: 4px; background: #fff;
+}
+.kv textarea, .field textarea { min-height: 60px; resize: vertical; }
+@media (max-width: 480px) { .kv { grid-template-columns: 1fr; } .kv .k { padding-top: 4px; } }
+.build-list { display: flex; flex-direction: column; gap: 8px; }
+.build-item { display: flex; gap: 10px; align-items: center; font-size: 12px; }
+.build-item img, .build-item .thumb-none { width: 48px; height: 48px; border-radius: 4px; object-fit: cover; flex: 0 0 48px; }
+.build-item .bi-name { font-weight: 700; }
+.build-item .bi-meta { color: #888; font-size: 11px; }
+.timeline { display: flex; flex-direction: column; gap: 0; border-left: 2px solid #eee; margin-left: 4px; }
+.ev { padding: 4px 0 10px 12px; position: relative; font-size: 12px; }
+.ev::before { content: ""; position: absolute; left: -6px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #ddd; }
+.ev.k-opened::before { background: #1d6fb8; }
+.ev.k-claimed::before { background: #1d6b2e; }
+.ev.k-declined::before, .ev.k-lost::before, .ev.k-revoked::before { background: #8a2a2a; }
+.ev.k-dm_sent::before, .ev.k-followup_sent::before, .ev.k-link_copied::before { background: #7d5a24; }
+.ev-what { font-weight: 700; }
+.ev-when { color: #888; font-size: 11px; margin-left: 6px; }
+.ev-note { color: #444; margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+
+.modal { position: fixed; z-index: 320; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 8px; box-shadow: 0 16px 48px rgba(0,0,0,0.25); display: none; }
+.modal.show { display: block; }
+.modal-head { padding: 16px 18px 10px; border-bottom: 0.5px solid #e5e5e5; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.field label { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; font-weight: 700; margin-bottom: 5px; }
+.field-help { font-size: 11px; color: #777; margin-top: 4px; line-height: 1.5; }
+.field-help.error { color: #8a2a2a; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } }
+.x-btn { font: inherit; font-size: 20px; line-height: 1; border: 0; background: none; cursor: pointer; color: #666; padding: 2px 6px; }
+.dm-text { font-family: inherit; font-size: 13px; line-height: 1.55; width: 100%; min-height: 120px; padding: 10px 12px; border: 0.5px solid #ccc; border-radius: 4px; background: #fafaf8; resize: vertical; }
+.username-status { font-size: 11px; font-weight: 700; margin-left: 8px; letter-spacing: 0; text-transform: none; }
+.username-status.taken { color: #8a2a2a; }
+.username-status.available { color: #1d6b2e; }
+.username-status.checking { color: #888; }
+
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.pick-card { display: flex; gap: 8px; border: 0.5px solid #e5e5e5; border-radius: 6px; padding: 6px; cursor: pointer; text-align: left; background: #fff; font: inherit; position: relative; align-items: center; }
+.pick-card:hover { border-color: #bbb; }
+.pick-card.selected { border-color: #0e0f11; box-shadow: 0 0 0 1px #0e0f11; }
+.pick-card.taken { opacity: 0.45; cursor: not-allowed; }
+.pick-card img, .pick-card .thumb-none { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; flex: 0 0 44px; }
+.pick-name { font-size: 12px; font-weight: 700; line-height: 1.3; }
+.pick-meta { font-size: 11px; color: #888; }
+.pick-order { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: #0e0f11; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #0e0f11; color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 6px; opacity: 0; transition: all 0.2s ease; z-index: 500; max-width: 90vw; }
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div style="display:flex;align-items:center;">
+    <a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>
+    <span class="nav-admin-tag">Admin</span>
+  </div>
+  <div class="nav-right">
+    <a href="gunforma-admin-queue.html" class="nav-right-link">Review queue</a>
+    <a href="gunforma-admin-post.html" class="nav-right-link">Post a build</a>
+    <a href="gunforma-admin-part.html" class="nav-right-link">Add a part</a>
+    <a href="gunforma-admin-data.html" class="nav-right-link">Needs data</a>
+    <a href="gunforma-admin-field-notes.html" class="nav-right-link">Field notes</a>
+    <a href="gunforma-admin-outreach.html" class="nav-right-link here">Outreach</a>
+    <a href="gunforma-admin-security.html" class="nav-right-link">Security</a>
+    <a href="/" class="nav-right-link">← Site</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div>
+    <div class="page-eyebrow">Admin — Outreach</div>
+    <div class="page-title">Outreach</div>
+    <p class="page-sub">Everyone you're bringing onto Gunforma, by DM or email. Opened, claimed and declined fill in by themselves. Test rows are left out of everything.</p>
+  </div>
+  <div class="header-actions" id="header-actions" style="display:none">
+    <button type="button" class="btn" onclick="openAdd()">+ Add prospect</button>
+    <button type="button" class="btn btn-primary" onclick="openInvite()">+ New invite</button>
+  </div>
+</div>
+
+<!-- Nothing below renders until requireAdmin() passes. -->
+<div id="gate" class="gate">Checking your session…</div>
+
+<div id="app" class="wrap" style="display:none">
+  <div id="load-error" class="banner err" style="display:none"></div>
+
+  <section class="card">
+    <div class="filters">
+      <span><label>Channel</label>
+        <span class="seg" id="chan-seg">
+          <button type="button" data-chan="all" class="on">All</button>
+          <button type="button" data-chan="dm">DM</button>
+          <button type="button" data-chan="email">Email</button>
+        </span>
+      </span>
+      <span><label for="source-sel">Source</label>
+        <select id="source-sel" class="sel"><option value="">All sources</option></select>
+      </span>
+      <button type="button" class="btn btn-sm" style="margin-left:auto" onclick="loadPipeline()">Refresh</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Funnel <span class="muted" id="funnel-note"></span></div>
+    <div class="funnel" id="funnel"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Follow up today <span class="muted" id="fu-count"></span></div>
+    <div id="fu-list" class="fu-list"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">Pipeline</div>
+    <div class="tabs" id="tabs"></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr id="thead-row"></tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Person card -->
+<div class="scrim" id="scrim" onclick="closeAll()"></div>
+<aside class="drawer" id="drawer" aria-label="Person">
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title" id="d-title">—</div>
+      <div id="d-sub" class="p-sub" style="margin-top:4px"></div>
+    </div>
+    <button type="button" class="x-btn" onclick="closeAll()" aria-label="Close">×</button>
+  </div>
+  <div class="drawer-body" id="d-body"></div>
+</aside>
+
+<!-- Modal: Copy DM / Add / Invite / small forms -->
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="modal-head">
+    <div class="modal-title" id="m-title"></div>
+    <button type="button" class="x-btn" onclick="closeModal()" aria-label="Close">×</button>
+  </div>
+  <div class="modal-body" id="m-body"></div>
+</div>
+
+<div class="toast" id="toast"><span id="toast-msg"></span></div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+var sb = window.sb;
+var PHOTO_BASE = 'https://lagjjcpclvzrjlrswojt.supabase.co/storage/v1/object/public/build-photos/';
+
+sb.auth.onAuthStateChange(function (event, session) {
+  if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) {
+    window.location.href = 'gunforma-signin.html';
+  }
+});
+
+function esc(s) { return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;'); }
+function $(id) { return document.getElementById(id); }
+function day(iso) { return iso ? String(iso).slice(0, 10) : '—'; }
+function showToast(msg) {
+  $('toast-msg').textContent = msg;
+  var t = $('toast');
+  t.classList.add('show'); clearTimeout(window._tt);
+  window._tt = setTimeout(function () { t.classList.remove('show'); }, 3200);
+}
+
+// ============================================================
+// AUTH GATE — the same requireAdmin() as the other admin pages. Nothing
+// renders and nothing is asked of outreach-admin until it passes; the
+// function checks the role again on the server for every request.
+// ============================================================
+async function requireAdmin() {
+  const { data } = await sb.auth.getSession();
+  const session = data && data.session;
+  if (!session) { window.location.href = 'gunforma-signin.html'; return false; }
+  const { data: profile } = await sb.rpc('get_my_profile').maybeSingle();
+  if (!profile || profile.role !== 'admin') {
+    $('gate').innerHTML = '<strong>Admins only</strong>This page is Gunforma\'s outreach list. Your account is not an admin.';
+    return false;
+  }
+  return true;
+}
+
+// Every read and write goes through the outreach-admin Edge Function.
+// A failure to REACH it is said as such, never as an answer.
+async function api(body) {
+  var res;
+  try { res = await sb.functions.invoke('outreach-admin', { body: body }); }
+  catch (e) { return { error: 'Could not reach the outreach function. Check your connection and try again.' }; }
+  if (res.error) {
+    if (!res.error.context) return { error: 'Could not reach the outreach function. Check your connection and try again.' };
+    try {
+      var b = await res.error.context.json();
+      return (b && b.error) ? b : { error: 'The outreach function answered an error without a message.' };
+    } catch (e2) { return { error: 'The outreach function answered an error without a message.' }; }
+  }
+  return res.data || {};
+}
+
+// ============================================================
+// STATE
+// ============================================================
+var PEOPLE = [];          // outreach_pipeline rows (tests already left out by the server)
+var BUILDS = {};          // build id -> { name, status, thumb }
+var TODAY = null;
+var F = { chan: 'all', source: '', tab: 'all', sort: 'last_touch_at', dir: -1 };
+
+var STAGES = ['prospect', 'ready', 'invited', 'opened', 'claimed', 'active', 'lost'];
+var STAGE_LABEL = { prospect: 'Prospect', ready: 'Ready', invited: 'Invited', opened: 'Opened', claimed: 'Claimed', active: 'Active', lost: 'Lost' };
+var REASON_LABEL = {
+  opened_no_claim: 'Opened, not claimed (2+ days)',
+  no_open: 'No open (4+ days)',
+  link_expiring: 'Link expires within 3 days',
+  link_expired: 'Link expired',
+  follow_up_due: 'Follow-up due',
+};
+var EVENT_LABEL = {
+  dm_sent: 'DM sent', followup_sent: 'Follow-up sent', note: 'Note', link_copied: 'Link made',
+  opened: 'Opened the link', claimed: 'Claimed', declined: 'Declined', invited: 'Invited',
+  revoked: 'Revoked', lost: 'Marked lost', reopened: 'Reopened',
+};
+var CHAN_LABEL = { dm: 'DM', email: 'Email', other: 'Other' };
+
+// ── the rules the page owns (the stage and follow-up rules are the view's) ──
+
+// People the filters keep.
+function filtered(people, f) {
+  return people.filter(function (p) {
+    if (f.chan !== 'all' && p.channel !== f.chan) return false;
+    if (f.source && (p.source || '') !== f.source) return false;
+    return true;
+  });
+}
+
+// Counts per CURRENT stage, plus how many of those ever invited reached
+// opened / claimed / active. "Reached" is cumulative: a claimed person
+// opened too; a lost person counts for what they reached before.
+function funnel(people) {
+  var counts = {};
+  STAGES.forEach(function (s) { counts[s] = 0; });
+  var invited = 0, opened = 0, claimed = 0, active = 0;
+  people.forEach(function (p) {
+    counts[p.stage] = (counts[p.stage] || 0) + 1;
+    if (!p.channel) return;            // never invited
+    invited++;
+    if (p.opened_at || p.claimed_at) opened++;
+    if (p.claimed_at) claimed++;
+    if (p.stage === 'active') active++;
+  });
+  function pct(n) { return invited ? Math.round((n / invited) * 100) : null; }
+  return { counts: counts, invited: invited,
+           pct: { opened: pct(opened), claimed: pct(claimed), active: pct(active) },
+           reached: { opened: opened, claimed: claimed, active: active } };
+}
+
+// Follow up today: anyone the view gave a reason, most urgent first.
+var REASON_RANK = { link_expired: 0, link_expiring: 1, follow_up_due: 2, opened_no_claim: 3, no_open: 4 };
+function followUps(people) {
+  return people.filter(function (p) { return (p.follow_up_reasons || []).length; })
+    .slice().sort(function (a, b) {
+      var ra = Math.min.apply(null, a.follow_up_reasons.map(function (r) { return REASON_RANK[r] == null ? 9 : REASON_RANK[r]; }));
+      var rb = Math.min.apply(null, b.follow_up_reasons.map(function (r) { return REASON_RANK[r] == null ? 9 : REASON_RANK[r]; }));
+      return ra - rb || String(a.last_touch_at || '').localeCompare(String(b.last_touch_at || ''));
+    });
+}
+
+// The DM, word for word as Alex wrote it.
+function firstName(p) {
+  var n = (p && p.person) || '';
+  if (/@.+\./.test(n) && n.indexOf(' ') < 0) n = '';     // an email address is not a name
+  n = n.replace(/^@/, '').trim();
+  return n || 'there';
+}
+function buildPhrase(names) {
+  var list = (names || []).filter(Boolean);
+  if (!list.length) return 'build';
+  if (list.length === 1) return list[0];
+  return list[0] + ' (and ' + (list.length - 1) + ' more)';
+}
+function dmMessage(name, buildNames, url) {
+  return 'Hey ' + name + ', I put your ' + buildPhrase(buildNames) + ' up on Gunforma. ' +
+    'It\'s under your name, but your name won\'t show on it until you claim it. ' +
+    'Takes about 30 seconds: ' + url;
+}
+
+function sortRows(rows, key, dir) {
+  return rows.slice().sort(function (a, b) {
+    var va = a[key], vb = b[key];
+    if (key === 'stage') { va = STAGES.indexOf(a.stage); vb = STAGES.indexOf(b.stage); }
+    if (key === 'builds') { va = (a.build_ids || []).length; vb = (b.build_ids || []).length; }
+    if (key === 'person') { va = String(a.person || '').toLowerCase(); vb = String(b.person || '').toLowerCase(); }
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;           // blanks last either way
+    if (vb == null) return -1;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+  });
+}
+
+// ============================================================
+// LOAD + RENDER
+// ============================================================
+async function loadPipeline() {
+  $('load-error').style.display = 'none';
+  var data = await api({ action: 'pipeline' });
+  if (data.error) {
+    $('load-error').textContent = 'Could not load Outreach: ' + data.error;
+    $('load-error').style.display = 'block';
+    return;
+  }
+  PEOPLE = data.people || [];
+  BUILDS = data.builds || {};
+  TODAY = data.today || null;
+  renderSources();
+  renderAll();
+}
+
+function renderSources() {
+  var seen = {};
+  PEOPLE.forEach(function (p) { if (p.source) seen[p.source] = true; });
+  var opts = Object.keys(seen).sort();
+  if (F.source && !seen[F.source]) F.source = '';
+  $('source-sel').innerHTML = '<option value="">All sources</option>' +
+    opts.map(function (s) { return '<option value="' + esc(s) + '"' + (s === F.source ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('');
+}
+
+function renderAll() {
+  var rows = filtered(PEOPLE, F);
+  renderFunnel(rows);
+  renderFollowUps(rows);
+  renderTabs(rows);
+  renderTable(rows);
+}
+
+function renderFunnel(rows) {
+  var fn = funnel(rows);
+  $('funnel-note').textContent = fn.invited + ' invited · % of invited who reached each step';
+  $('funnel').innerHTML = STAGES.map(function (s) {
+    var pct = fn.pct[s];
+    var pctLine = (pct == null) ? '' : pct + '% of invited';
+    if (s === 'invited' && fn.invited) pctLine = fn.invited + ' ever invited';
+    return '<button type="button" class="stage-box' + (F.tab === s ? ' on' : '') + '" onclick="setTab(\'' + s + '\')">' +
+      '<div class="stage-name">' + STAGE_LABEL[s] + '</div>' +
+      '<div class="stage-count">' + (fn.counts[s] || 0) + '</div>' +
+      '<div class="stage-pct">' + esc(pctLine) + '</div>' +
+    '</button>';
+  }).join('');
+}
+
+function reasonPills(p) {
+  return (p.follow_up_reasons || []).map(function (r) {
+    return '<span class="pill pill-reason' + (r === 'link_expired' || r === 'link_expiring' ? ' hot' : '') + '">' + esc(REASON_LABEL[r] || r) + '</span>';
+  }).join('');
+}
+
+function renderFollowUps(rows) {
+  var list = followUps(rows);
+  $('fu-count').textContent = list.length ? '(' + list.length + ')' : '';
+  if (!list.length) { $('fu-list').innerHTML = '<div class="empty">Nobody needs a nudge today.</div>'; return; }
+  $('fu-list').innerHTML = list.map(function (p) {
+    var canDm = !!p.channel && !p.claimed_at && p.stage !== 'lost';
+    return '<div class="fu-row">' +
+      '<div class="fu-who" onclick="openPerson(\'' + p.person_id + '\')">' + esc(p.person) +
+        ' <span class="chan">' + esc(CHAN_LABEL[p.channel] || '') + '</span></div>' +
+      '<div class="fu-why">' + reasonPills(p) + '</div>' +
+      '<div class="fu-actions">' +
+        (canDm ? '<button type="button" class="btn btn-sm btn-primary" onclick="startCopyDm(\'' + p.person_id + '\')">Copy DM</button>' : '') +
+        '<button type="button" class="btn btn-sm" onclick="openPerson(\'' + p.person_id + '\')">Open</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function setTab(t) { F.tab = (F.tab === t && t !== 'all') ? 'all' : t; renderAll(); }
+
+function renderTabs(rows) {
+  var counts = funnel(rows).counts;
+  var tabs = ['all'].concat(STAGES);
+  $('tabs').innerHTML = tabs.map(function (t) {
+    var n = t === 'all' ? rows.length : (counts[t] || 0);
+    return '<button type="button" class="tab' + (F.tab === t ? ' on' : '') + '" onclick="F.tab=\'' + t + '\';renderAll()">' +
+      (t === 'all' ? 'All' : STAGE_LABEL[t]) + '<span class="n">' + n + '</span></button>';
+  }).join('');
+}
+
+var COLS = [
+  { key: 'person',        label: 'Person' },
+  { key: 'stage',         label: 'Stage' },
+  { key: 'channel',       label: 'Channel', cls: 'hide-sm' },
+  { key: 'builds',        label: 'Builds' },
+  { key: 'last_touch_at', label: 'Last touch', cls: 'hide-sm' },
+  { key: 'next_action',   label: 'Next action' },
+];
+
+function sortBy(key) {
+  if (F.sort === key) F.dir = -F.dir; else { F.sort = key; F.dir = key === 'last_touch_at' ? -1 : 1; }
+  renderAll();
+}
+
+function stagePill(p) {
+  var h = '<span class="pill pill-' + esc(p.stage) + '">' + esc(STAGE_LABEL[p.stage] || p.stage) + '</span>';
+  if (p.link_expired) h += ' <span class="pill pill-expired">Link expired</span>';
+  if (p.stage === 'lost' && p.lost_reason) h += '<div class="p-sub">' + esc(p.lost_reason) + '</div>';
+  return h;
+}
+
+function thumbUrl(path) { return path ? PHOTO_BASE + path : null; }
+
+function thumbsHtml(ids) {
+  ids = ids || [];
+  if (!ids.length) return '<span class="p-sub">—</span>';
+  var shown = ids.slice(0, 3).map(function (id) {
+    var b = BUILDS[id] || {};
+    var u = thumbUrl(b.thumb);
+    return u ? '<img class="thumb" src="' + esc(u) + '" alt="' + esc(b.name || '') + '" title="' + esc(b.name || '') + '" loading="lazy" />'
+             : '<span class="thumb-none" title="' + esc(b.name || '') + '">No photo</span>';
+  }).join('');
+  return '<div class="thumbs">' + shown + (ids.length > 3 ? '<span class="thumb-more">+' + (ids.length - 3) + '</span>' : '') + '</div>';
+}
+
+function renderTable(rows) {
+  $('thead-row').innerHTML = COLS.map(function (c) {
+    var arrow = F.sort === c.key ? ' <span class="dir">' + (F.dir > 0 ? '▲' : '▼') + '</span>' : '';
+    return '<th class="sortable ' + (c.cls || '') + '" onclick="sortBy(\'' + c.key + '\')">' + c.label + arrow + '</th>';
+  }).join('');
+  var list = F.tab === 'all' ? rows : rows.filter(function (p) { return p.stage === F.tab; });
+  list = sortRows(list, F.sort, F.dir);
+  if (!list.length) { $('tbody').innerHTML = '<tr><td colspan="6" class="empty">Nobody here.</td></tr>'; return; }
+  $('tbody').innerHTML = list.map(function (p) {
+    var sub = [p.handle && ('@' + p.handle) !== p.person ? '@' + p.handle : null, p.email && p.email !== p.person ? p.email : null, p.source]
+      .filter(Boolean).map(esc).join(' · ');
+    var next = p.next_action || '—';
+    if (p.follow_up_at && !(p.follow_up_reasons || []).length) next += ' · follow up ' + day(p.follow_up_at);
+    return '<tr class="p-row" onclick="openPerson(\'' + p.person_id + '\')">' +
+      '<td><div class="p-name">' + esc(p.person) + '</div>' + (sub ? '<div class="p-sub">' + sub + '</div>' : '') + '</td>' +
+      '<td>' + stagePill(p) + '</td>' +
+      '<td class="hide-sm"><span class="chan">' + esc(CHAN_LABEL[p.channel] || '—') + '</span></td>' +
+      '<td>' + thumbsHtml(p.build_ids) + '</td>' +
+      '<td class="hide-sm">' + day(p.last_touch_at) + '</td>' +
+      '<td>' + esc(next) + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+// ============================================================
+// PERSON CARD
+// ============================================================
+var OPEN_ID = null;
+var OPEN = null;   // { person, prospect, invite, events, builds }
+
+function personById(id) { for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i].person_id === id) return PEOPLE[i]; return null; }
+
+async function openPerson(id) {
+  OPEN_ID = id;
+  $('scrim').classList.add('show');
+  $('drawer').classList.add('show');
+  var p = personById(id);
+  $('d-title').textContent = p ? p.person : '…';
+  $('d-sub').innerHTML = p ? stagePill(p) : '';
+  $('d-body').innerHTML = '<div class="empty">Loading…</div>';
+  var data = await api({ action: 'person', id: id });
+  if (OPEN_ID !== id) return;
+  if (data.error) { $('d-body').innerHTML = '<div class="banner err">' + esc(data.error) + '</div>'; return; }
+  OPEN = data;
+  renderPerson();
+}
+
+function linkOut(label, url) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>' : ''; }
+
+function renderPerson() {
+  var d = OPEN, p = d.person || {}, pr = d.prospect || {};
+  $('d-title').textContent = p.person || '—';
+  var subBits = [];
+  if (p.channel) subBits.push('<span class="chan">' + esc(CHAN_LABEL[p.channel]) + '</span>');
+  if (p.expires_at && !p.claimed_at) subBits.push('<span class="p-sub">link ' + (p.link_expired ? 'expired ' : 'expires ') + day(p.expires_at) + '</span>');
+  $('d-sub').innerHTML = stagePill(p) + ' ' + subBits.join(' · ');
+
+  var live = !!p.channel && !p.claimed_at && p.stage !== 'lost';
+  var actions =
+    (live ? '<button type="button" class="btn btn-primary btn-sm" onclick="startCopyDm(\'' + p.person_id + '\')">Copy DM</button>' : '') +
+    (!p.channel && p.stage !== 'lost' ? '<button type="button" class="btn btn-primary btn-sm" onclick="openInvite(\'' + p.person_id + '\')">Create invite</button>' : '') +
+    '<button type="button" class="btn btn-sm" onclick="openMarkSent()">Mark sent</button>' +
+    '<button type="button" class="btn btn-sm" onclick="openFollowUp()">Follow-up date</button>' +
+    '<button type="button" class="btn btn-sm" onclick="openNote()">Add note</button>' +
+    (pr.lost_at ? '<button type="button" class="btn btn-sm" onclick="reopen()">Reopen</button>'
+                : (p.stage !== 'lost' && !p.claimed_at ? '<button type="button" class="btn btn-sm btn-danger" onclick="openLost()">Mark lost</button>' : '')) +
+    (live ? '<button type="button" class="btn btn-sm btn-danger" onclick="openRevoke()">Revoke</button>' : '');
+
+  var links = [linkOut('Instagram', pr.instagram_url), linkOut('YouTube', pr.youtube_url), linkOut('Other', pr.other_url)].filter(Boolean).join(' · ');
+  if (p.claimed_at && p.handle) links += (links ? ' · ' : '') + linkOut('/u/' + p.handle, '/u/' + p.handle);
+
+  var buildIds = p.build_ids || [];
+  var builds = buildIds.length ? buildIds.map(function (id) {
+    var b = d.builds[id] || {};
+    var u = thumbUrl(b.thumb);
+    var detachable = !p.channel;   // only builds on the person; an invite's builds are the invite's
+    return '<div class="build-item">' +
+      (u ? '<img src="' + esc(u) + '" alt="" loading="lazy" />' : '<span class="thumb-none">No photo</span>') +
+      '<div style="flex:1;min-width:0"><div class="bi-name">' + esc(b.name || id) + '</div>' +
+      '<div class="bi-meta">' + esc(b.status || '') + (b.owned ? ' · owned' : '') + '</div></div>' +
+      (detachable ? '<button type="button" class="btn btn-sm" onclick="detach(\'' + id + '\')">Remove</button>' : '') +
+    '</div>';
+  }).join('') : '<div class="empty">No builds attached.</div>';
+
+  var events = (d.events || []).length ? d.events.map(function (e) {
+    return '<div class="ev k-' + esc(e.type) + '"><span class="ev-what">' + esc(EVENT_LABEL[e.type] || e.type) +
+      (e.channel ? ' · ' + esc(CHAN_LABEL[e.channel] || e.channel) : '') + '</span>' +
+      '<span class="ev-when">' + esc(String(e.at || '').slice(0, 16).replace('T', ' ')) + '</span>' +
+      (e.note ? '<div class="ev-note">' + esc(e.note) + '</div>' : '') + '</div>';
+  }).join('') : '<div class="empty">Nothing yet.</div>';
+
+  $('d-body').innerHTML =
+    '<div class="action-bar">' + actions + '</div>' +
+    (p.follow_up_reasons && p.follow_up_reasons.length ? '<div class="fu-why">' + reasonPills(p) + '</div>' : '') +
+    '<div><div class="section-label">Builds</div><div class="build-list">' + builds + '</div>' +
+      (!p.channel ? '<div style="display:flex;gap:6px;margin-top:8px"><input id="attach-link" type="text" placeholder="Paste a /b/ link or build id" style="font:inherit;font-size:12px;flex:1;padding:6px 8px;border:0.5px solid #ccc;border-radius:4px" />' +
+                    '<button type="button" class="btn btn-sm" onclick="attachLink()">Attach</button></div>' : '') +
+    '</div>' +
+    '<div><div class="section-label">Details</div><div class="kv">' +
+      '<div class="k">Email</div><div style="padding-top:6px">' + esc(p.email || '—') + '</div>' +
+      '<div class="k">Links</div><div style="padding-top:6px">' + (links || '—') + '</div>' +
+      '<div class="k"><label for="e-name">Name</label></div><div><input id="e-name" type="text" maxlength="80" value="' + esc(pr.display_name || '') + '" /></div>' +
+      '<div class="k"><label for="e-handle">Handle</label></div><div><input id="e-handle" type="text" maxlength="60" value="' + esc(pr.handle || '') + '"' + (p.channel === 'dm' ? ' disabled title="The invite holds this handle"' : '') + ' /></div>' +
+      '<div class="k"><label for="e-ig">Instagram</label></div><div><input id="e-ig" type="url" value="' + esc(pr.instagram_url || '') + '" placeholder="https://instagram.com/…" /></div>' +
+      '<div class="k"><label for="e-yt">YouTube</label></div><div><input id="e-yt" type="url" value="' + esc(pr.youtube_url || '') + '" placeholder="https://youtube.com/@…" /></div>' +
+      '<div class="k"><label for="e-other">Other link</label></div><div><input id="e-other" type="url" value="' + esc(pr.other_url || '') + '" placeholder="https://…" /></div>' +
+      '<div class="k"><label for="e-found">Where found</label></div><div><input id="e-found" type="text" maxlength="200" value="' + esc(pr.where_found || '') + '" placeholder="e.g. r/P365 top post" /></div>' +
+      '<div class="k"><label for="e-followers">Followers</label></div><div><input id="e-followers" type="text" inputmode="numeric" value="' + esc(pr.follower_count == null ? '' : pr.follower_count) + '" /></div>' +
+      '<div class="k"><label for="e-notes">Notes</label></div><div><textarea id="e-notes" maxlength="4000">' + esc(pr.notes || '') + '</textarea></div>' +
+    '</div><div style="margin-top:8px"><button type="button" class="btn btn-sm" onclick="saveDetails()">Save details</button></div></div>' +
+    '<div><div class="section-label">Timeline</div><div class="timeline">' + events + '</div></div>';
+}
+
+function closeAll() {
+  OPEN_ID = null; OPEN = null;
+  $('drawer').classList.remove('show');
+  closeModal();
+  $('scrim').classList.remove('show');
+}
+
+async function afterChange(data, msg) {
+  if (data.error) { showToast('Not saved — ' + data.error); return false; }
+  showToast(msg);
+  await loadPipeline();
+  if (OPEN_ID) await openPerson(OPEN_ID);
+  return true;
+}
+
+async function saveDetails() {
+  var body = {
+    action: 'update', id: OPEN_ID,
+    display_name: $('e-name').value, instagram_url: $('e-ig').value, youtube_url: $('e-yt').value,
+    other_url: $('e-other').value, where_found: $('e-found').value,
+    follower_count: $('e-followers').value, notes: $('e-notes').value,
+  };
+  if (!$('e-handle').disabled) body.handle = $('e-handle').value;
+  await afterChange(await api(body), 'Saved');
+}
+
+async function attachLink() {
+  var v = $('attach-link').value.trim();
+  if (!v) return;
+  var data = await api({ action: 'attach', id: OPEN_ID, build_links: [v] });
+  if (!data.error && data.refused && data.refused.length) { showToast('Not attached — ' + data.refused[0]); return; }
+  await afterChange(data, 'Build attached');
+}
+
+async function detach(buildId) { await afterChange(await api({ action: 'detach', id: OPEN_ID, build_id: buildId }), 'Build removed'); }
+async function reopen() { await afterChange(await api({ action: 'reopen', id: OPEN_ID }), 'Reopened'); }
+
+// ============================================================
+// MODALS
+// ============================================================
+function showModal(title, html) {
+  $('m-title').textContent = title;
+  $('m-body').innerHTML = html;
+  $('modal').classList.add('show');
+  $('scrim').classList.add('show');
+}
+function closeModal() {
+  // The DM text holds a live claim link. Leaving the modal wipes it from the
+  // page, so the only copy is the one on the clipboard.
+  $('m-body').innerHTML = '';
+  $('modal').classList.remove('show');
+  if (!$('drawer').classList.contains('show')) $('scrim').classList.remove('show');
+}
+
+// ── Copy DM: warn, rotate, show once ────────────────────────────────────
+function startCopyDm(id) {
+  var p = personById(id);
+  if (!p) return;
+  var oldLink = p.channel === 'email'
+    ? 'the link in their invite email (and any earlier DM link)'
+    : 'the link you sent them before';
+  showModal('Copy DM for ' + p.person,
+    '<div class="banner warn"><strong>This makes a new link and replaces the old one.</strong> ' +
+      'The moment it is made, ' + esc(oldLink) + ' stops working. Send this one right away.</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="mint-btn" onclick="mintDm(\'' + id + '\')">Make the new link</button>' +
+    '</div>');
+}
+
+function buildNamesFor(p) { return (p.build_ids || []).map(function (bid) { return (BUILDS[bid] || {}).name; }); }
+
+function showDm(p, url, expiresAt) {
+  var msg = dmMessage(firstName(p), buildNamesFor(p), url);
+  showModal('Copy DM for ' + p.person,
+    '<div class="banner warn">This replaced their previous link. It is shown once — nothing stores it. Expires ' + esc(day(expiresAt)) + '.</div>' +
+    '<textarea id="dm-text" class="dm-text">' + esc(msg) + '</textarea>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center">' +
+      '<span class="field-help" style="margin:0">Edit before copying if you like. Then mark it sent from their card.</span>' +
+      '<span style="display:flex;gap:8px"><button type="button" class="btn" onclick="closeModal()">Done</button>' +
+      '<button type="button" class="btn btn-primary" onclick="copyDm()">Copy</button></span>' +
+    '</div>');
+}
+
+async function mintDm(id) {
+  var btn = $('mint-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Making…'; }
+  var data = await api({ action: 'copy-dm', id: id });
+  if (data.error) { closeModal(); showToast('No link — ' + data.error); return; }
+  var p = data.person || personById(id);
+  showDm(p, data.claim_url, data.expires_at);
+  loadPipeline();
+  if (OPEN_ID === id) openPerson(id);
+}
+
+async function copyDm() {
+  var t = $('dm-text');
+  try { await navigator.clipboard.writeText(t.value); showToast('Copied — paste it into the DM'); }
+  catch (e) { t.focus(); t.select(); showToast('Copy blocked — the text is selected, press ⌘C / Ctrl+C'); }
+}
+
+// ── small forms ─────────────────────────────────────────────────────────
+function openMarkSent() {
+  var p = OPEN && OPEN.person || {};
+  showModal('Mark sent',
+    '<div class="row2"><div class="field"><label for="ms-type">What</label><select id="ms-type">' +
+      '<option value="dm_sent">First message sent</option><option value="followup_sent"' + (p.channel ? ' selected' : '') + '>Follow-up sent</option></select></div>' +
+    '<div class="field"><label for="ms-chan">Channel</label><select id="ms-chan">' +
+      '<option value="dm"' + (p.channel !== 'email' ? ' selected' : '') + '>DM</option><option value="email"' + (p.channel === 'email' ? ' selected' : '') + '>Email</option><option value="other">Other</option></select></div></div>' +
+    '<div class="field"><label for="ms-note">Note (optional)</label><input id="ms-note" type="text" maxlength="2000" placeholder="e.g. IG DM from @gunforma" /></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" onclick="submitMarkSent()">Save</button></div>');
+}
+async function submitMarkSent() {
+  var data = await api({ action: 'log', id: OPEN_ID, type: $('ms-type').value, channel: $('ms-chan').value, note: $('ms-note').value });
+  closeModal(); await afterChange(data, 'Marked sent');
+}
+
+function openFollowUp() {
+  var pr = OPEN && OPEN.prospect || {};
+  showModal('Follow-up date',
+    '<div class="field"><label for="fu-date">Follow up on</label><input id="fu-date" type="date" value="' + esc(pr.follow_up_at || '') + '" /></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="submitFollowUp(true)">Clear</button>' +
+    '<button type="button" class="btn btn-primary" onclick="submitFollowUp(false)">Save</button></div>');
+}
+async function submitFollowUp(clear) {
+  var data = await api({ action: 'update', id: OPEN_ID, follow_up_at: clear ? null : $('fu-date').value });
+  closeModal(); await afterChange(data, clear ? 'Follow-up cleared' : 'Follow-up set');
+}
+
+function openNote() {
+  showModal('Add note',
+    '<div class="field"><label for="note-text">Note</label><textarea id="note-text" maxlength="2000"></textarea>' +
+    '<div class="field-help">Never paste a claim link here — links are not stored.</div></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" onclick="submitNote()">Add</button></div>');
+}
+async function submitNote() {
+  var data = await api({ action: 'log', id: OPEN_ID, type: 'note', note: $('note-text').value });
+  closeModal(); await afterChange(data, 'Note added');
+}
+
+function openLost() {
+  showModal('Mark lost',
+    '<div class="field"><label for="lost-reason">Why</label><input id="lost-reason" type="text" maxlength="500" placeholder="e.g. Said not interested on IG" /></div>' +
+    '<div class="field-help">They leave the pipeline and Follow up today. Reopen brings them back.</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-danger" onclick="submitLost()">Mark lost</button></div>');
+}
+async function submitLost() {
+  var data = await api({ action: 'lost', id: OPEN_ID, reason: $('lost-reason').value });
+  closeModal(); await afterChange(data, 'Marked lost');
+}
+
+function openRevoke() {
+  var p = OPEN && OPEN.person || {};
+  var what = p.channel === 'email'
+    ? 'This releases the email invite: the unclaimed account is deleted and the build goes back to having no owner. It is refused if they ever signed in.'
+    : 'The link stops working and the handle @' + esc(p.handle || '') + ' is released. Their hidden draft builds are kept.';
+  showModal('Revoke the invite',
+    '<div class="banner err">' + what + '</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-danger" onclick="submitRevoke()">Revoke</button></div>');
+}
+async function submitRevoke() {
+  var data = await api({ action: 'revoke', id: OPEN_ID });
+  closeModal(); await afterChange(data, data.warning ? 'Revoked — ' + data.warning : 'Revoked');
+}
+
+// ── + Add prospect ──────────────────────────────────────────────────────
+function prospectFields(prefix) {
+  return '<div class="row2">' +
+      '<div class="field"><label for="' + prefix + 'handle">Handle</label><input id="' + prefix + 'handle" type="text" maxlength="60" placeholder="their IG/YT handle" /></div>' +
+      '<div class="field"><label for="' + prefix + 'name">Name</label><input id="' + prefix + 'name" type="text" maxlength="80" /></div>' +
+    '</div><div class="row2">' +
+      '<div class="field"><label for="' + prefix + 'ig">Instagram</label><input id="' + prefix + 'ig" type="url" placeholder="https://instagram.com/…" /></div>' +
+      '<div class="field"><label for="' + prefix + 'yt">YouTube</label><input id="' + prefix + 'yt" type="url" placeholder="https://youtube.com/@…" /></div>' +
+    '</div><div class="row2">' +
+      '<div class="field"><label for="' + prefix + 'found">Where found</label><input id="' + prefix + 'found" type="text" maxlength="200" placeholder="e.g. r/P365 top post" /></div>' +
+      '<div class="field"><label for="' + prefix + 'followers">Followers</label><input id="' + prefix + 'followers" type="text" inputmode="numeric" /></div>' +
+    '</div>';
+}
+
+function openAdd() {
+  showModal('Add prospect',
+    prospectFields('a-') +
+    '<div class="field"><label for="a-other">Other link</label><input id="a-other" type="url" placeholder="https://…" /></div>' +
+    '<div class="field"><label for="a-links">Builds (optional)</label><textarea id="a-links" placeholder="Paste /b/ links or build ids, one per line"></textarea>' +
+      '<div class="field-help">Attach their private drafts (or an unowned /b/ build) to move them to Ready.</div></div>' +
+    '<div class="field"><label for="a-notes">Notes</label><textarea id="a-notes" maxlength="4000"></textarea></div>' +
+    '<div id="a-err" class="banner err" style="display:none"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" onclick="submitAdd()">Add</button></div>');
+}
+
+function readProspectFields(prefix) {
+  return {
+    handle: $(prefix + 'handle').value, display_name: $(prefix + 'name').value,
+    instagram_url: $(prefix + 'ig').value, youtube_url: $(prefix + 'yt').value,
+    where_found: $(prefix + 'found').value, follower_count: $(prefix + 'followers').value,
+  };
+}
+
+async function submitAdd() {
+  var body = readProspectFields('a-');
+  body.action = 'add';
+  body.other_url = $('a-other').value;
+  body.notes = $('a-notes').value;
+  body.build_links = $('a-links').value.split(/\s+/).filter(Boolean);
+  var data = await api(body);
+  if (data.error) { $('a-err').textContent = data.error; $('a-err').style.display = 'block'; return; }
+  closeModal();
+  showToast('Added' + (data.refused && data.refused.length ? ' — not attached: ' + data.refused.join('; ') : ''));
+  await loadPipeline();
+  if (data.person) openPerson(data.person.person_id);
+}
+
+// ── + New invite ────────────────────────────────────────────────────────
+var DRAFTS = [];
+var PICKED = [];
+var INVITE_FOR = null;     // person id, or null for a new person
+var HANDLE_OK = false;
+var handleTimer = null;
+var HANDLE_RE = /^[a-zA-Z0-9_]{3,24}$/;
+
+async function openInvite(personId) {
+  INVITE_FOR = personId || null;
+  PICKED = [];
+  HANDLE_OK = false;
+  var candidates = PEOPLE.filter(function (p) { return !p.channel && p.stage !== 'lost'; });
+  var pickPerson = '<div class="field"><label for="i-person">Person</label><select id="i-person" onchange="onInvitePerson()">' +
+    '<option value="">+ Someone new</option>' +
+    candidates.map(function (p) { return '<option value="' + p.person_id + '"' + (p.person_id === INVITE_FOR ? ' selected' : '') + '>' + esc(p.person) + '</option>'; }).join('') +
+    '</select></div>';
+  showModal('New invite',
+    pickPerson +
+    '<div id="i-new">' + prospectFields('i-') + '</div>' +
+    '<div class="field"><label for="i-h">Handle on Gunforma <span id="i-h-status" class="username-status"></span></label>' +
+      '<input id="i-h" type="text" maxlength="24" autocomplete="off" spellcheck="false" oninput="onInviteHandle()" />' +
+      '<div class="field-help" id="i-h-help">Letters, numbers and underscores, 3–24. Held for them until they claim; /u/ stays a 404.</div></div>' +
+    '<div class="field"><label for="i-bio">Bio (optional)</label><textarea id="i-bio" maxlength="280" placeholder="One or two lines, in their voice. They can change it after claiming."></textarea></div>' +
+    '<div class="field"><label>Builds <span id="i-pick-count" class="username-status checking"></span></label>' +
+      '<div class="field-help" style="margin:0 0 6px">Unowned private drafts. Click order is page order. Post them first in <a href="gunforma-admin-post.html">Post a build</a> with “Private creator draft”.</div>' +
+      '<div id="i-picker" class="picker-grid"><div class="empty">Loading drafts…</div></div></div>' +
+    '<div id="i-err" class="banner err" style="display:none"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" id="i-submit" onclick="submitInvite()" disabled>Create invite &amp; make the DM</button></div>');
+  onInvitePerson();
+  var data = await api({ action: 'drafts' });
+  if (data.error) { $('i-picker').innerHTML = '<div class="banner err">Could not load drafts: ' + esc(data.error) + '</div>'; return; }
+  DRAFTS = data.drafts || [];
+  // A person's own attached drafts start picked.
+  var p = INVITE_FOR && personById(INVITE_FOR);
+  if (p) (p.build_ids || []).forEach(function (bid) { if (DRAFTS.some(function (d) { return d.id === bid && !d.on_invite; })) PICKED.push(bid); });
+  renderInvitePicker();
+}
+
+function onInvitePerson() {
+  var sel = $('i-person');
+  INVITE_FOR = sel && sel.value ? sel.value : null;
+  $('i-new').style.display = INVITE_FOR ? 'none' : 'block';
+  var p = INVITE_FOR && personById(INVITE_FOR);
+  if (p && p.handle) { $('i-h').value = String(p.handle).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 24); onInviteHandle(); }
+  if (p && DRAFTS.length) {
+    PICKED = [];
+    (p.build_ids || []).forEach(function (bid) { if (DRAFTS.some(function (d) { return d.id === bid && !d.on_invite; })) PICKED.push(bid); });
+    renderInvitePicker();
+  }
+}
+
+function onInviteHandle() {
+  var val = $('i-h').value.trim();
+  var st = $('i-h-status');
+  HANDLE_OK = false; updateInviteSubmit();
+  clearTimeout(handleTimer);
+  if (!val) { st.textContent = ''; return; }
+  if (!HANDLE_RE.test(val)) { st.textContent = 'Invalid'; st.className = 'username-status taken'; return; }
+  st.textContent = 'Checking…'; st.className = 'username-status checking';
+  handleTimer = setTimeout(async function () {
+    // The same two checks as signup and the old creators page: a real
+    // profile, then a handle held for another invite. Held reads "Taken".
+    var res = await sb.from('profiles').select('username').ilike('username', val).limit(1);
+    var taken = !!(res.data && res.data.length);
+    if (!taken) {
+      try { var held = await sb.rpc('username_is_held', { p_username: val }); if (held.data === true) taken = true; }
+      catch (e) { /* creator-invite refuses at submit anyway */ }
+    }
+    if ($('i-h').value.trim() !== val) return;
+    st.textContent = taken ? 'Taken' : 'Available ✓';
+    st.className = 'username-status ' + (taken ? 'taken' : 'available');
+    HANDLE_OK = !taken;
+    updateInviteSubmit();
+  }, 450);
+}
+
+function renderInvitePicker() {
+  var grid = $('i-picker');
+  if (!grid) return;
+  if (!DRAFTS.length) { grid.innerHTML = '<div class="empty">No unowned drafts. Post them first with “Private creator draft” checked.</div>'; updateInviteSubmit(); return; }
+  grid.innerHTML = DRAFTS.map(function (b) {
+    var pos = PICKED.indexOf(b.id);
+    var u = thumbUrl(b.thumb);
+    var taken = !!b.on_invite;
+    return '<button type="button" class="pick-card' + (taken ? ' taken' : '') + (pos >= 0 ? ' selected' : '') + '"' +
+      (taken ? ' disabled title="already on ' + esc(b.on_invite) + '’s invite"' : ' onclick="togglePick(\'' + b.id + '\')"') + '>' +
+      (pos >= 0 ? '<span class="pick-order">' + (pos + 1) + '</span>' : '') +
+      (u ? '<img src="' + esc(u) + '" alt="" loading="lazy" />' : '<span class="thumb-none">No photo</span>') +
+      '<span><span class="pick-name">' + esc(b.name || '(unnamed)') + '</span><br><span class="pick-meta">' +
+        esc(b.platform || '') + ' · ' + day(b.created_at) + (taken ? ' · on ' + esc(b.on_invite) : '') + '</span></span>' +
+    '</button>';
+  }).join('');
+  $('i-pick-count').textContent = PICKED.length ? PICKED.length + ' picked' : '';
+  updateInviteSubmit();
+}
+
+function togglePick(id) {
+  var i = PICKED.indexOf(id);
+  if (i >= 0) PICKED.splice(i, 1); else PICKED.push(id);
+  renderInvitePicker();
+}
+
+function updateInviteSubmit() { var b = $('i-submit'); if (b) b.disabled = !(HANDLE_OK && PICKED.length); }
+
+async function submitInvite() {
+  var err = $('i-err'); err.style.display = 'none';
+  var btn = $('i-submit'); btn.disabled = true; btn.textContent = 'Creating…';
+  var pid = INVITE_FOR;
+  if (!pid) {
+    var add = readProspectFields('i-');
+    add.action = 'add';
+    if (!add.handle) add.handle = $('i-h').value.trim();
+    var made = await api(add);
+    if (made.error) { err.textContent = made.error; err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the DM'; return; }
+    pid = made.person.person_id;
+  }
+  var data = await api({ action: 'invite', id: pid, handle: $('i-h').value.trim(), build_ids: PICKED.slice(), bio: $('i-bio').value });
+  if (data.error) {
+    err.textContent = data.error;
+    err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the DM';
+    if (!INVITE_FOR) { INVITE_FOR = pid; }   // the person exists now; a retry invites them
+    return;
+  }
+  await loadPipeline();
+  var p = data.person || personById(pid);
+  showDm(p, data.claim_url, data.expires_at);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.getElementById('chan-seg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  F.chan = b.getAttribute('data-chan');
+  Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+  renderAll();
+});
+document.getElementById('source-sel').addEventListener('change', function () { F.source = this.value; renderAll(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+
+(async function init() {
+  var ok = await requireAdmin();
+  if (!ok) return;
+  $('gate').style.display = 'none';
+  $('app').style.display = 'flex';
+  $('header-actions').style.display = 'flex';
+  loadPipeline();
+})();
+</script>
+</body>
+</html>

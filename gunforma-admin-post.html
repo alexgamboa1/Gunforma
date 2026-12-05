@@ -233,6 +233,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <a href="gunforma-admin-part.html" class="nav-right-link">Add a part</a>
     <a href="gunforma-admin-data.html" class="nav-right-link">Needs data</a>
     <a href="gunforma-admin-field-notes.html" class="nav-right-link">Field notes</a>
+    <a href="gunforma-admin-outreach.html" class="nav-right-link">Outreach</a>
+    <a href="gunforma-admin-security.html" class="nav-right-link">Security</a>
     <a href="gunforma-builds.html" class="nav-right-link">Builds</a>
     <a href="/" class="nav-right-link">← Site</a>
   </div>
@@ -1246,7 +1248,7 @@ async function publishBuild() {
   setResultNote('ok', wasCreatorDraft ? 'Saved as private creator draft' : 'Published',
     '<div style="margin-bottom:6px;">Build UUID: <code style="font-size:10px;">' + esc(result.buildId) + '</code></div>' +
     (wasCreatorDraft
-      ? '<div>Hidden from everyone. <a href="gunforma-admin-creators.html" style="color:#166534;font-weight:700;text-decoration:underline;">Create invite →</a> — it lists this draft in its build picker. (The CLI still works too: <code style="font-size:10px;">node scripts/creator-invites.js --invite &lt;handle&gt; --builds &lt;uuid&gt;</code>.)</div>'
+      ? '<div>Hidden from everyone. <a href="gunforma-admin-outreach.html" style="color:#166534;font-weight:700;text-decoration:underline;">Create invite in Outreach →</a> — + New invite lists this draft in its build picker. (The CLI still works too: <code style="font-size:10px;">node scripts/creator-invites.js --invite &lt;handle&gt; --builds &lt;uuid&gt;</code>.)</div>'
       : '<a href="' + esc(detailUrl) + '" target="_blank" style="color:#166534;font-weight:700;text-decoration:underline;">Open build detail →</a>'));
 
   btn.style.display = 'none';

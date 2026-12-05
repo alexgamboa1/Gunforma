@@ -12,6 +12,25 @@
 <title>Your page on Gunforma</title>
 <meta name="description" content="A Gunforma creator page, waiting to be claimed." />
 <meta name="robots" content="noindex, nofollow" />
+<!-- Link preview for the claim link sent by DM or email. Generic on purpose:
+     the build is private until it is claimed, so the card names no build,
+     no person and shows no photo (scripts/make-claim-og.mjs draws it). The
+     og:url is the page without its ?t= token — a preview must never echo
+     the credential back to the app that fetched it. -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Gunforma" />
+<meta property="og:url" content="https://gunforma.com/gunforma-creator.html" />
+<meta property="og:title" content="Your Gunforma build page is ready" />
+<meta property="og:description" content="Claim it in 30 seconds." />
+<meta property="og:image" content="https://gunforma.com/assets/og-claim.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:alt" content="Gunforma: Your Gunforma build page is ready. Claim it in 30 seconds." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Your Gunforma build page is ready" />
+<meta name="twitter:description" content="Claim it in 30 seconds." />
+<meta name="twitter:image" content="https://gunforma.com/assets/og-claim.png" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   // Turnstile site key — same env swap as gunforma-signup.html. Supabase

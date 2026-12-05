@@ -457,6 +457,21 @@
   status = 301
   force = true
 
+# The creator-invites admin page was absorbed by Outreach (2026-12-05).
+# Forced, because the file is gone but a bookmark is not: an unforced rule
+# would never be consulted for a path Netlify could still try to serve.
+[[redirects]]
+  from = "/gunforma-admin-creators.html"
+  to = "/gunforma-admin-outreach.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/gunforma-admin-creators"
+  to = "/gunforma-admin-outreach.html"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/privacy-policy"
   to = "/privacy-policy.html"
@@ -722,3 +737,26 @@
 [[edge_functions]]
   path = "/go/*"
   function = "go"
+
+# ---------------------------------------------------------------------------
+# Admin pages say noindex in a HEADER as well as their <meta> (2026-12-05).
+# The meta tag only works once a crawler fetches and parses the HTML; the
+# header is read on every response, before any of that. Covers every
+# gunforma-admin-* file and the two _redirects aliases (/admin, /admin-post),
+# which are 200 rewrites and so carry the requested path, not the file's.
+# scripts/check-routes.mjs asserts it on the wire.
+# ---------------------------------------------------------------------------
+[[headers]]
+  for = "/gunforma-admin-*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/admin-post"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

@@ -358,6 +358,61 @@ not deploy it. `supabase functions deploy <name> --project-ref lagjjcpclvzrjlrsw
 
 ---
 
+## 7b. Admin two-factor sign-in (enrollment only, since 2026-12-05)
+
+`gunforma-admin-security.html` (Admin bar → Security) enrolls an authenticator
+app (TOTP) on the signed-in admin's account: `sb.auth.mfa.enroll()`, then
+`challengeAndVerify()`, then it re-reads `listFactors()` and believes the list,
+not the call. **Nothing enforces it yet.** Enforcement — every admin page and
+admin function requiring `aal2` — is a separate PR, opened only after Alex has
+enrolled (the page says so once the factor is verified and the session is
+`aal2`).
+
+- TOTP is on by default in Supabase Auth (Authentication → Multi-Factor). If the
+  page says TOTP is disabled, that is the switch.
+- The QR code and secret are drawn on the page only — never logged or stored by
+  our code.
+
+**Recovery — a lost phone.** Remove the factor as the service role, then sign
+in with the password and enroll again on the Security page. Through the CLI (no
+key is printed; the session is the linked project's):
+
+```bash
+supabase db query --linked "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<admin email>') returning id, factor_type, status"
+```
+
+Expect one row back per factor removed — zero rows means the email did not
+match, not that it worked. `auth.mfa_challenges` goes with it by cascade. The
+Admin API does the same (`DELETE /auth/v1/admin/users/<user id>/factors/<factor
+id>` with the service-role key) if the CLI is unavailable. **Once enforcement
+ships this is the only way back in**, so prove it on a throwaway account before
+relying on it.
+
+## 7c. Outreach (the admin CRM, since 2026-12-05)
+
+`gunforma-admin-outreach.html` over the Edge Function `outreach-admin` and three
+service-role-only tables (`prospects`, `prospect_builds`, `outreach_events`) plus
+the `outreach_pipeline` view (`supabase/migrations/20261205120000_outreach.sql`).
+It replaced `gunforma-admin-creators.html`, which 301s to it.
+
+- **Deploy order:** `supabase functions deploy outreach-admin --project-ref
+  lagjjcpclvzrjlrswojt` first, then `supabase db push --linked`. Between the
+  site deploy and the push the page loads and says it cannot read the pipeline;
+  do both in one sitting.
+- **Copy DM rotates the link.** It calls `creator-invite` (new-link) or
+  `launch-invite` (link), and the old link stops working. The URL is shown once
+  and never stored: the event is `link_copied` with no URL, and a note holding
+  a token-shaped `t=` value is refused by a CHECK.
+- Opened / claimed / declined / revoked events are written by triggers on
+  `creator_invites` and `claim_invites`, so the claim pages need no change.
+  Releasing an email invite (`launch-invites.js --release`) deletes the claim
+  invite; a BEFORE DELETE trigger marks the person lost ("Invite released").
+- Lost = declined, revoked or marked lost by hand. An expired link is NOT lost:
+  the row keeps its stage with a "link expired" badge and shows in Follow up
+  today.
+
+---
+
 ## 8. Things that fail silently, specific to this layer
 
 The repo's doctrine — a green result is not evidence the work happened — applies

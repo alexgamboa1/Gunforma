@@ -330,7 +330,7 @@ test('the page: noindex, no analytics, not in the sitemap, requireAdmin() verbat
   assert.ok(!(await read('netlify/functions/sitemap.mjs')).includes('gunforma-admin-field-notes'));
   const gate = (s) => s.slice(s.indexOf('async function requireAdmin()'), s.indexOf('\n}\n', s.indexOf('async function requireAdmin()')) + 2).replace(/\$\('gate'\)\.innerHTML = '[^']*';/, '');
   assert.equal(gate(page), gate(await read('gunforma-admin-data.html')), 'the same requireAdmin() as the other admin pages');
-  for (const f of ['gunforma-admin-creators.html', 'gunforma-admin-data.html', 'gunforma-admin-part.html', 'gunforma-admin-post.html', 'gunforma-admin-queue.html', 'gunforma-admin-field-notes.html']) {
+  for (const f of ['gunforma-admin-outreach.html', 'gunforma-admin-data.html', 'gunforma-admin-part.html', 'gunforma-admin-post.html', 'gunforma-admin-queue.html', 'gunforma-admin-field-notes.html']) {
     assert.ok((await read(f)).includes('<a href="gunforma-admin-field-notes.html" class="nav-right-link'), f + ' links the field-notes editor');
   }
   assert.ok(!/\bconfirm\s*\(/.test(page), 'in-page confirmation, never confirm()');
