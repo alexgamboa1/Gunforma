@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/png" href="/assets/gunforma-mark.png" />
+<link rel="icon" type="image/png" href="/favicon-96x96.png?v=12026" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=12026" />
+<link rel="shortcut icon" href="/favicon.ico?v=12026" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=12026" />
+<link rel="manifest" href="/site.webmanifest?v=12026" />
+<title>Admin — Security — Gunforma</title>
+<meta name="description" content="Admin two-factor sign-in (authenticator app) for Gunforma admins." />
+<meta name="robots" content="noindex, nofollow" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* Chrome copied from gunforma-admin-data.html (admin pages carry their own). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #1a1a1a; min-height: 100vh; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+a { color: #1d6fb8; }
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 52px; border-bottom: 0.5px solid #2a2b2e; background: #0e0f11; position: sticky; top: 0; z-index: 200; }
+.nav-logo { display: flex; align-items: center; text-decoration: none; }
+.nav-logo img { height: 22px; width: auto; display: block; }
+.nav-logo img.nav-logo-mark { display: none; }
+@media (max-width: 600px) { .nav { padding: 0 16px; } .nav-logo img.nav-logo-full { display: none; } .nav-logo img.nav-logo-mark { display: block; } }
+.nav-admin-tag { font-size: 9px; color: #f9b860; background: rgba(249,184,96,0.12); border: 0.5px solid #6b4a1e; padding: 3px 8px; border-radius: 3px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; margin-left: 12px; }
+.nav-right-link { font-size: 11px; color: #ffffff; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; }
+.nav-right-link.here { color: #f9b860; }
+.nav-right { display: flex; align-items: center; gap: 18px; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: 12px; }
+.nav-right .nav-right-link { margin-left: 0; white-space: nowrap; }
+@media (max-width: 600px) { .nav-right { gap: 11px; } .nav-right .nav-right-link { font-size: 10px; letter-spacing: 0.03em; } }
+.page-header { padding: 24px 36px 18px; border-bottom: 0.5px solid #e5e5e5; background: #fafaf8; }
+.page-eyebrow { font-size: 10px; color: #1d6fb8; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+.page-title { font-size: 22px; font-weight: 700; }
+.page-sub { font-size: 13px; color: #666; max-width: 640px; line-height: 1.55; margin-top: 4px; }
+.gate { padding: 60px 36px; font-size: 14px; color: #666; }
+.gate strong { color: #1a1a1a; font-size: 18px; display: block; margin-bottom: 6px; }
+.wrap { padding: 20px 36px 80px; display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+@media (max-width: 700px) { .page-header, .wrap { padding-left: 14px; padding-right: 14px; } }
+.card { border: 0.5px solid #e5e5e5; border-radius: 6px; padding: 16px 18px; }
+.card-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+.banner { border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.6; background: #eef6fd; border: 0.5px solid #b9d7f0; color: #24557d; }
+.banner.ok { background: #eefdf0; border-color: #b9e8c2; color: #1d6b2e; }
+.banner.warn { background: #fdf6ec; border-color: #ecd4ad; color: #7d5a24; }
+.banner.err { background: #fdeeee; border-color: #efbcbc; color: #7d2424; }
+.btn { font: inherit; font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 4px; border: 0.5px solid #ccc; background: #fff; color: #1a1a1a; cursor: pointer; }
+.btn:hover { background: #f6f6f4; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: #0e0f11; border-color: #0e0f11; color: #fff; }
+.steps { font-size: 13px; line-height: 1.6; padding-left: 18px; color: #333; }
+.qr { width: 200px; height: 200px; border: 0.5px solid #e5e5e5; border-radius: 6px; padding: 8px; background: #fff; display: block; margin: 10px 0; }
+.secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: 0.08em; background: #fafaf8; border: 0.5px solid #e5e5e5; border-radius: 4px; padding: 8px 10px; word-break: break-all; }
+.code-in { font: inherit; font-size: 20px; letter-spacing: 0.3em; width: 170px; padding: 8px 10px; border: 0.5px solid #ccc; border-radius: 4px; text-align: center; }
+.kv { font-size: 13px; line-height: 1.8; }
+.kv b { display: inline-block; min-width: 150px; color: #666; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div style="display:flex;align-items:center;">
+    <a class="nav-logo" href="/"><img class="nav-logo-full" src="assets/gunforma-logo.png" alt="Gunforma"><img class="nav-logo-mark" src="assets/gunforma-mark.png" alt="Gunforma"></a>
+    <span class="nav-admin-tag">Admin</span>
+  </div>
+  <div class="nav-right">
+    <a href="gunforma-admin-queue.html" class="nav-right-link">Review queue</a>
+    <a href="gunforma-admin-post.html" class="nav-right-link">Post a build</a>
+    <a href="gunforma-admin-part.html" class="nav-right-link">Add a part</a>
+    <a href="gunforma-admin-data.html" class="nav-right-link">Needs data</a>
+    <a href="gunforma-admin-field-notes.html" class="nav-right-link">Field notes</a>
+    <a href="gunforma-admin-outreach.html" class="nav-right-link">Outreach</a>
+    <a href="gunforma-admin-security.html" class="nav-right-link here">Security</a>
+    <a href="/" class="nav-right-link">← Site</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="page-eyebrow">Admin — Security</div>
+  <div class="page-title">Two-factor sign-in</div>
+  <p class="page-sub">Add an authenticator app (1Password, Google Authenticator, Authy…) to your admin account. Nothing requires it yet: enforcement on every admin page and admin function ships separately, after you have enrolled here.</p>
+</div>
+
+<!-- Nothing below renders until requireAdmin() passes. -->
+<div id="gate" class="gate">Checking your session…</div>
+
+<div id="app" class="wrap" style="display:none">
+  <section class="card">
+    <div class="card-title">Status</div>
+    <div id="status" class="kv">Loading…</div>
+  </section>
+
+  <section class="card" id="enroll-card" style="display:none">
+    <div class="card-title">Set up your authenticator</div>
+    <ol class="steps">
+      <li>Open your authenticator app and add a new account by scanning this code.</li>
+      <li>Type the 6-digit code it shows, then press Verify.</li>
+    </ol>
+    <div id="enroll-area"></div>
+  </section>
+
+  <section class="card" id="verify-card" style="display:none">
+    <div class="card-title">Verify this session</div>
+    <p style="font-size:13px;color:#444;line-height:1.6;margin-bottom:10px">Your authenticator is set up, but this sign-in has not used it yet. Type a code to bring this session to two-factor. (Once enforcement ships, every admin page asks for this after sign-in.)</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="verify-code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" />
+      <button type="button" class="btn btn-primary" onclick="verifySession()">Verify</button>
+    </div>
+    <div id="verify-msg" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">If you lose your phone</div>
+    <p style="font-size:13px;color:#444;line-height:1.6">The recovery is a service-role removal of your factor, written down in <code>claude/operations.md</code> under “Admin two-factor sign-in”. After it, sign in with your password and enroll again here.</p>
+  </section>
+</div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+var sb = window.sb;
+sb.auth.onAuthStateChange(function (event, session) {
+  if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) window.location.href = 'gunforma-signin.html';
+});
+function $(id) { return document.getElementById(id); }
+function esc(s) { return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+async function requireAdmin() {
+  const { data } = await sb.auth.getSession();
+  const session = data && data.session;
+  if (!session) { window.location.href = 'gunforma-signin.html'; return false; }
+  const { data: profile } = await sb.rpc('get_my_profile').maybeSingle();
+  if (!profile || profile.role !== 'admin') {
+    $('gate').innerHTML = '<strong>Admins only</strong>This page sets up two-factor sign-in for admin accounts.';
+    return false;
+  }
+  return true;
+}
+
+var VERIFIED = null;       // the verified TOTP factor, if any
+var PENDING = null;        // { id } of a factor enrolled on this page, not yet verified
+
+async function loadStatus() {
+  var f = await sb.auth.mfa.listFactors();
+  var a = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (f.error || a.error) {
+    $('status').innerHTML = '<div class="banner err">Could not read your two-factor status: ' + esc((f.error || a.error).message) + '</div>';
+    return;
+  }
+  var totp = (f.data && f.data.totp) || [];            // verified factors only
+  var all = (f.data && f.data.all) || [];
+  VERIFIED = totp[0] || null;
+  var level = a.data && a.data.currentLevel;
+  $('status').innerHTML =
+    '<div><b>Authenticator</b>' + (VERIFIED ? 'Set up' + (VERIFIED.friendly_name ? ' (' + esc(VERIFIED.friendly_name) + ')' : '') : 'Not set up') + '</div>' +
+    '<div><b>This session</b>' + (level === 'aal2' ? 'Two-factor (aal2)' : 'Password only (aal1)') + '</div>' +
+    (VERIFIED && level === 'aal2' ? '<div class="banner ok" style="margin-top:10px">You are enrolled and this session used it. Tell Claude “enrolled” and the enforcement PR can go ahead.</div>' : '');
+  $('verify-card').style.display = (VERIFIED && level !== 'aal2') ? 'block' : 'none';
+  $('enroll-card').style.display = VERIFIED ? 'none' : 'block';
+  if (!VERIFIED) {
+    // An enrollment abandoned earlier leaves an unverified factor, which
+    // blocks a new one with the same name. Remove it before starting over.
+    var stale = all.filter(function (x) { return x.factor_type === 'totp' && x.status !== 'verified'; });
+    $('enroll-area').innerHTML = '<button type="button" class="btn btn-primary" onclick="startEnroll()">Show the QR code</button>' +
+      (stale.length ? '<div class="banner warn" style="margin-top:10px">An earlier setup was not finished; starting again replaces it.</div>' : '');
+  }
+}
+
+async function startEnroll() {
+  $('enroll-area').innerHTML = '<div style="font-size:13px;color:#666">Preparing…</div>';
+  var list = await sb.auth.mfa.listFactors();
+  var stale = ((list.data && list.data.all) || []).filter(function (x) { return x.factor_type === 'totp' && x.status !== 'verified'; });
+  for (var i = 0; i < stale.length; i++) { await sb.auth.mfa.unenroll({ factorId: stale[i].id }); }
+  var r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Gunforma admin' });
+  if (r.error) {
+    $('enroll-area').innerHTML = '<div class="banner err">Could not start: ' + esc(r.error.message) +
+      '. If it says TOTP is disabled, turn on Authentication → Multi-Factor → TOTP in the Supabase dashboard.</div>';
+    return;
+  }
+  PENDING = { id: r.data.id };
+  // The QR and the secret are the credential. They are drawn here and
+  // nowhere else: not logged, not stored, gone when the page closes.
+  $('enroll-area').innerHTML =
+    '<img class="qr" alt="QR code for your authenticator app" src="' + esc(r.data.totp.qr_code) + '" />' +
+    '<div style="font-size:12px;color:#666;margin-bottom:4px">Can\'t scan? Type this key into the app instead:</div>' +
+    '<div class="secret">' + esc(r.data.totp.secret) + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">' +
+      '<input id="enroll-code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" />' +
+      '<button type="button" class="btn btn-primary" onclick="finishEnroll()">Verify</button>' +
+    '</div><div id="enroll-msg" style="margin-top:10px"></div>';
+}
+
+async function finishEnroll() {
+  var code = $('enroll-code').value.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(code)) { $('enroll-msg').innerHTML = '<div class="banner err">Six digits, from the app.</div>'; return; }
+  var r = await sb.auth.mfa.challengeAndVerify({ factorId: PENDING.id, code: code });
+  if (r.error) { $('enroll-msg').innerHTML = '<div class="banner err">Not accepted: ' + esc(r.error.message) + '. Wait for the next code and try again.</div>'; return; }
+  PENDING = null;
+  // Believe the factor list, not the call.
+  await loadStatus();
+  if (!VERIFIED) $('status').insertAdjacentHTML('beforeend', '<div class="banner err" style="margin-top:10px">The code was accepted but no verified factor is listed. Reload and check again.</div>');
+}
+
+async function verifySession() {
+  var code = $('verify-code').value.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(code)) { $('verify-msg').innerHTML = '<div class="banner err">Six digits, from the app.</div>'; return; }
+  var r = await sb.auth.mfa.challengeAndVerify({ factorId: VERIFIED.id, code: code });
+  if (r.error) { $('verify-msg').innerHTML = '<div class="banner err">Not accepted: ' + esc(r.error.message) + '</div>'; return; }
+  await loadStatus();
+}
+
+(async function init() {
+  var ok = await requireAdmin();
+  if (!ok) return;
+  $('gate').style.display = 'none';
+  $('app').style.display = 'flex';
+  loadStatus();
+})();
+</script>
+</body>
+</html>

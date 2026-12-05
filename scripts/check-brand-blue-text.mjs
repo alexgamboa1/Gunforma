@@ -59,7 +59,7 @@ export const FILES = [
   'gunforma-signup.html', 'gunforma-complete-profile.html', 'auth-callback.html',
   'gunforma-claim.html', 'gunforma-creator.html', 'gunforma-admin-queue.html',
   'gunforma-admin-post.html', 'gunforma-admin-part.html', 'gunforma-admin-data.html',
-  'gunforma-admin-creators.html', 'gunforma-admin-field-notes.html',
+  'gunforma-admin-outreach.html', 'gunforma-admin-field-notes.html',
   // Wave 2 — functions and scripts
   'netlify/functions/product-page.mjs', 'netlify/functions/field-note.mjs',
   'netlify/functions/guide-page.mjs', 'netlify/functions/guide-share.mjs',

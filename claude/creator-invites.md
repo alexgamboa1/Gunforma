@@ -109,7 +109,13 @@ NOTHING until the creator signs in themselves.
 
 ## The admin portal page (2026-11-12)
 
-`gunforma-admin-creators.html` manages invites from the portal — everything
+**Since 2026-12-05 this page is `gunforma-admin-outreach.html`** (Outreach;
+the old address 301s there) — invites are one stage of a pipeline of
+people, and the page calls `outreach-admin`, which calls this function with
+the service key. See `claude/operations.md` §7c. What follows describes the
+function, which is unchanged.
+
+`gunforma-admin-creators.html` managed invites from the portal — everything
 AFTER drafting the builds (which stays in `/gunforma-admin-post`): pick
 drafts, record where the creator was found, mint, copy the link, track,
 new-link, revoke. What changed around it:

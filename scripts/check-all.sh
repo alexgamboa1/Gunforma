@@ -89,6 +89,7 @@ check "field note v2 blocks"       scripts/field-notes-v2.test.mjs
 check "field note page furniture"  scripts/field-note-furniture.test.mjs
 check "field note voice lint"      scripts/field-notes-voice.test.mjs
 check "admin field-notes editor"   scripts/admin-field-notes.test.mjs
+check "admin outreach page"       scripts/admin-outreach.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
@@ -204,6 +205,14 @@ NOT_BUILD_CHECKS=(
   # is deployed separately, by hand. Run it before
   # `supabase functions deploy launch-invite`.
   scripts/launch-invite.test.mjs
+
+  # Runs supabase/functions/outreach-admin against a fake Supabase and a
+  # stubbed fetch: admin-only (403 with nothing read or fetched), Copy DM
+  # rotating through creator-invite / launch-invite and storing no link, and
+  # token-shaped notes refused. Node 22.13 for the same reason as
+  # launch-invite above. Run it before
+  # `supabase functions deploy outreach-admin`.
+  scripts/outreach-admin.test.mjs
 
   # NOT a unit test, despite the name. It signs in as a real user and writes
   # to live Storage, so it needs SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD and a

@@ -59,6 +59,7 @@ async function get(path, headers) {
     status: res.status,
     body,
     location: res.headers.get('location'),
+    robotsHeader: res.headers.get('x-robots-tag'),
     goLog: res.headers.get('x-go-log'),
     goKey: res.headers.get('x-go-key'),
     cacheControl: res.headers.get('cache-control'),
@@ -1044,6 +1045,24 @@ for (const [label, path, want] of [
   for (const p of [hubPath(GUN_HUBS[0].gun), '/parts/optics/holosun-507k-x2', '/gunforma-builds.html']) {
     const r = await get(p);
     ok(r.status === 200 && !NOINDEX.test(r.body), `${p}: no noindex`, r.status);
+  }
+}
+
+// ── admin pages: an X-Robots-Tag on every one, and Creators moved ─────────
+// The meta tag only works once a crawler fetches the HTML; the header also
+// covers anything that is not a page. /admin and /admin-post are 200
+// rewrites, so they carry their own path. The creators page became Outreach
+// (2026-12-05) and its old addresses 301 there.
+{
+  console.log('\n── admin pages');
+  for (const p of ['/gunforma-admin-queue.html', '/gunforma-admin-outreach.html', '/gunforma-admin-security.html', '/admin', '/admin-post']) {
+    const r = await get(p);
+    ok(/noindex/i.test(r.robotsHeader || ''), `${p}: X-Robots-Tag noindex`, `${r.status} ${r.robotsHeader || 'none'}`);
+  }
+  for (const from of ['/gunforma-admin-creators.html', '/gunforma-admin-creators']) {
+    const r = await get(from);
+    const loc = (r.location || '').replace(/^https?:\/\/[^/]+/, '');
+    ok(r.status === 301 && loc === '/gunforma-admin-outreach.html', `${from}: 301 -> /gunforma-admin-outreach.html`, `${r.status} ${r.location || ''}`);
   }
 }
 
