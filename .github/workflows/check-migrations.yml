@@ -129,6 +129,14 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/finish-families.sql
 
+      # Profile role guard: a signed-in non-admin cannot become admin by
+      # INSERT (with their profile row missing) or by UPDATE / upsert; a
+      # plain insert and a new signup through handle_new_user still work.
+      - name: a non-admin cannot insert or update their way to admin
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/profile-role-guard.sql
+
       # Photo changes: every product-photo write recorded by the triggers —
       # primary_image_url insert/change, variant_images insert/url/position/
       # delete — approved only for an admin's request or a declared
