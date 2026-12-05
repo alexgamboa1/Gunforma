@@ -90,6 +90,7 @@ check "field note page furniture"  scripts/field-note-furniture.test.mjs
 check "field note voice lint"      scripts/field-notes-voice.test.mjs
 check "admin field-notes editor"   scripts/admin-field-notes.test.mjs
 check "admin outreach page"       scripts/admin-outreach.test.mjs
+check "post a build invite"       scripts/admin-post-invite.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
@@ -124,6 +125,7 @@ check "barrel fit fixture auto-refresh" scripts/refresh-barrel-fit-fixture.test.
 check "photo-change alarm"       scripts/check-photo-changes.test.mjs
 check "buy button contrast (AA)" scripts/check-buy-button-contrast.mjs
 check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
+check "no real builder in the repo" scripts/check-real-builders.mjs
 
 # ── files that look like checks but deliberately are not build checks ──────
 # Each needs a reason. Anything discovered below that is in neither this list
@@ -207,9 +209,11 @@ NOT_BUILD_CHECKS=(
   scripts/launch-invite.test.mjs
 
   # Runs supabase/functions/outreach-admin against a fake Supabase and a
-  # stubbed fetch: admin-only (403 with nothing read or fetched), Copy DM
-  # rotating through creator-invite / launch-invite and storing no link, and
-  # token-shaped notes refused. Node 22.13 for the same reason as
+  # stubbed fetch: admin-only (403 with nothing read or fetched), Copy link
+  # rotating through creator-invite / launch-invite and storing no link,
+  # post-invite (draft + invite + prospect, a held handle refused),
+  # add-to-invite, send-email (creator email from the prospect's address,
+  # launch-invite resend for email invites), and token-shaped notes refused. Node 22.13 for the same reason as
   # launch-invite above. Run it before
   # `supabase functions deploy outreach-admin`.
   scripts/outreach-admin.test.mjs

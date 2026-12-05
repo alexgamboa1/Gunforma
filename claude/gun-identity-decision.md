@@ -107,7 +107,7 @@ Decision taken:
 
 A build title is the builder's self-expression, and it is untrusted input for data purposes — the same category as a product review. Display it; never compute from it.
 
-**The evidence is already in the data:** build `358d8bf0` is titled **"All Black P365 1911 Build."** That title names a different pistol platform entirely. Anything parsing titles for model data would classify it as a 1911. The 2026-10-12 inference pass did read titles as evidence ("My X Macro. Love this EDC."); it happened to be right, but it was reading marketing copy as fact.
+**The evidence is already in the data:** build `358d8bf0` carries a title that names **another pistol platform** (a "P365 … 1911" title). That title names a different pistol platform entirely. Anything parsing titles for model data would classify it as a 1911. The 2026-10-12 inference pass did read titles as evidence ("My test build caption."); it happened to be right, but it was reading marketing copy as fact.
 
 **The specific hole.** Per `claude/launch-handoff.md`, a build owner can change **name, description and activity** after approval with no re-review (pistol, photos and parts are locked). So the one freely editable field is also the most visible, the most quotable, and the one feeding `og:title` and the share card. A build renamed "P365 XL Red Dot Build" on an X-Macro goes live unreviewed and gets indexed under the wrong gun. Not malice — people rename things casually.
 

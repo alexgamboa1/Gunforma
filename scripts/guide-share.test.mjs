@@ -87,7 +87,7 @@ const json = (body, status = 200) =>
 // A PostgREST stand-in that honours the filters this test is about: a
 // guide row comes back only when the query SENT is_published=eq.true /
 // is_removed=eq.false — a dropped filter reads as zero rows here.
-function db({ curated = null, community = null, username = 'wraythe', fail = null } = {}) {
+function db({ curated = null, community = null, username = 'test_builder_d', fail = null } = {}) {
   return (n, url) => {
     const u = String(url);
     if (fail && fail(u, n)) return json({ message: 'boom' }, 500);
@@ -261,7 +261,7 @@ test('community guide: served 200, but noindex (meta + header), with its builder
   // A reader's build is an Armory build, by its builder — never a "community
   // guide" — and its crumb leads back to the Armory, not to Gun Guides
   // (which lists Gunforma's own guides only).
-  assert.match(html, /<div class="eyebrow">Armory build by @wraythe<\/div>/);
+  assert.match(html, /<div class="eyebrow">Armory build by @test_builder_d<\/div>/);
   // The site nav's "Community Builds" item (2026-12-02) is chrome, not a
   // name for this page — hold the page itself, nav removed.
   assert.doesNotMatch(html.replace(/<nav class="nav">[\s\S]*?<\/nav>/, ''), /community/i);
@@ -275,7 +275,7 @@ test('community guide: a failed username read drops the byline, never the page',
   stubFetch(db({ community: COMMUNITY, fail: (u) => u.includes('/profiles?') }));
   const res = await get('/gg/' + ID);
   assert.equal(res.status, 200);
-  assert.doesNotMatch(await res.text(), / by wraythe/);
+  assert.doesNotMatch(await res.text(), / by test_builder_d/);
 });
 
 // ── the queries ───────────────────────────────────────────────────────────

@@ -151,6 +151,7 @@ interface Note {
   ctaLabel: string;
   after: Para[];        // after the button
   signoff: string;
+  expiry?: string;      // the footer's expiry line; the claim invite's 7 days when absent
 }
 
 const EXPIRY = 'This link works for 7 days.';
@@ -183,6 +184,28 @@ function reminderNote(name: string | null): Note {
     ctaLabel: 'Claim your build',
     after: ['Any questions, just reply to this email.'],
     signoff: 'Alex',
+  };
+}
+
+// The creator invite (2026-12-05): the build is a PRIVATE draft until they
+// claim it, and claiming is a password, not a username — the account takes
+// the handle Alex invited. The same words as the DM Post a Build hands Alex,
+// so a builder who gets both reads one message twice, not two stories.
+// handle is HANDLE_RE-checked by the caller (letters, digits, underscores),
+// so it needs no escaping beyond what the renderer already does.
+function creatorNote(name: string | null, handle: string): Note {
+  return {
+    subject: `${name || 'Your build'} is up on Gunforma`,
+    preheader: `It's private until you claim it. About 30 seconds.`,
+    paras: [
+      `Hey @${handle}, it's Alex from Gunforma. I put your ${name ? '{NAME}' : 'build'} up on the site:`,
+      PHOTO,
+      `It's private until you claim it: pick a password and it goes live under @${handle}. It takes about 30 seconds.`,
+    ],
+    ctaLabel: 'Claim your build',
+    after: ['Any questions, just reply to this email.'],
+    signoff: 'Alex',
+    expiry: 'This link works for 30 days.',
   };
 }
 
@@ -236,7 +259,7 @@ ${preheader(note.preheader)}
       ${note.after.map((p) => paraHtml(p, build)).join('\n      ')}
       <tr><td style="padding:0 0 32px;font-family:${FONT};font-size:16px;line-height:1.6;color:${TEXT};">${esc(note.signoff)}</td></tr>
       <tr><td style="border-top:1px solid ${RULE};padding:18px 0 0;font-family:${FONT};font-size:13px;line-height:1.6;color:${MUTED};">
-        ${esc(EXPIRY)} Button not working? <a href="${u}" target="_blank" style="color:${LINK};">Use this link</a>.
+        ${esc(note.expiry || EXPIRY)} Button not working? <a href="${u}" target="_blank" style="color:${LINK};">Use this link</a>.
       </td></tr>
       <tr><td style="padding:14px 0 0;font-family:${FONT};font-size:12px;line-height:1.6;color:${MUTED};">
         Gunforma &middot; <a href="${SITE}" style="color:${MUTED};">gunforma.com</a>
@@ -259,7 +282,7 @@ function renderText(note: Note, build: EmailBuild, claimUrl: string): string {
   }
   lines.push(`${note.ctaLabel}:`, claimUrl, '');
   for (const p of note.after) lines.push(p, '');
-  lines.push(note.signoff, '', EXPIRY, '', 'Gunforma · gunforma.com', '');
+  lines.push(note.signoff, '', note.expiry || EXPIRY, '', 'Gunforma · gunforma.com', '');
   return lines.join('\n');
 }
 
@@ -277,6 +300,13 @@ export function inviteEmail(claimUrl: string, build: EmailBuild = { name: null, 
 // The hour-20 reminder: it is still waiting for you.
 export function reminderEmail(claimUrl: string, build: EmailBuild = { name: null, photoUrl: null }): Mail {
   return render(reminderNote(build.name), build, claimUrl);
+}
+
+// The creator invite: the private draft, a password, live under @handle.
+// No one-click unsubscribe URL exists for a creator invite (invite-unsubscribe
+// signs claim_invites ids), so its List-Unsubscribe is the mailto alone.
+export function creatorInviteEmail(claimUrl: string, handle: string, build: EmailBuild = { name: null, photoUrl: null }): Mail {
+  return render(creatorNote(build.name, handle), build, claimUrl);
 }
 
 // ── sending ──────────────────────────────────────────────────────────────────

@@ -66,7 +66,7 @@ function reset() {
   db = {
     users:    [{ id: ADMIN, email: 'admin@gunforma.test', email_confirmed_at: 'x', last_sign_in_at: 'x' }],
     profiles: [{ id: ADMIN, role: 'admin', created_at: '2026-01-01', onboarding_complete: true }],
-    builds:   [{ id: BUILD, user_id: null, name: 'P365 Complete Build' }, { id: OTHER, user_id: null, name: 'Other <Build> & Co' }],
+    builds:   [{ id: BUILD, user_id: null, name: 'Test P365 build' }, { id: OTHER, user_id: null, name: 'Other <Build> & Co' }],
     // p2 is the hero on purpose: the email must pick the hero, not the first row.
     photos:   [{ id: 'p1', build_id: BUILD, user_id: ADMIN, storage_path: 'adm/b1/second.jpg', is_hero: false, position: 1 },
                { id: 'p2', build_id: BUILD, user_id: ADMIN, storage_path: 'adm/b1/hero.jpg', is_hero: true, position: 2 },
@@ -292,7 +292,7 @@ test('invite: creates a confirmed user, links the build and its photos, stores s
   assert.equal(mail.to, 'a@example.com');
   assert.equal(mail.from, 'Alex at Gunforma <alex@gunforma.com>');
   assert.equal(mail.reply_to, 'alex@gunforma.com');
-  assert.equal(mail.subject, 'P365 Complete Build is up on Gunforma');
+  assert.equal(mail.subject, 'Test P365 build is up on Gunforma');
   const raw = tokenIn(mail);
   assert.match(raw, /^[A-Za-z0-9_-]{43}$/, '32 random bytes as base64url');
   assert.ok(mail.html.includes(`${CLAIM}?t=${raw}`));
@@ -415,7 +415,7 @@ test('invite: the email carries a plain-text part with the same claim URL, and n
   assert.doesNotMatch(mail.text, /<[a-z\/]|&[a-z#0-9]+;/i, 'markup or an HTML entity leaked into the text part');
   assert.match(mail.text, /Claim your build:/);
   assert.match(mail.text, /This link works for 7 days\./);
-  assert.match(mail.text, /Hey, it's Alex from Gunforma\. I put your P365 Complete Build up on the site:/);
+  assert.match(mail.text, /Hey, it's Alex from Gunforma\. I put your Test P365 build up on the site:/);
 });
 
 test('invite: a claim_invites insert that fails sends nothing and says so', async () => {
@@ -449,7 +449,7 @@ test('resend: rotates the token on the existing row, kills the old link, and cha
   assert.notEqual(inv.token_hash, oldHash, 'the token was not rotated');
   assert.equal(db.sent.length, 2);
   assert.equal(db.sent[1].to, 'a@example.com');
-  assert.equal(db.sent[1].subject, 'P365 Complete Build is up on Gunforma');
+  assert.equal(db.sent[1].subject, 'Test P365 build is up on Gunforma');
   const newToken = tokenIn(db.sent[1]);
   assert.notEqual(newToken, oldToken);
   assert.equal(inv.token_hash, sha256(newToken), 'the emailed token is not the stored one');
@@ -764,7 +764,7 @@ test('rejects the anon key, an unknown action, a bad body and a missing Resend k
 // ── the email itself (2026-12-04: from Alex, shows the build, one-click) ─────
 const THIRD = '33333333-3333-4333-8333-333333333333';
 const PROSE = [
-  "Hey, it's Alex from Gunforma. I put your P365 Complete Build up on the site:",
+  "Hey, it's Alex from Gunforma. I put your Test P365 build up on the site:",
   "It's under your name, but your name won't show on it until you claim it. It takes about 30 seconds: you pick a username and it's yours.",
   'Any questions, just reply to this email.',
   'Alex',
@@ -820,13 +820,13 @@ test('email: shows the builder their build — name in the subject and the note,
   reset();
   await call({ email: 'a@example.com', build_id: BUILD });
   const { subject, html } = db.sent[0];
-  assert.equal(subject, 'P365 Complete Build is up on Gunforma');
-  assert.ok(html.includes('I put your <strong style="color:#ffffff;font-weight:600;">P365 Complete Build</strong> up on the site:'));
+  assert.equal(subject, 'Test P365 build is up on Gunforma');
+  assert.ok(html.includes('I put your <strong style="color:#ffffff;font-weight:600;">Test P365 build</strong> up on the site:'));
   const photo = 'https://gunforma.com/.netlify/images?url='
     + encodeURIComponent('https://lagjjcpclvzrjlrswojt.supabase.co/storage/v1/object/public/build-photos/adm/b1/hero.jpg')
     + '&amp;w=960&amp;h=720&amp;fit=cover&amp;fm=jpg';
   assert.ok(html.includes(`<img src="${photo}"`), 'the hero photo (not the first row) through the Netlify Image CDN');
-  assert.match(html, /alt="Photo of P365 Complete Build"/);
+  assert.match(html, /alt="Photo of Test P365 build"/);
   assert.equal(html.includes('second.jpg'), false);
   // The photo sits between the first sentence and the second.
   const v = visible(html);
@@ -869,9 +869,9 @@ test('email: the plain-text part is the note, word for word', async () => {
   const mail = db.sent[0];
   const url = `${CLAIM}?t=${tokenIn(mail)}`;
   assert.equal(mail.text, [
-    "Hey, it's Alex from Gunforma. I put your P365 Complete Build up on the site:",
+    "Hey, it's Alex from Gunforma. I put your Test P365 build up on the site:",
     '',
-    '[Photo: P365 Complete Build]',
+    '[Photo: Test P365 build]',
     '',
     "It's under your name, but your name won't show on it until you claim it. It takes about 30 seconds: you pick a username and it's yours.",
     '',
@@ -914,10 +914,10 @@ test('resend-claim: the reminder is a note from Alex about the build, signed for
   assert.equal(r.status, 200);
   assert.equal(r.body.resent, true);
   const mail = db.sent[1];
-  assert.equal(mail.subject, 'P365 Complete Build is still waiting for you on Gunforma');
+  assert.equal(mail.subject, 'Test P365 build is still waiting for you on Gunforma');
   assert.equal(mail.from, 'Alex at Gunforma <alex@gunforma.com>');
   assert.equal(mail.reply_to, 'alex@gunforma.com');
-  assert.match(mail.text, /^Hey, it's Alex again\. Your P365 Complete Build is still up on Gunforma:$/m);
+  assert.match(mail.text, /^Hey, it's Alex again\. Your Test P365 build is still up on Gunforma:$/m);
   assert.ok(mail.html.includes('adm%2Fb1%2Fhero.jpg'));
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   assert.equal(unsubUrlOf(mail), unsubUrlOf(db.sent[0]), 'the reminder is signed for a different invite');

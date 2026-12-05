@@ -135,6 +135,24 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .btn-block:disabled { background: #e5e5e5; color: #bbb; cursor: not-allowed; }
 .btn-draft { background: none; border: none; font-size: 11px; color: #999; cursor: pointer; font-family: inherit; display: block; width: 100%; text-align: center; margin-top: 10px; }
 .btn-draft:hover { color: #555; }
+.inv-note { font-size: 11px; color: #666; margin-top: 6px; line-height: 1.5; }
+.inv-note.bad { color: #9b1c1c; }
+.inv-held { display: none; margin-top: 12px; font-size: 12px; line-height: 1.5; color: #5a3a1a; background: #fef3e2; border: 0.5px solid #f9b860; border-radius: 6px; padding: 10px 12px; }
+.inv-held.show { display: block; }
+.inv-held .inv-actions { margin-top: 8px; }
+.inv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-bottom: 16px; }
+.inv-row2 .field { margin-bottom: 0; }
+@media (max-width: 560px) { .inv-row2 { grid-template-columns: 1fr; } }
+.inv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.inv-btn { font: inherit; font-size: 11px; font-weight: 700; padding: 7px 10px; border-radius: 4px; border: 0.5px solid #c9c9c9; background: #fff; color: #1a1a1a; cursor: pointer; text-decoration: none; display: inline-block; line-height: 1.2; }
+.inv-btn.primary { background: #1d6fb8; border-color: #1d6fb8; color: #fff; }
+.inv-btn:disabled { color: #aaa; background: #f4f4f4; border-color: #e2e2e2; cursor: not-allowed; }
+.inv-link { width: 100%; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 8px; border: 0.5px solid #b7dcc6; border-radius: 4px; background: #fff; color: #1a1a1a; margin-top: 4px; }
+.inv-dm { width: 100%; min-height: 96px; font: inherit; font-size: 12px; line-height: 1.5; padding: 8px; border: 0.5px solid #b7dcc6; border-radius: 4px; background: #fff; color: #1a1a1a; margin-top: 6px; resize: vertical; }
+.inv-result { display: none; margin-top: 4px; padding: 14px; border-radius: 6px; background: #e8f5ee; border: 0.5px solid #86cfad; color: #166534; font-size: 12px; line-height: 1.5; }
+.inv-result.show { display: block; }
+.inv-result-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.inv-k { display: block; margin-top: 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .mod-note { font-size: 11px; color: #5a3a1a; background: #fef3e2; border: 0.5px solid #f9b860; border-radius: 6px; padding: 12px 14px; line-height: 1.6; }
 .mod-note strong { display: block; margin-bottom: 4px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a1a1a; color: #fff; padding: 12px 22px; border-radius: 30px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; opacity: 0; transition: all 0.25s ease; pointer-events: none; z-index: 999; white-space: nowrap; }
@@ -319,6 +337,39 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <div id="parts-container"></div>
   </div>
 
+  <!-- 5. INVITE THE BUILDER (2026-12-05). Instagram first: a handle here
+       makes the save a private creator draft AND a creator invite for that
+       handle, and the claim link comes back once, to DM. Nothing on this
+       page stores the link; outreach-admin logs that one was made. -->
+  <div class="card" id="invite-card">
+    <div class="card-head">
+      <span class="card-title"><span class="card-step">5</span> Invite the builder</span>
+      <span class="card-hint">Optional — saves it private and makes their claim link</span>
+    </div>
+    <div class="field">
+      <label class="field-label" for="inv-handle">Instagram handle</label>
+      <input class="field-input" id="inv-handle" type="text" autocomplete="off" spellcheck="false" placeholder="@their_handle or their instagram.com link" oninput="onInviteInput()" />
+      <div class="inv-note" id="inv-handle-note">Needed to create an invite. They claim with a password and go live under it.</div>
+      <div class="inv-held" id="inv-held"></div>
+    </div>
+    <div class="inv-row2">
+      <div class="field">
+        <label class="field-label" for="inv-email">Email <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#999">(optional)</span></label>
+        <input class="field-input" id="inv-email" type="email" autocomplete="off" placeholder="if you have it" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="inv-where">Where found <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#999">(optional)</span></label>
+        <input class="field-input" id="inv-where" type="text" maxlength="200" placeholder="e.g. IG #p365xmacro" />
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="inv-notes">Notes <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#999">(optional)</span></label>
+      <textarea class="field-textarea" id="inv-notes" maxlength="4000" placeholder="Anything to remember about them. Never paste a claim link here."></textarea>
+    </div>
+    <!-- The link, once: filled by renderShown(), wiped by postAnother(). -->
+    <div class="inv-result" id="inv-result"></div>
+  </div>
+
 </div>
 
 <!-- SIDEBAR -->
@@ -386,6 +437,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <script src="js/variant-swatch.js"></script>
 <script src="js/build-url.js"></script>
 <script src="js/supabase-client.js"></script>
+<script src="js/invite-dm.js"></script>
 <script src="js/redact.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/display-name.js"></script>
@@ -943,9 +995,207 @@ function renderSidebar() {
   document.getElementById('publish-btn').disabled = !minimum;
 }
 // Keep the big button honest about what it is about to do.
+function publishLabel() {
+  if (inviteInfo().ig) return 'Save & create invite';
+  return document.getElementById('creator-draft')?.checked ? 'Save private creator draft' : 'Publish build (approved)';
+}
 function onCreatorDraftToggle() {
-  const on = !!document.getElementById('creator-draft')?.checked;
-  document.getElementById('publish-btn').textContent = on ? 'Save private creator draft' : 'Publish build (approved)';
+  document.getElementById('publish-btn').textContent = publishLabel();
+}
+
+// ===== INVITE THE BUILDER =====
+// A handle in #inv-handle turns the save into: a private creator draft, then
+// outreach-admin post-invite (the person, made or found by handle, and a
+// creator invite for this draft). The link comes back ONCE and lives only in
+// SHOWN and the result note until Post another wipes both.
+let HELD = null;            // the last check-handle answer's `held`, for this handle
+let HELD_FOR = '';
+let SHOWN = null;           // { url, ig, handle, personId, hasEmail, buildName }
+let inviteTimer = null;
+
+function inviteInfo() {
+  const el = document.getElementById('inv-handle');
+  return InviteDm.fromInstagram(el ? el.value : '');
+}
+
+async function outreachApi(body) {
+  let res;
+  try { res = await sb.functions.invoke('outreach-admin', { body: body }); }
+  catch (e) { return { error: 'Could not reach the outreach function. Check your connection and try again.' }; }
+  if (res.error) {
+    if (!res.error.context) return { error: 'Could not reach the outreach function. Check your connection and try again.' };
+    try {
+      const b = await res.error.context.json();
+      return (b && b.error) ? b : { error: 'The outreach function answered an error without a message.' };
+    } catch (e2) { return { error: 'The outreach function answered an error without a message.' }; }
+  }
+  return res.data || {};
+}
+
+function onInviteInput() {
+  const info = inviteInfo();
+  const cd = document.getElementById('creator-draft');
+  const note = document.getElementById('inv-handle-note');
+  // An invite is always for a private draft: the box is ticked and held
+  // while a handle is in the field.
+  if (cd) { if (info.ig) cd.checked = true; cd.disabled = !!info.ig; }
+  if (!info.ig) {
+    note.className = 'inv-note';
+    note.textContent = 'Needed to create an invite. They claim with a password and go live under it.';
+  } else if (!info.ok) {
+    note.className = 'inv-note bad';
+    note.textContent = info.error;
+  } else {
+    note.className = 'inv-note';
+    note.textContent = 'Their Gunforma username will be @' + info.handle +
+      (info.handle !== info.ig ? ' (Instagram\u2019s dots become underscores).' : '.');
+  }
+  HELD = null; HELD_FOR = '';
+  renderHeld();
+  onCreatorDraftToggle();
+  clearTimeout(inviteTimer);
+  if (info.ok) inviteTimer = setTimeout(checkHandle, 500);
+}
+
+// Who holds the handle, before anything is saved. Returns the answer, or
+// { error }; HELD is set only for the handle still in the field.
+async function checkHandle() {
+  const info = inviteInfo();
+  if (!info.ok) return { error: info.error || 'Enter their Instagram handle.' };
+  const data = await outreachApi({ action: 'check-handle', handle: info.handle });
+  if (data.error) return data;
+  if (inviteInfo().handle !== info.handle) return data;
+  HELD = data.held || null;
+  HELD_FOR = info.handle;
+  renderHeld();
+  return data;
+}
+
+function outreachHref(personId) {
+  return 'gunforma-admin-outreach.html' + (personId ? '?person=' + encodeURIComponent(personId) : '');
+}
+
+function renderHeld() {
+  const box = document.getElementById('inv-held');
+  if (!box) return;
+  if (!HELD) { box.className = 'inv-held'; box.innerHTML = ''; return; }
+  box.className = 'inv-held show';
+  box.innerHTML = '<div><strong style="display:inline;text-transform:none;letter-spacing:0;font-size:12px">' + esc(HELD.message) + '.</strong> ' +
+    (HELD.can_add ? 'Saving would not make a second invite.' : 'No invite can be made for this handle.') + '</div>' +
+    '<div class="inv-actions">' +
+      (HELD.can_add ? '<button type="button" class="inv-btn primary" id="inv-add-btn" onclick="addToExisting()">Add this build to their existing invite</button>' : '') +
+      (HELD.person_id ? '<a class="inv-btn" href="' + esc(outreachHref(HELD.person_id)) + '" target="_blank">Open in Outreach</a>' : '') +
+    '</div>';
+}
+
+// "Add this build to their existing invite": save the draft, then put it on
+// the live invite. The link they already have keeps working.
+async function addToExisting() {
+  if (!HELD || !HELD.can_add) return;
+  const main = document.getElementById('publish-btn');
+  if (main.style.display === 'none') { showToast('Already saved — use Post another for the next build'); return; }
+  if (main.disabled) { showToast('Finish sections 1–3 first'); return; }
+  const b = document.getElementById('inv-add-btn');
+  if (b) { b.disabled = true; b.textContent = 'Saving…'; }
+  await publishBuild('add');
+  if (b) { b.disabled = false; b.textContent = 'Add this build to their existing invite'; }
+}
+
+function emailLooksOk(v) { return !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); }
+
+// After the draft is saved: make the invite (or add to the held one) and
+// show the result. Replaces the plain "Saved as private creator draft" note.
+async function inviteAfterSave(buildId, mode) {
+  const info = inviteInfo();
+  const buildName = state.name.trim();
+  const saved = '<div style="margin-bottom:6px;">Draft saved, hidden. Build UUID: <code style="font-size:10px;">' + esc(buildId) + '</code></div>';
+  if (mode === 'add') {
+    const data = await outreachApi({ action: 'add-to-invite', handle: info.handle, build_id: buildId });
+    if (data.error) {
+      setResultNote('fail', 'Saved, but not added', saved + '<div>' + esc(data.error) + '</div>' +
+        '<div class="inv-actions"><a class="inv-btn" href="' + esc(outreachHref(HELD && HELD.person_id)) + '" target="_blank">Open in Outreach</a></div>');
+      return;
+    }
+    setResultNote('ok', 'Added to @' + data.handle + '\u2019s invite', saved +
+      '<div>It is on their invite now (' + data.builds + ' build' + (data.builds === 1 ? '' : 's') + '). The link they already have keeps working and shows it too.</div>' +
+      '<div class="inv-actions"><a class="inv-btn" href="' + esc(outreachHref(data.person_id)) + '" target="_blank">Open in Outreach</a></div>');
+    return;
+  }
+  const data = await outreachApi({
+    action: 'post-invite', build_id: buildId, handle: info.handle, instagram_url: info.url,
+    email: document.getElementById('inv-email').value.trim(),
+    where_found: document.getElementById('inv-where').value.trim(),
+    notes: document.getElementById('inv-notes').value.trim(),
+  });
+  if (data.error || !data.claim_url) {
+    if (data.held) { HELD = data.held; HELD_FOR = info.handle; renderHeld(); }
+    setResultNote('fail', 'Saved, but no invite', saved + '<div>' + esc(data.error || 'no link came back') + '</div>' +
+      (data.held && data.held.can_add
+        ? '<div class="inv-actions"><button type="button" class="inv-btn primary" onclick="addSavedToExisting(\'' + esc(buildId) + '\', this)">Add this build to their existing invite</button></div>'
+        : '') +
+      (data.person_id || (data.held && data.held.person_id)
+        ? '<div class="inv-actions"><a class="inv-btn" href="' + esc(outreachHref(data.person_id || data.held.person_id)) + '" target="_blank">Open in Outreach</a></div>' : ''));
+    return;
+  }
+  SHOWN = { url: data.claim_url, ig: info.ig, handle: data.handle, personId: data.person_id, hasEmail: !!data.has_email, buildName: buildName };
+  renderShown();
+}
+
+// The race: the handle was free at the check and held by the save.
+async function addSavedToExisting(buildId, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+  const data = await outreachApi({ action: 'add-to-invite', handle: inviteInfo().handle, build_id: buildId });
+  if (data.error) { showToast('Not added — ' + data.error); if (btn) { btn.disabled = false; btn.textContent = 'Add this build to their existing invite'; } return; }
+  setResultNote('ok', 'Added to @' + data.handle + '\u2019s invite',
+    '<div>It is on their invite now. The link they already have keeps working and shows it too.</div>' +
+    '<div class="inv-actions"><a class="inv-btn" href="' + esc(outreachHref(data.person_id)) + '" target="_blank">Open in Outreach</a></div>');
+}
+
+function renderShown() {
+  const s = SHOWN;
+  if (!s) return;
+  const dm = InviteDm.creatorMessage(s.ig, s.handle, [s.buildName], s.url);
+  // The sidebar says where; the link itself sits in the invite card, which is
+  // wide enough to read the DM before copying it.
+  setResultNote('ok', 'Invite ready for @' + s.handle,
+    '<div>Draft saved, hidden until they claim it. The link is in <a href="#invite-card" style="color:#166534;font-weight:700;text-decoration:underline;">Invite the builder</a>.</div>');
+  const box = document.getElementById('inv-result');
+  box.className = 'inv-result show';
+  box.innerHTML =
+    '<div class="inv-result-title">Invite ready for @' + esc(s.handle) + '</div>' +
+    '<div>Draft saved, hidden until they claim it.</div>' +
+    '<span class="inv-k">Claim link — shown once, nothing stores it</span>' +
+    '<input class="inv-link" id="inv-link" type="text" readonly value="' + esc(s.url) + '" onclick="this.select()" />' +
+    '<span class="inv-k">DM message</span>' +
+    '<textarea class="inv-dm" id="inv-dm">' + esc(dm) + '</textarea>' +
+    '<div class="inv-actions">' +
+      '<button type="button" class="inv-btn primary" onclick="copyShown(\'link\')">Copy link</button>' +
+      '<button type="button" class="inv-btn primary" onclick="copyShown(\'dm\')">Copy DM message</button>' +
+      (s.hasEmail
+        ? '<button type="button" class="inv-btn" id="inv-send" onclick="sendShownEmail()">Send email</button>'
+        : '<button type="button" class="inv-btn" disabled title="No email for @' + esc(s.handle) + ' — add one in Outreach">Send email</button>') +
+      '<a class="inv-btn" href="' + esc(outreachHref(s.personId)) + '" target="_blank">Open in Outreach</a>' +
+    '</div>';
+  document.getElementById('invite-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function copyShown(which) {
+  const el = document.getElementById(which === 'dm' ? 'inv-dm' : 'inv-link');
+  if (!el) return;
+  try { await navigator.clipboard.writeText(el.value); showToast(which === 'dm' ? 'DM copied — paste it into Instagram' : 'Link copied'); }
+  catch (e) { el.focus(); el.select(); showToast('Copy blocked — the text is selected, press ⌘C / Ctrl+C'); }
+}
+
+// The same link they get in the DM, by email: no rotation (outreach-admin
+// sends it only if it is still the live one).
+async function sendShownEmail() {
+  if (!SHOWN) return;
+  const b = document.getElementById('inv-send');
+  if (b) { b.disabled = true; b.textContent = 'Sending…'; }
+  const data = await outreachApi({ action: 'send-email', id: SHOWN.personId, claim_url: SHOWN.url });
+  if (data.error) { showToast('Not sent — ' + data.error); if (b) { b.disabled = false; b.textContent = 'Send email'; } return; }
+  if (b) b.textContent = 'Emailed ✓';
+  showToast('Invite emailed');
 }
 function setDone(id,num,done) {
   const el=document.getElementById(id);
@@ -1136,8 +1386,8 @@ function setResultNote(kind, title, bodyHtml) {
 // rule as the photo-failure path: an RLS-filtered DELETE that matches nothing
 // returns success with zero rows, so the row count is what decides.
 //
-// Scoped hard — this admin's own ownerless, approved, photo-less row with this
-// exact name. It must never be able to delete a real build.
+// Scoped hard — this admin's own ownerless row, in the status this save wrote
+// (approved, or draft for a creator draft), with this exact name. It must never be able to delete a real build.
 async function recoverFromThrow(thrown) {
   const isNetwork = thrown instanceof TypeError ||
                     /failed to fetch|networkerror|load failed/i.test(thrown && thrown.message || '');
@@ -1155,10 +1405,12 @@ async function recoverFromThrow(thrown) {
 
   let orphan = null;
   try {
+    // A creator draft is saved as 'draft'; look for the status this save
+    // wrote, or the throw after a draft insert would never be rolled back.
     const { data } = await sb.from('builds')
       .select('id')
       .eq('name', state.name.trim())
-      .eq('status', 'approved')
+      .eq('status', document.getElementById('creator-draft')?.checked ? 'draft' : 'approved')
       .is('user_id', null)
       .order('created_at', { ascending: false })
       .limit(1);
@@ -1184,11 +1436,31 @@ async function recoverFromThrow(thrown) {
   }
 }
 
-async function publishBuild() {
+async function publishBuild(mode) {
   const btn = document.getElementById('publish-btn');
-  if (btn.disabled) return;
+  // 'add' comes from the held box, with the main button left as it is.
+  if (mode !== 'add' && btn.disabled) return;
+  const invite = mode === 'add' || !!inviteInfo().ig;
+  if (invite) {
+    // Everything that can refuse the invite is asked BEFORE the build is
+    // saved, so a held handle never leaves a stray draft behind.
+    const info = inviteInfo();
+    if (!info.ok) { showToast(info.error || 'Check the Instagram handle'); return; }
+    if (!emailLooksOk(document.getElementById('inv-email').value.trim())) { showToast('That email does not look like an address'); return; }
+    document.getElementById('creator-draft').checked = true;
+    btn.disabled = true;
+    btn.textContent = 'Checking @' + info.handle + '…';
+    const chk = await checkHandle();
+    if (chk.error) { btn.disabled = false; btn.textContent = publishLabel(); showToast('Could not check the handle — ' + chk.error); return; }
+    if (mode === 'add' ? !(HELD && HELD.can_add) : !!HELD) {
+      btn.disabled = false; btn.textContent = publishLabel();
+      document.getElementById('invite-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(HELD ? HELD.message : '@' + info.handle + ' has no invite to add to');
+      return;
+    }
+  }
   btn.disabled = true;
-  btn.textContent = 'Publishing…';
+  btn.textContent = invite ? 'Saving…' : 'Publishing…';
 
   // submitBuild() reports PostgREST refusals by RETURNING {error}. It can also
   // THROW — supabase-js raises `TypeError: Failed to fetch` for anything that
@@ -1211,7 +1483,7 @@ async function publishBuild() {
   if (result.error) {
     console.error(result.error, result.rollbackError || '');
     btn.disabled = false;
-    btn.textContent = document.getElementById('creator-draft')?.checked ? 'Save private creator draft' : 'Publish build (approved)';
+    btn.textContent = publishLabel();
 
     // Shown in the result note rather than only a toast: a toast disappears,
     // and this is the text an admin needs to read, copy and act on. The
@@ -1254,6 +1526,13 @@ async function publishBuild() {
   btn.style.display = 'none';
   document.getElementById('post-another-btn').style.display = 'block';
 
+  if (invite) {
+    showToast('Draft saved — making the invite…');
+    // The held box must not offer to save this build a second time.
+    document.getElementById('inv-held').className = 'inv-held';
+    await inviteAfterSave(result.buildId, mode === 'add' ? 'add' : 'invite');
+    return;
+  }
   showToast((wasCreatorDraft ? 'Draft saved — ' : 'Published — ') + result.buildId.slice(0, 8) + '…');
 }
 
@@ -1290,10 +1569,18 @@ function postAnother() {
   // Reset publish/post-another buttons + result note
   const btn = document.getElementById('publish-btn');
   btn.style.display = '';
-  btn.textContent = 'Publish build (approved)';
   btn.disabled = true;
   document.getElementById('post-another-btn').style.display = 'none';
+  // The note may hold a claim link: wipe it, not just hide it.
   document.getElementById('post-result-note').style.display = 'none';
+  document.getElementById('post-result-body').innerHTML = '';
+  document.getElementById('inv-result').className = 'inv-result';
+  document.getElementById('inv-result').innerHTML = '';
+  SHOWN = null; HELD = null; HELD_FOR = '';
+  ['inv-handle', 'inv-email', 'inv-where', 'inv-notes'].forEach(function (id) { document.getElementById(id).value = ''; });
+  document.getElementById('creator-draft').checked = false;
+  onInviteInput();
+  btn.textContent = publishLabel();
 
   renderParts();
   renderSidebar();

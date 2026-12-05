@@ -44,7 +44,7 @@ const CLAIM_SCRIPT = (() => {
 })();
 
 const USER = { id: 'u-1', email: 'builder@example.com', user_metadata: { invited: true } };
-const BUILD = { id: 'bbbbbbbb-0000-4000-8000-000000000001', name: 'P365 Complete Build', platforms: { name: 'P365' },
+const BUILD = { id: 'bbbbbbbb-0000-4000-8000-000000000001', name: 'Test P365 build', platforms: { name: 'P365' },
   build_photos: [{ storage_path: 'x/hero.jpg', thumb_path: 'x/hero-thumb.jpg', is_hero: true, position: 1 }] };
 
 // A DOM just big enough for the page: elements by id, created on demand,
@@ -180,25 +180,25 @@ test('the session shortcut is only for an unfinished INVITED builder, on a posit
 
 test('a claim ends on "Your build is live under @username", with the build link and Copy link to share', async () => {
   const r = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', search: '?t=tok123', stash: { 'gf-claim-token': 'tok123' } });
-  r.dom.el('username').value = 'mtz_carry';
+  r.dom.el('username').value = 'test_builder_a';
   r.dom.el('new-password').value = 'longenough1';
   r.dom.el('consent').checked = true;
   vm.runInContext('usernameValid = true;', r.ctx);
   await r.ctx.handleClaim();
   assert.equal(r.calls.updateUser.length, 1, 'the password was not saved first');
-  assert.equal(r.calls.profileUpdate[0].username, 'mtz_carry');
+  assert.equal(r.calls.profileUpdate[0].username, 'test_builder_a');
   assert.equal(r.calls.profileUpdate[0].onboarding_complete, true);
   const html = card(r);
-  assert.match(html, /Your build is live under @mtz_carry/);
+  assert.match(html, /Your build is live under @test_builder_a/);
   assert.match(html, /View your build →/);
-  assert.match(html, /href="\/b\/p365-complete-build-bbbbbbbb-0000-4000-8000-000000000001"/);
+  assert.match(html, /href="\/b\/test-p365-build-bbbbbbbb-0000-4000-8000-000000000001"/);
   assert.doesNotMatch(html, /target="_blank"/, 'the build link should replace the page now, not open a tab');
   assert.match(html, /Copy link to share/);
   assert.equal(r.storage['gf-claim-token'], undefined, 'the spent token is still stashed');
   assert.equal(r.calls.replaced.at(-1), '/gunforma-claim.html', 'the spent token is still in the address bar');
 
   await r.ctx.copyBuildLink();
-  assert.deepEqual(r.calls.clipboard, ['https://gunforma.com/b/p365-complete-build-bbbbbbbb-0000-4000-8000-000000000001']);
+  assert.deepEqual(r.calls.clipboard, ['https://gunforma.com/b/test-p365-build-bbbbbbbb-0000-4000-8000-000000000001']);
   assert.equal(r.dom.el('copy-build-link').textContent, 'Link copied ✓');
 });
 
@@ -206,7 +206,7 @@ test('a refused clipboard shows the link instead of claiming a copy', async () =
   const r = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink' });
   r.ctx.navigator.clipboard.writeText = async () => { throw new Error('denied'); };
   vm.runInContext('LINKED_BUILD = LINKED_BUILD;', r.ctx);
-  r.ctx.showClaimed('mtz_carry');
+  r.ctx.showClaimed('test_builder_a');
   await r.ctx.copyBuildLink();
   assert.notEqual(r.dom.el('copy-build-link').textContent, 'Link copied ✓');
   assert.match(r.dom.el('copy-note').innerHTML, /https:\/\/gunforma\.com\/b\//);
@@ -230,7 +230,7 @@ test('the nudge shows for a signed-in account with no username, and only then', 
   assert.equal(wanted(u, { username: null }, '/'), true);
   assert.equal(wanted(u, { username: '' }, '/gunforma-builds.html'), true);
   assert.equal(wanted(u, { username: '   ' }, '/p365/'), true);
-  assert.equal(wanted(u, { username: 'mtz_carry' }, '/'), false);
+  assert.equal(wanted(u, { username: 'test_builder_a' }, '/'), false);
   assert.equal(wanted(null, { username: null }, '/'), false, 'a signed-out visitor was nudged');
   assert.equal(wanted(u, null, '/'), false, 'a failed profile read was taken as no username');
   assert.equal(wanted(u, { username: null }, '/gunforma-claim.html'), false);

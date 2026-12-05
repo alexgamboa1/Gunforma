@@ -155,7 +155,7 @@ function esc(s) {
 const clamp = clampLine;
 
 // ── What a build is CALLED, to a search engine ─────────────────────────────
-// Nobody searches a builder's caption ("My X Macro. Love this EDC."). They
+// Nobody searches a builder's caption ("My test build caption."). They
 // search the parts — so the title and description carry the build's most
 // notable parts by name, drawn from parts_snapshot rather than typed by
 // anyone. The caption still leads, because it is the h1 and the thing the
@@ -174,7 +174,7 @@ const partDisplayName = displayProductName;
 // priority order.
 
 // "P365 XMacro build: Holosun 507K X2, Zaffiri Precision ZPS.3 Slide,
-// Icarus Precision 311 — by Wraythe | Gunforma". The MODEL opens it and is
+// Icarus Precision 311 — by test_builder_d | Gunforma". The MODEL opens it and is
 // never cut; the parts are added while they fit a budget, most searched-for
 // category first, so a long name costs a third part rather than the model.
 // The builder's caption is the H1, not the title: nobody searches a caption.
@@ -249,7 +249,7 @@ function buildDescription(build) {
 }
 
 // ── The kicker ────────────────────────────────────────────────────────────
-// "P365 XMacro · 14 parts · $1,284 at today's prices · by Wraythe", under
+// "P365 XMacro · 14 parts · $1,284 at today's prices · by test_builder_d", under
 // the H1. The total is priceTotal() in _build-cards.mjs — the ONE rule the
 // homepage and gallery cards print too, so a build never shows two
 // figures. priceTotalText() prints a "+" when the figure is a floor and

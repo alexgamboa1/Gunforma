@@ -10,9 +10,16 @@
 //   - the funnel: counts per current stage, % of INVITED (never of everyone)
 //     for opened / claimed / active, cumulative (a claimed person opened)
 //   - Follow up today: only rows the view gave a reason, most urgent first
-//   - the DM: Alex's wording, word for word; an email is never a name
-//   - Copy DM: the warning comes FIRST and makes no request; only "Make the
-//     new link" calls copy-dm; closing the modal wipes the link off the page
+//   - the DM: Alex's wording, word for word — the creator wording for a DM
+//     invite, the older wording for an email invite; an email is never a name
+//   - Copy link: the warning comes FIRST and makes no request; only "Make the
+//     new link" calls copy-dm; the link and a copy-ready DM show once; closing
+//     the modal wipes them off the page
+//   - every unclaimed person (Invited / Opened, either channel) carries Copy
+//     link and Send email in its row, its Follow up line and its card; Send
+//     email with no address is off, says why, and sends nothing; Send email
+//     warns first, then asks send-email and nothing else
+//   - the label: the name or @handle, then the email and the build name
 //   - every admin page's bar links Outreach and Security; both pages are
 //     noindex and carry no analytics tag; the old creators page is gone and
 //     301s to Outreach
@@ -45,7 +52,7 @@ function el(id) {
   };
 }
 
-function loadPage(file, { session = { user: { id: 'u1' } }, profile = { role: 'admin' }, answers = {}, mfa = null } = {}) {
+function loadPage(file, { session = { user: { id: 'u1' } }, profile = { role: 'admin' }, answers = {}, mfa = null, search = '' } = {}) {
   const els = {};
   const nav = [];
   const invokes = [];
@@ -67,10 +74,10 @@ function loadPage(file, { session = { user: { id: 'u1' } }, profile = { role: 'a
     from: () => ({ select: () => ({ ilike: () => ({ limit: () => Promise.resolve({ data: [] }) }) }) }),
   };
   const ctx = {
-    console, Promise, Math, Object, Array, String, Set,
+    console, Promise, Math, Object, Array, String, Set, URLSearchParams,
     setTimeout: () => 0, clearTimeout() {},
     navigator: { clipboard: { writeText: () => Promise.resolve() } },
-    location: { set href(v) { nav.push(v); }, get href() { return 'https://gunforma.com/' + file; } },
+    location: { set href(v) { nav.push(v); }, get href() { return 'https://gunforma.com/' + file + search; }, search },
     document: {
       getElementById: (id) => els[id] || (els[id] = el(id)),
       addEventListener() {}, querySelector: () => null, querySelectorAll: () => [],
@@ -81,7 +88,9 @@ function loadPage(file, { session = { user: { id: 'u1' } }, profile = { role: 'a
   vm.createContext(ctx);
   const html = read(file);
   for (const [, src, body] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
-    if (src) continue;                // supabase-js and the client are the stub
+    // supabase-js and the client are the stub; the repo's own js/ helpers
+    // run for real.
+    if (src) { if (src.startsWith('js/') && src !== 'js/supabase-client.js') vm.runInContext(read(src), ctx, { filename: src }); continue; }
     vm.runInContext(body, ctx, { filename: `${file} <script>` });
   }
   return { ctx, els, nav, invokes, mfaCalls };
@@ -201,10 +210,14 @@ test('Follow up today: reasons only, expired before expiring before due before s
 
 test('the DM is Alex\'s wording, word for word; an email is never a name', async () => {
   const { ctx } = loadPage('gunforma-admin-outreach.html', { session: null });
-  assert.equal(ctx.dmMessage('Sam', ['XMacro Comp build'], 'https://gunforma.com/x'),
+  // A creator invite (DM channel): private until claimed, live under @handle.
+  assert.equal(ctx.dmMessage({ channel: 'dm', handle: 'test_builder_a', person: '@test_builder_a' }, ['Test XMacro build'], 'https://gunforma.com/x'),
+    "Hey @test_builder_a, I put your Test XMacro build up on Gunforma. It's private until you claim it: pick a password and it goes live under @test_builder_a. Takes about 30 seconds: https://gunforma.com/x");
+  // An email-style invite keeps the older wording: its build is already public.
+  assert.equal(ctx.dmMessage({ channel: 'email', person: 'Sam' }, ['XMacro Comp build'], 'https://gunforma.com/x'),
     "Hey Sam, I put your XMacro Comp build up on Gunforma. It's under your name, but your name won't show on it until you claim it. Takes about 30 seconds: https://gunforma.com/x");
-  assert.equal(ctx.buildPhrase(['A', 'B', 'C']), 'A (and 2 more)');
-  assert.equal(ctx.buildPhrase([]), 'build');
+  assert.equal(ctx.InviteDm.buildPhrase(['A', 'B', 'C']), 'A (and 2 more)');
+  assert.equal(ctx.InviteDm.buildPhrase([]), 'build');
   assert.equal(ctx.firstName({ person: '@carry_guy' }), 'carry_guy');
   assert.equal(ctx.firstName({ person: 'someone@example.com' }), 'there');
   assert.equal(ctx.firstName({ person: 'Jordan Lee' }), 'Jordan Lee');
@@ -219,9 +232,9 @@ test('sort: blanks last in both directions; stage by pipeline order', async () =
   assert.deepEqual(ctx.sortRows(rows, 'stage', 1).map((p) => p.person), ['a', 'c', 'b']);
 });
 
-// ── Copy DM ─────────────────────────────────────────────────────────────────
+// ── Copy link ───────────────────────────────────────────────────────────────
 
-test('Copy DM: the warning first with no request; the link only after "Make the new link"; closing wipes it', async () => {
+test('Copy link: the warning first with no request; the link and the DM only after "Make the new link"; closing wipes them', async () => {
   const URL = 'https://gunforma.com/gunforma-creator.html?t=FAKEFAKEFAKEFAKEFAKE';
   const p = loadPage('gunforma-admin-outreach.html', {
     answers: {
@@ -233,14 +246,15 @@ test('Copy DM: the warning first with no request; the link only after "Make the 
   });
   await settle();
   const before = p.invokes.length;
-  p.ctx.startCopyDm('p1');
-  assert.equal(p.invokes.length, before, 'opening Copy DM must not rotate the link');
+  p.ctx.startCopyLink('p1');
+  assert.equal(p.invokes.length, before, 'opening Copy link must not rotate the link');
   assert.match(p.els['m-body'].innerHTML, /replaces the old one/);
   assert.doesNotMatch(p.els['m-body'].innerHTML, /FAKEFAKE/);
   await p.ctx.mintDm('p1');
   assert.deepEqual(plain(p.invokes[before]), ['outreach-admin', { action: 'copy-dm', id: 'p1' }]);
-  assert.match(p.els['m-body'].innerHTML, /Hey carry_guy, I put your XMacro Comp build up on Gunforma\./);
-  assert.ok(p.els['m-body'].innerHTML.includes(URL));
+  assert.match(p.els['m-body'].innerHTML, /Hey @carry_guy, I put your XMacro Comp build up on Gunforma\. It&#39;s private until you claim it/);
+  assert.ok(p.els['m-body'].innerHTML.includes('id="link-text"') && p.els['m-body'].innerHTML.includes('value="' + URL + '"'), 'the link is shown on its own to copy');
+  assert.match(p.els['m-body'].innerHTML, /Copy link<\/button>[\s\S]*Copy DM message<\/button>/);
   assert.match(p.els['m-body'].innerHTML, /replaced their previous link/);
   p.ctx.closeModal();
   assert.equal(p.els['m-body'].innerHTML, '', 'the link must not linger in the page');
@@ -250,6 +264,105 @@ test('Copy DM: the warning first with no request; the link only after "Make the 
   await q.ctx.mintDm('p1');
   assert.equal(q.els['m-body'].innerHTML, '');
   assert.match(q.els['toast-msg'].textContent, /Already claimed/);
+});
+
+// ── link and email actions on every unclaimed person ────────────────────────
+
+const PEOPLE = [
+  P({ person_id: 'dm-mail',  person: '@test_builder_a', handle: 'test_builder_a', email: 'builder.a@example.invalid', stage: 'invited', channel: 'dm', build_ids: ['b1'] }),
+  P({ person_id: 'dm-none',  person: '@no_mail',   handle: 'no_mail',   stage: 'opened',  channel: 'dm', follow_up_reasons: ['opened_no_claim'] }),
+  P({ person_id: 'em',       person: 'builder@example.invalid', email: 'builder@example.invalid', stage: 'opened', channel: 'email', follow_up_reasons: ['opened_no_claim'] }),
+  P({ person_id: 'claimed',  person: '@done',     handle: 'done', email: 'd@example.invalid', stage: 'claimed', channel: 'dm', claimed_at: 'x' }),
+  P({ person_id: 'lost',     person: '@gone',     handle: 'gone', stage: 'lost', channel: 'dm', follow_up_reasons: ['link_expired'] }),
+  P({ person_id: 'ready',    person: '@waiting',  handle: 'waiting', stage: 'ready', build_ids: ['b1'] }),
+];
+const rowOf = (html, id) => {
+  const i = html.indexOf("openPerson('" + id + "')");
+  const j = html.indexOf('</tr>', i);
+  return html.slice(i, j);
+};
+
+test('every unclaimed person has Copy link and Send email; nobody else does; no email means Send email is off and says why', async () => {
+  const p = loadPage('gunforma-admin-outreach.html', { answers: { pipeline: { people: PEOPLE, builds: { b1: { name: 'Test XMacro build' } } } } });
+  await settle();
+  const body = p.els.tbody.innerHTML;
+  for (const id of ['dm-mail', 'dm-none', 'em']) {
+    assert.match(rowOf(body, id), /startCopyLink\('[\w-]+'\)">Copy link</, id + ' has no Copy link');
+    assert.match(rowOf(body, id), />Send email</, id + ' has no Send email');
+  }
+  for (const id of ['claimed', 'lost', 'ready']) {
+    assert.doesNotMatch(rowOf(body, id), /Copy link|Send email/, id + ' should have no link actions');
+  }
+  assert.doesNotMatch(body + p.els['fu-list'].innerHTML, /Copy DM/, 'Copy DM is replaced by Copy link');
+  // With an email: a real action. Without: off, with the reason as its tooltip.
+  assert.match(rowOf(body, 'dm-mail'), /onclick="event\.stopPropagation\(\);startSendEmail\('dm-mail'\)">Send email/);
+  assert.match(rowOf(body, 'dm-none'), /aria-disabled="true" title="No email for this person — add one in their card"[^>]*>Send email/);
+  assert.doesNotMatch(rowOf(body, 'dm-none'), /startSendEmail/);
+  // The Follow up list carries the same two.
+  const fu = p.els['fu-list'].innerHTML;
+  assert.match(fu, /startCopyLink\('dm-none'\)/);
+  assert.match(fu, /startCopyLink\('em'\)/);
+  assert.match(fu, /startSendEmail\('em'\)/);
+  assert.doesNotMatch(fu, /startCopyLink\('lost'\)/);
+  // A direct call for someone without an email sends nothing.
+  const before = p.invokes.length;
+  p.ctx.startSendEmail('dm-none');
+  assert.equal(p.invokes.length, before);
+  assert.match(p.els['toast-msg'].textContent, /No email/);
+});
+
+test('Send email: the warning first with no request; then send-email for that person and nothing else', async () => {
+  const p = loadPage('gunforma-admin-outreach.html', { answers: { pipeline: { people: PEOPLE, builds: {} }, 'send-email': { success: true, rotated: true } } });
+  await settle();
+  const before = p.invokes.length;
+  p.ctx.startSendEmail('dm-mail');
+  assert.equal(p.invokes.length, before, 'opening Send email must not send or rotate');
+  assert.match(p.els['m-body'].innerHTML, /makes a new link and emails it to builder\.a@example\.invalid/);
+  assert.match(p.els['m-body'].innerHTML, /stops working/);
+  await p.ctx.sendEmailNow('dm-mail');
+  assert.deepEqual(plain(p.invokes[before]), ['outreach-admin', { action: 'send-email', id: 'dm-mail' }]);
+  assert.equal(p.els['m-body'].innerHTML, '');
+  assert.match(p.els['toast-msg'].textContent, /emailed/);
+  // Resend refused after the rotation: the new link is handed over to DM.
+  const URL = 'https://gunforma.com/gunforma-creator.html?t=FAKEFAKEFAKEFAKEFAKE';
+  const q = loadPage('gunforma-admin-outreach.html', { answers: { pipeline: { people: PEOPLE, builds: {} }, 'send-email': { error: 'Resend did not accept the email (422)', claim_url: URL } } });
+  await settle();
+  await q.ctx.sendEmailNow('dm-mail');
+  assert.ok(q.els['m-body'].innerHTML.includes(URL));
+  assert.match(q.els['toast-msg'].textContent, /DM it instead/);
+});
+
+test('the label: name or @handle first, then the email and the build name', async () => {
+  const p = loadPage('gunforma-admin-outreach.html', { answers: { pipeline: { people: PEOPLE, builds: { b1: { name: 'Test XMacro build' } } } } });
+  await settle();
+  assert.equal(p.ctx.personSub(PEOPLE[0]), 'builder.a@example.invalid · Test XMacro build');
+  assert.equal(p.ctx.personSub(PEOPLE[2]), '', 'an email that IS the main line is not repeated');
+  assert.match(rowOf(p.els.tbody.innerHTML, 'dm-mail'), /<div class="p-name">@test_builder_a<\/div><div class="p-label">builder\.a@example\.invalid · Test XMacro build<\/div>/);
+});
+
+test('the card: Copy email beside the email; a DM person\'s email is editable and saved; ?person= opens a card', async () => {
+  const card = { person: PEOPLE[0], prospect: { email: 'builder.a@example.invalid', handle: 'test_builder_a' }, events: [], builds: {} };
+  const p = loadPage('gunforma-admin-outreach.html', {
+    search: '?person=11111111-2222-4333-8444-555555555555',
+    answers: { pipeline: { people: PEOPLE, builds: {} }, person: card, update: { success: true } },
+  });
+  await settle();
+  assert.ok(p.invokes.some(([, b]) => b.action === 'person' && b.id === '11111111-2222-4333-8444-555555555555'), 'the deep link did not open the card');
+  await p.ctx.openPerson('dm-mail');
+  const html = p.els['d-body'].innerHTML;
+  assert.match(html, /id="e-email" type="email"[^>]*value="builder\.a@example\.invalid"/);
+  assert.match(html, /onclick="copyEmail\(\)">Copy email</);
+  assert.match(html, /startCopyLink\('dm-mail'\)">Copy link<[\s\S]*startSendEmail\('dm-mail'\)">Send email</);
+  assert.equal(p.els['d-label'].textContent, 'builder.a@example.invalid');
+  let copied = null;
+  p.ctx.navigator.clipboard.writeText = (t) => { copied = t; return Promise.resolve(); };
+  await p.ctx.copyEmail();
+  assert.equal(copied, 'builder.a@example.invalid');
+  p.ctx.document.getElementById('e-email').value = 'new@example.invalid';
+  p.ctx.document.getElementById('e-handle').disabled = true;
+  await p.ctx.saveDetails();
+  const up = p.invokes.find(([, b]) => b.action === 'update');
+  assert.equal(up[1].email, 'new@example.invalid');
 });
 
 test('the page never logs or stores a claim link and never uses confirm()', () => {
