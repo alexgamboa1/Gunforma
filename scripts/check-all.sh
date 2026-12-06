@@ -92,6 +92,7 @@ check "admin field-notes editor"   scripts/admin-field-notes.test.mjs
 check "admin outreach page"       scripts/admin-outreach.test.mjs
 check "post a build invite"       scripts/admin-post-invite.test.mjs
 check "creator claim username"   scripts/creator-claim-username.test.mjs
+check "creator claim token from URL" scripts/creator-claim-token.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
@@ -218,6 +219,14 @@ NOT_BUILD_CHECKS=(
   # launch-invite above. Run it before
   # `supabase functions deploy outreach-admin`.
   scripts/outreach-admin.test.mjs
+
+  # Runs supabase/functions/creator-claim and redeem-claim against a fake
+  # Supabase: an admin's preview or redemption never stamps opened_at (the
+  # PGRST202 fallback before the migration included), everyone else's
+  # request is unchanged, and redeem-claim's magic link returns with the
+  # same ?t=. Node 22.13 for the same reason as launch-invite above. Run it
+  # before `supabase functions deploy creator-claim` / `redeem-claim`.
+  scripts/claim-admin-open.test.mjs
 
   # NOT a unit test, despite the name. It signs in as a real user and writes
   # to live Storage, so it needs SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD and a

@@ -52,6 +52,26 @@ const CLAIM_PAGE = `${SITE}/gunforma-claim.html`;
 const REDEEM_MAX_PER_HOUR = 10;
 const HOUR_MS = 60 * 60 * 1000;
 
+// True only for a request whose Authorization is a signed-in ADMIN's session
+// JWT (profiles.role read with the service client, as outreach-admin does).
+// Signed out, the header is the anon key and getUser fails: not an admin.
+// Any failure reads as "not an admin", which means the open is stamped —
+// the behaviour before this check existed.
+// deno-lint-ignore no-explicit-any
+async function isAdminCaller(req: Request, supabase: any): Promise<boolean> {
+  const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return false;
+  try {
+    const { data, error } = await supabase.auth.getUser(m[1].trim());
+    if (error || !data?.user) return false;
+    const { data: prof, error: pErr } = await supabase
+      .from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+    return !pErr && !!prof && prof.role === 'admin';
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeadersFor(req) });
   if (req.method !== 'POST')    return json(req, { error: 'method_not_allowed' }, 405);
@@ -103,13 +123,19 @@ Deno.serve(async (req) => {
     redeem_count: nextCount,
     redeem_window_start: nextWindowStartIso,
   };
-  if (!invite.opened_at) patch.opened_at = new Date(now).toISOString();
+  // An admin redeeming a link to check it is not the builder opening it.
+  if (!invite.opened_at && !(await isAdminCaller(req, supabase))) patch.opened_at = new Date(now).toISOString();
   await supabase.from('claim_invites').update(patch).eq('id', invite.id);
 
   const { data: linkData, error: linkErr } = await supabase.auth.admin.generateLink({
     type: 'magiclink',
     email: invite.email,
-    options: { redirectTo: CLAIM_PAGE },
+    // Back to THIS invite: the magic link returns to the claim page with
+    // the same ?t= it was opened with, so nothing has to remember the token
+    // across the round trip (the page used to stash it in sessionStorage
+    // and put back whatever it found there). The redirect allowlist takes
+    // the claim page with a query string (probed 2026-12-06).
+    options: { redirectTo: `${CLAIM_PAGE}?t=${encodeURIComponent(rawToken)}` },
   });
   const actionLink = linkData?.properties?.action_link;
   if (linkErr || !actionLink) {

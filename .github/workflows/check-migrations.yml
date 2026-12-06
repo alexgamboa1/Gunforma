@@ -170,6 +170,15 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/creator-claim-username.sql
 
+      # An admin's preview of a creator's page does not stamp opened_at: the
+      # default (one-argument) call still stamps the first open, p_stamp_open
+      # false returns the page and stamps nothing, a stamp never moves, and
+      # one signature exists, runnable by service_role only.
+      - name: creator preview stamps opened only for the creator
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/creator-preview-admin-open.sql
+
       - name: Stop the local stack
         if: always()
         run: supabase stop --no-backup || true

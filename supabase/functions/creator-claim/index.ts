@@ -92,6 +92,26 @@ function rateLimited(hash: string): boolean {
   return w.count > RATE_MAX_PER_HOUR;
 }
 
+// True only for a request whose Authorization is a signed-in ADMIN's session
+// JWT (profiles.role read with the service client, as outreach-admin does).
+// Signed out, the header is the anon key and getUser fails: not an admin.
+// Any failure reads as "not an admin", which means the open is stamped —
+// the behaviour before this check existed.
+// deno-lint-ignore no-explicit-any
+async function isAdminCaller(req: Request, supabase: any): Promise<boolean> {
+  const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return false;
+  try {
+    const { data, error } = await supabase.auth.getUser(m[1].trim());
+    if (error || !data?.user) return false;
+    const { data: prof, error: pErr } = await supabase
+      .from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+    return !pErr && !!prof && prof.role === 'admin';
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeadersFor(req) });
   if (req.method !== 'POST')    return json(req, { error: 'method_not_allowed' }, 405);
@@ -127,7 +147,18 @@ Deno.serve(async (req) => {
   }
 
   // ============================ action: preview ============================
+  // An admin opening a creator's link to check it is not the creator opening
+  // it: Outreach's "Opened" must stay the creator's own act. Only a request
+  // carrying an admin's session asks the database not to stamp; everyone
+  // else makes the one-argument call they always made. Until the migration
+  // adding p_stamp_open is applied, the two-argument call answers PGRST202
+  // and the admin's preview falls back to the old call (and stamps, as it
+  // did before) rather than failing.
   if (action === 'preview') {
+    if (await isAdminCaller(req, supabase)) {
+      const res = await supabase.rpc('creator_invite_preview', { p_token_hash: tokenHash, p_stamp_open: false });
+      if (!(res.error && res.error.code === 'PGRST202')) return finish(res);
+    }
     return finish(await supabase.rpc('creator_invite_preview', { p_token_hash: tokenHash }));
   }
 

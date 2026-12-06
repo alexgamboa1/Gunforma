@@ -254,6 +254,8 @@ session or SQL, so this list records what was added and why, not a dump:
 |---|---|---|
 | `https://gunforma.com/gunforma-creator.html` | 2026-10-27 (Alex) | Google sign-in on a creator invite returns to the invite page; without it the OAuth round trip falls back to the site URL and the creator has to reopen their link. See `claude/creator-invites.md`. |
 
+**The creator page and the claim page return with their `?t=`** (2026-12-06): the failed-verify probe returned `https://gunforma.com/gunforma-creator.html?t=…` and `/gunforma-claim.html?t=…` to themselves, with a bad host falling back to the site URL — the existing entries accept the query string, so nothing changed here. Both pages depend on that: the token rides in the return address, never in storage.
+
 When auditing the dashboard, anything else on the list predates this table.
 
 **Sign-in with `?next=` needed nothing here** (2026-11-02): the failed-verify

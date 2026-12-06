@@ -20,140 +20,12 @@
 //   - the default claim sends NO username (the old request, byte for byte);
 //     a chosen one is sent, and the success state uses the name the SERVER
 //     wrote; username_taken / username_invalid show inline, at the field
-//   - the chosen name survives the sign-in round trip, for this invite only
+//   - the chosen name survives the sign-in round trip as &u= in the return
+//     address (nothing stored), for this invite only
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import { loadPage, settle, type, status, confirmBoth, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const FILE = 'gunforma-creator.html';
-const HANDLE = 'test_builder_a';
-
-function el(id, attrs = {}) {
-  const classes = new Set();
-  let inner = '';
-  const e = {
-    id, value: attrs.value ?? '', textContent: '', disabled: 'disabled' in attrs, checked: false, className: attrs.class || '',
-    style: {}, dataset: {},
-    classList: {
-      add: (c) => classes.add(c), remove: (c) => classes.delete(c),
-      toggle: (c, on) => (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c),
-      contains: (c) => classes.has(c),
-    },
-    addEventListener() {}, focus() {}, select() {}, scrollIntoView() {}, setAttribute() {}, removeAttribute() {},
-    querySelector: () => null, querySelectorAll: () => [],
-  };
-  Object.defineProperty(e, 'innerHTML', {
-    get: () => inner,
-    set: (h) => { inner = h; e.__onHtml && e.__onHtml(h); },
-  });
-  return e;
-}
-
-function loadPage({ session = null, ownUsername = null, profiles = [], held = [], claim = null, stored = {} } = {}) {
-  const els = {};
-  const invokes = [];
-  const lookups = [];
-  const timers = [];
-  const storage = { ...stored };
-  // Every innerHTML write re-creates the elements it names, with their
-  // value attribute: enough DOM for this page.
-  const adopt = (h) => {
-    for (const m of h.matchAll(/<(\w+)([^>]*?)\sid="([^"]+)"([^>]*)>/g)) {
-      const attrs = {};
-      for (const a of (m[2] + m[4]).matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[a[1]] = a[2] ?? '';
-      if (attrs.value != null) attrs.value = attrs.value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-      const n = el(m[3], attrs);
-      n.__onHtml = adopt;
-      els[m[3]] = n;
-    }
-  };
-  const get = (id) => { if (!els[id]) { els[id] = el(id); els[id].__onHtml = adopt; } return els[id]; };
-  const sb = {
-    auth: {
-      getSession: () => Promise.resolve({ data: { session } }),
-      onAuthStateChange() {},
-    },
-    rpc: (fn, args) => {
-      lookups.push(['rpc', fn, args]);
-      return Promise.resolve({ data: fn === 'username_is_held' ? held.some((h) => h.toLowerCase() === String(args.p_username).toLowerCase()) : null });
-    },
-    from: (table) => {
-      const q = { table, filters: [] };
-      const api = {
-        select() { return api; },
-        eq(c, v) { q.filters.push(['eq', c, v]); return api; },
-        ilike(c, v) { q.filters.push(['ilike', c, v]); return api; },
-        limit() { return api; },
-        maybeSingle() { q.single = true; return api; },
-        then(res, rej) {
-          lookups.push([table, q.filters]);
-          if (q.single) return Promise.resolve({ data: ownUsername ? { username: ownUsername } : null }).then(res, rej);
-          const f = q.filters.find((x) => x[0] === 'ilike');
-          // ilike with "\_" as a literal underscore: unescape and compare.
-          const want = f ? f[2].replace(/\\_/g, '_').toLowerCase() : null;
-          return Promise.resolve({ data: profiles.filter((p) => p.toLowerCase() === want).map((u) => ({ username: u })) }).then(res, rej);
-        },
-      };
-      return api;
-    },
-    functions: {
-      invoke: (name, opts) => {
-        invokes.push([name, JSON.parse(JSON.stringify(opts.body))]);
-        if (opts.body.action === 'preview') {
-          return Promise.resolve({ data: { handle: HANDLE, display_name: 'Test Builder A', bio: '', builds: [{ id: 'b1', name: 'Test XMacro build', photos: [], parts: [] }] }, error: null });
-        }
-        if (opts.body.action === 'claim') {
-          const r = typeof claim === 'function' ? claim(opts.body) : claim;
-          if (r && r.error) return Promise.resolve({ data: null, error: { context: { json: () => Promise.resolve(r) } } });
-          return Promise.resolve({ data: r || { handle: HANDLE, username: opts.body.username || HANDLE, build_ids: ['b1'] }, error: null });
-        }
-        return Promise.resolve({ data: {}, error: null });
-      },
-    },
-  };
-  const ls = {
-    getItem: (k) => (k in storage ? storage[k] : null),
-    setItem: (k, v) => { storage[k] = String(v); },
-    removeItem: (k) => { delete storage[k]; },
-  };
-  const ctx = {
-    console, Promise, Math, Object, Array, String, JSON, Date, URLSearchParams, Number, Boolean, RegExp, Error,
-    setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {},
-    location: { search: '?t=FAKEFAKEFAKEFAKE', pathname: '/gunforma-creator.html', origin: 'https://gunforma.com', href: 'https://gunforma.com/gunforma-creator.html' },
-    history: { replaceState() {} },
-    localStorage: ls, sessionStorage: ls,
-    addEventListener() {},
-    document: { getElementById: get, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], head: el('head'), body: el('body'), createElement: () => el('new') },
-    displayProductName: ({ brand, name }) => [brand, name].filter(Boolean).join(' '),
-    getSiteUrl: () => 'https://gunforma.com',
-    turnstile: { render() {}, reset() {}, getResponse: () => '' },
-  };
-  ctx.window = ctx;
-  ctx.sb = sb;
-  vm.createContext(ctx);
-  const html = read(FILE);
-  for (const [, src, body] of html.matchAll(/<script(?: src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)) {
-    if (src) continue;
-    vm.runInContext(body, ctx, { filename: FILE + ' <script>' });
-  }
-  return { ctx, els, invokes, lookups, timers, storage };
-}
-
-const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
-async function type(p, value) {
-  p.els['un-input'].value = value;
-  p.ctx.onUsernameInput();
-  const pending = p.timers.splice(0);
-  for (const fn of pending) await fn();
-  await settle();
-}
-const status = (p) => p.els['un-status'].textContent;
-const SIGNED_IN = { user: { id: 'u-fake-1', email: 'builder.a@example.com' } };
 
 test('pre-filled with the invite handle, available without a lookup, everything names it', async () => {
   const p = loadPage();
@@ -216,7 +88,7 @@ test('Claim needs consent AND an available name', async () => {
   const p = loadPage({ session: SIGNED_IN, profiles: ['taken_one'] });
   await settle();
   assert.equal(p.els['claim-btn'].disabled, true, 'no consent yet');
-  p.els.consent.checked = true; p.ctx.refreshClaimState();
+  confirmBoth(p);
   assert.equal(p.els['claim-btn'].disabled, false);
   await type(p, 'taken_one');
   assert.equal(p.els['claim-btn'].disabled, true, 'a taken name');
@@ -229,7 +101,7 @@ test('Claim needs consent AND an available name', async () => {
 test('the default claim sends no username; success names the handle', async () => {
   const p = loadPage({ session: SIGNED_IN });
   await settle();
-  p.els.consent.checked = true; p.ctx.refreshClaimState();
+  confirmBoth(p);
   await p.ctx.handleClaim();
   await settle();
   const sent = p.invokes.find((i) => i[1].action === 'claim')[1];
@@ -242,21 +114,20 @@ test('a chosen name is sent; success uses the name the server wrote', async () =
   const p = loadPage({ session: SIGNED_IN });
   await settle();
   await type(p, 'test_builder_c');
-  p.els.consent.checked = true; p.ctx.refreshClaimState();
+  confirmBoth(p);
   await p.ctx.handleClaim();
   await settle();
   const sent = p.invokes.find((i) => i[1].action === 'claim')[1];
   assert.equal(sent.username, 'test_builder_c');
   assert.equal(p.els['hero-title'].textContent, 'Welcome to Gunforma, @test_builder_c');
   assert.match(p.els.card.innerHTML, /href="\/u\/test_builder_c"/);
-  assert.equal(p.storage.gf_creator_username, undefined, 'the stored choice is cleared');
 });
 
 test('an older creator-claim that wrote the handle: the page says the handle', async () => {
   const p = loadPage({ session: SIGNED_IN, claim: { handle: HANDLE, build_ids: ['b1'] } });
   await settle();
   await type(p, 'test_builder_c');
-  p.els.consent.checked = true; p.ctx.refreshClaimState();
+  confirmBoth(p);
   await p.ctx.handleClaim();
   await settle();
   assert.equal(p.els['hero-title'].textContent, 'Welcome to Gunforma, @test_builder_a');
@@ -267,7 +138,7 @@ test('username_taken and username_invalid from the server show at the field', as
     const p = loadPage({ session: SIGNED_IN, claim: { error: code } });
     await settle();
     await type(p, 'test_builder_c');
-    p.els.consent.checked = true; p.ctx.refreshClaimState();
+    confirmBoth(p);
     await p.ctx.handleClaim();
     await settle();
     assert.equal(status(p), word, code);
@@ -278,17 +149,23 @@ test('username_taken and username_invalid from the server show at the field', as
   }
 });
 
-test('the choice survives the sign-in round trip, for this invite only', async () => {
+test('the choice survives the sign-in round trip in the return address, for this invite only', async () => {
   const p = loadPage();
   await settle();
   await type(p, 'test_builder_c');
-  assert.deepEqual(JSON.parse(p.storage.gf_creator_username), { handle: HANDLE, username: 'test_builder_c' });
-  // Back from Google, signed in: the field still says what they chose.
-  const back = loadPage({ session: SIGNED_IN, stored: { gf_creator_username: p.storage.gf_creator_username } });
+  assert.equal(p.replaced.at(-1), '/gunforma-creator.html?t=FAKEFAKEFAKEFAKE&u=test_builder_c', 'the address bar carries the choice');
+  assert.equal(p.storage.gf_creator_username, undefined, 'nothing stored');
+  // Back from Google, signed in, at the return address: the field still says what they chose.
+  const back = loadPage({ session: SIGNED_IN, search: '?t=FAKEFAKEFAKEFAKE&u=test_builder_c' });
   await settle();
   assert.equal(back.els['un-input'].value, 'test_builder_c');
-  // A stored choice for another invite is ignored.
-  const other = loadPage({ stored: { gf_creator_username: JSON.stringify({ handle: 'someone_else', username: 'nope_name' }) } });
+  // A stored choice from the old page is never read, and is deleted.
+  const old = loadPage({ stored: { gf_creator_username: JSON.stringify({ handle: HANDLE, username: 'nope_name' }) } });
   await settle();
-  assert.equal(other.els['un-input'].value, HANDLE);
+  assert.equal(old.els['un-input'].value, HANDLE);
+  assert.equal(old.storage.gf_creator_username, undefined);
+  // A malformed &u= is ignored.
+  const bad = loadPage({ search: '?t=FAKEFAKEFAKEFAKE&u=no%20way!' });
+  await settle();
+  assert.equal(bad.els['un-input'].value, HANDLE);
 });
