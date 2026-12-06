@@ -75,11 +75,11 @@ function db({ row = ROW, basedRow, shareColumn = true, fail = null } = {}) {
     if (u.includes('/rest/v1/profiles?')) {
       if (u.includes('id=in.')) {
         const out = [];
-        if (u.includes(UID)) out.push({ id: UID, username: 'wraythe' });
+        if (u.includes(UID)) out.push({ id: UID, username: 'test_builder_d' });
         if (u.includes(BASED_UID)) out.push({ id: BASED_UID, username: 'origiver' });
         return json(out);
       }
-      if (u.includes('id=eq.' + UID)) return json([{ username: 'wraythe' }]);
+      if (u.includes('id=eq.' + UID)) return json([{ username: 'test_builder_d' }]);
       if (u.includes('id=eq.' + BASED_UID)) return json([{ username: 'origiver' }]);
       return json([]);
     }
@@ -110,7 +110,7 @@ test('/l/ serves the build at its own URL: noindex both ways, never submitted, t
   const html = await res.text();
   assert.match(html, /<meta name="robots" content="noindex"\/>/);
   assert.match(html, new RegExp('<link rel="canonical" href="' + SITE + '/l/' + SHARE + '"'), 'its own URL, not /gg/');
-  assert.match(html, /Armory build by @wraythe/, 'the byline');
+  assert.match(html, /Armory build by @test_builder_d/, 'the byline');
   assert.match(html, new RegExp('Based on <a href="/l/' + BASED_SHARE + '">@origiver’s build</a>'), 'the credit, linked to its own /l/');
   assert.match(html, /id="ash-copy" data-url="https:\/\/gunforma\.com\/l\/abc123xy"/);
   assert.match(html, /id="ash-edit" href="\/gunforma-armory\.html\?from=/, 'Edit for a visitor is the editable-copy door');
@@ -214,7 +214,7 @@ test('/l/ renders the thread server-side: count, OP tag on the owner alone, esca
   const html = await res.text();
   assert.match(html, /<h2>2 comments<\/h2>/);
   const owner = html.slice(html.indexOf('data-comment-id="' + C1 + '"'), html.indexOf('data-comment-id="' + C2 + '"'));
-  assert.match(owner, /@wraythe/);
+  assert.match(owner, /@test_builder_d/);
   assert.match(owner, /<span class="optag">OP<\/span>/, 'the list’s owner wears OP');
   assert.match(owner, /ask away &lt;b&gt;no html&lt;\/b&gt;/, 'a body is text, never markup');
   const other = html.slice(html.indexOf('data-comment-id="' + C2 + '"'));

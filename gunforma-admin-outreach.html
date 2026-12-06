@@ -95,6 +95,11 @@ tr.p-row { cursor: pointer; }
 tr.p-row:hover td { background: #fafaf8; }
 .p-name { font-weight: 700; }
 .p-sub { font-size: 11px; color: #888; }
+.p-label { font-size: 11px; color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.btn.is-off { opacity: 0.45; cursor: not-allowed; }
+.copy-inline { margin-left: 6px; }
+.link-once { width: 100%; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 8px; border: 0.5px solid #ccc; border-radius: 4px; margin-bottom: 8px; }
 .thumbs { display: flex; gap: 4px; }
 .thumb { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; background: #f3f3f1; display: block; }
 .thumb-none { width: 34px; height: 34px; border-radius: 4px; background: #f3f3f1; font-size: 8px; color: #888; display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -268,6 +273,7 @@ tr.p-row:hover td { background: #fafaf8; }
   <div class="drawer-head">
     <div>
       <div class="drawer-title" id="d-title">—</div>
+      <div id="d-label" class="p-label" style="max-width:none;white-space:normal"></div>
       <div id="d-sub" class="p-sub" style="margin-top:4px"></div>
     </div>
     <button type="button" class="x-btn" onclick="closeAll()" aria-label="Close">×</button>
@@ -275,7 +281,7 @@ tr.p-row:hover td { background: #fafaf8; }
   <div class="drawer-body" id="d-body"></div>
 </aside>
 
-<!-- Modal: Copy DM / Add / Invite / small forms -->
+<!-- Modal: Copy link / Send email / Add / Invite / small forms -->
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="modal-head">
     <div class="modal-title" id="m-title"></div>
@@ -287,6 +293,7 @@ tr.p-row:hover td { background: #fafaf8; }
 <div class="toast" id="toast"><span id="toast-msg"></span></div>
 
 <script src="js/supabase-client.js"></script>
+<script src="js/invite-dm.js"></script>
 <script>
 var sb = window.sb;
 var PHOTO_BASE = 'https://lagjjcpclvzrjlrswojt.supabase.co/storage/v1/object/public/build-photos/';
@@ -359,7 +366,7 @@ var REASON_LABEL = {
 };
 var EVENT_LABEL = {
   dm_sent: 'DM sent', followup_sent: 'Follow-up sent', note: 'Note', link_copied: 'Link made',
-  opened: 'Opened the link', claimed: 'Claimed', declined: 'Declined', invited: 'Invited',
+  email_sent: 'Email sent', opened: 'Opened the link', claimed: 'Claimed', declined: 'Declined', invited: 'Invited',
   revoked: 'Revoked', lost: 'Marked lost', reopened: 'Reopened',
 };
 var CHAN_LABEL = { dm: 'DM', email: 'Email', other: 'Other' };
@@ -414,16 +421,37 @@ function firstName(p) {
   n = n.replace(/^@/, '').trim();
   return n || 'there';
 }
-function buildPhrase(names) {
-  var list = (names || []).filter(Boolean);
-  if (!list.length) return 'build';
-  if (list.length === 1) return list[0];
-  return list[0] + ' (and ' + (list.length - 1) + ' more)';
+// The words live in js/invite-dm.js, shared with Post a Build. A creator
+// invite (DM channel) gets the private-until-claimed wording; an email-style
+// invite keeps the older one, because its build is already public.
+function dmMessage(p, buildNames, url) {
+  return p.channel === 'dm'
+    ? InviteDm.creatorMessage(p.handle || firstName(p), p.handle || firstName(p), buildNames, url)
+    : InviteDm.emailInviteMessage(firstName(p), buildNames, url);
 }
-function dmMessage(name, buildNames, url) {
-  return 'Hey ' + name + ', I put your ' + buildPhrase(buildNames) + ' up on Gunforma. ' +
-    'It\'s under your name, but your name won\'t show on it until you claim it. ' +
-    'Takes about 30 seconds: ' + url;
+
+// The person label (Alex, 2026-12-05): the name or @handle as the main line,
+// then the email and the build name under it.
+function personSub(p) {
+  var names = buildNamesFor(p).filter(Boolean);
+  return [p.email && p.email !== p.person ? p.email : null,
+          names.length ? InviteDm.buildPhrase(names) : null]
+    .filter(Boolean).join(' · ');
+}
+
+// Every unclaimed person on an invite (Invited / Opened, either channel).
+function isUnclaimed(p) { return !!p.channel && !p.claimed_at && (p.stage === 'invited' || p.stage === 'opened'); }
+
+// Copy link and Send email, for a row, a follow-up line or the card. Send
+// email without an address stays visible but off, and says why.
+function linkActions(p, small) {
+  if (!isUnclaimed(p)) return '';
+  var cls = 'btn' + (small ? ' btn-sm' : '');
+  var stop = 'event.stopPropagation();';
+  return '<button type="button" class="' + cls + ' btn-primary" onclick="' + stop + 'startCopyLink(\'' + p.person_id + '\')">Copy link</button>' +
+    (p.email
+      ? '<button type="button" class="' + cls + '" onclick="' + stop + 'startSendEmail(\'' + p.person_id + '\')">Send email</button>'
+      : '<button type="button" class="' + cls + ' is-off" aria-disabled="true" title="No email for this person — add one in their card" onclick="' + stop + 'showToast(\'No email for this person — add one in their card\')">Send email</button>');
 }
 
 function sortRows(rows, key, dir) {
@@ -500,13 +528,14 @@ function renderFollowUps(rows) {
   $('fu-count').textContent = list.length ? '(' + list.length + ')' : '';
   if (!list.length) { $('fu-list').innerHTML = '<div class="empty">Nobody needs a nudge today.</div>'; return; }
   $('fu-list').innerHTML = list.map(function (p) {
-    var canDm = !!p.channel && !p.claimed_at && p.stage !== 'lost';
+    var sub = personSub(p);
     return '<div class="fu-row">' +
       '<div class="fu-who" onclick="openPerson(\'' + p.person_id + '\')">' + esc(p.person) +
-        ' <span class="chan">' + esc(CHAN_LABEL[p.channel] || '') + '</span></div>' +
+        ' <span class="chan">' + esc(CHAN_LABEL[p.channel] || '') + '</span>' +
+        (sub ? '<div class="p-label">' + esc(sub) + '</div>' : '') + '</div>' +
       '<div class="fu-why">' + reasonPills(p) + '</div>' +
       '<div class="fu-actions">' +
-        (canDm ? '<button type="button" class="btn btn-sm btn-primary" onclick="startCopyDm(\'' + p.person_id + '\')">Copy DM</button>' : '') +
+        linkActions(p, true) +
         '<button type="button" class="btn btn-sm" onclick="openPerson(\'' + p.person_id + '\')">Open</button>' +
       '</div>' +
     '</div>';
@@ -569,17 +598,16 @@ function renderTable(rows) {
   list = sortRows(list, F.sort, F.dir);
   if (!list.length) { $('tbody').innerHTML = '<tr><td colspan="6" class="empty">Nobody here.</td></tr>'; return; }
   $('tbody').innerHTML = list.map(function (p) {
-    var sub = [p.handle && ('@' + p.handle) !== p.person ? '@' + p.handle : null, p.email && p.email !== p.person ? p.email : null, p.source]
-      .filter(Boolean).map(esc).join(' · ');
+    var sub = esc(personSub(p));
     var next = p.next_action || '—';
     if (p.follow_up_at && !(p.follow_up_reasons || []).length) next += ' · follow up ' + day(p.follow_up_at);
     return '<tr class="p-row" onclick="openPerson(\'' + p.person_id + '\')">' +
-      '<td><div class="p-name">' + esc(p.person) + '</div>' + (sub ? '<div class="p-sub">' + sub + '</div>' : '') + '</td>' +
+      '<td><div class="p-name">' + esc(p.person) + '</div>' + (sub ? '<div class="p-label">' + sub + '</div>' : '') + '</td>' +
       '<td>' + stagePill(p) + '</td>' +
       '<td class="hide-sm"><span class="chan">' + esc(CHAN_LABEL[p.channel] || '—') + '</span></td>' +
       '<td>' + thumbsHtml(p.build_ids) + '</td>' +
       '<td class="hide-sm">' + day(p.last_touch_at) + '</td>' +
-      '<td>' + esc(next) + '</td>' +
+      '<td>' + esc(next) + (isUnclaimed(p) ? '<div class="row-actions">' + linkActions(p, true) + '</div>' : '') + '</td>' +
     '</tr>';
   }).join('');
 }
@@ -598,6 +626,7 @@ async function openPerson(id) {
   $('drawer').classList.add('show');
   var p = personById(id);
   $('d-title').textContent = p ? p.person : '…';
+  $('d-label').textContent = p ? personSub(p) : '';
   $('d-sub').innerHTML = p ? stagePill(p) : '';
   $('d-body').innerHTML = '<div class="empty">Loading…</div>';
   var data = await api({ action: 'person', id: id });
@@ -612,6 +641,7 @@ function linkOut(label, url) { return url ? '<a href="' + esc(url) + '" target="
 function renderPerson() {
   var d = OPEN, p = d.person || {}, pr = d.prospect || {};
   $('d-title').textContent = p.person || '—';
+  $('d-label').textContent = personSub(p);
   var subBits = [];
   if (p.channel) subBits.push('<span class="chan">' + esc(CHAN_LABEL[p.channel]) + '</span>');
   if (p.expires_at && !p.claimed_at) subBits.push('<span class="p-sub">link ' + (p.link_expired ? 'expired ' : 'expires ') + day(p.expires_at) + '</span>');
@@ -619,7 +649,7 @@ function renderPerson() {
 
   var live = !!p.channel && !p.claimed_at && p.stage !== 'lost';
   var actions =
-    (live ? '<button type="button" class="btn btn-primary btn-sm" onclick="startCopyDm(\'' + p.person_id + '\')">Copy DM</button>' : '') +
+    linkActions(p, true) +
     (!p.channel && p.stage !== 'lost' ? '<button type="button" class="btn btn-primary btn-sm" onclick="openInvite(\'' + p.person_id + '\')">Create invite</button>' : '') +
     '<button type="button" class="btn btn-sm" onclick="openMarkSent()">Mark sent</button>' +
     '<button type="button" class="btn btn-sm" onclick="openFollowUp()">Follow-up date</button>' +
@@ -659,7 +689,13 @@ function renderPerson() {
                     '<button type="button" class="btn btn-sm" onclick="attachLink()">Attach</button></div>' : '') +
     '</div>' +
     '<div><div class="section-label">Details</div><div class="kv">' +
-      '<div class="k">Email</div><div style="padding-top:6px">' + esc(p.email || '—') + '</div>' +
+      (p.channel === 'email'
+        // An email-style invite's address is the invite's own (claim_invites).
+        ? '<div class="k">Email</div><div style="padding-top:6px">' + esc(p.email || '—') +
+            (p.email ? '<button type="button" class="btn btn-sm copy-inline" onclick="copyEmail()">Copy email</button>' : '') + '</div>'
+        : '<div class="k"><label for="e-email">Email</label></div><div style="display:flex;gap:6px;align-items:center">' +
+            '<input id="e-email" type="email" maxlength="254" value="' + esc(pr.email || '') + '" placeholder="if you have it" />' +
+            (pr.email ? '<button type="button" class="btn btn-sm" onclick="copyEmail()">Copy email</button>' : '') + '</div>') +
       '<div class="k">Links</div><div style="padding-top:6px">' + (links || '—') + '</div>' +
       '<div class="k"><label for="e-name">Name</label></div><div><input id="e-name" type="text" maxlength="80" value="' + esc(pr.display_name || '') + '" /></div>' +
       '<div class="k"><label for="e-handle">Handle</label></div><div><input id="e-handle" type="text" maxlength="60" value="' + esc(pr.handle || '') + '"' + (p.channel === 'dm' ? ' disabled title="The invite holds this handle"' : '') + ' /></div>' +
@@ -696,6 +732,7 @@ async function saveDetails() {
     follower_count: $('e-followers').value, notes: $('e-notes').value,
   };
   if (!$('e-handle').disabled) body.handle = $('e-handle').value;
+  if ($('e-email')) body.email = $('e-email').value;
   await afterChange(await api(body), 'Saved');
 }
 
@@ -705,6 +742,13 @@ async function attachLink() {
   var data = await api({ action: 'attach', id: OPEN_ID, build_links: [v] });
   if (!data.error && data.refused && data.refused.length) { showToast('Not attached — ' + data.refused[0]); return; }
   await afterChange(data, 'Build attached');
+}
+
+async function copyEmail() {
+  var e = OPEN && ((OPEN.person && OPEN.person.email) || (OPEN.prospect && OPEN.prospect.email));
+  if (!e) return;
+  try { await navigator.clipboard.writeText(e); showToast('Email copied'); }
+  catch (x) { showToast('Copy blocked — ' + e); }
 }
 
 async function detach(buildId) { await afterChange(await api({ action: 'detach', id: OPEN_ID, build_id: buildId }), 'Build removed'); }
@@ -727,14 +771,17 @@ function closeModal() {
   if (!$('drawer').classList.contains('show')) $('scrim').classList.remove('show');
 }
 
-// ── Copy DM: warn, rotate, show once ────────────────────────────────────
-function startCopyDm(id) {
-  var p = personById(id);
-  if (!p) return;
-  var oldLink = p.channel === 'email'
+// ── Copy link: warn, rotate, show once ──────────────────────────────────
+function oldLinkWords(p) {
+  return p.channel === 'email'
     ? 'the link in their invite email (and any earlier DM link)'
     : 'the link you sent them before';
-  showModal('Copy DM for ' + p.person,
+}
+function startCopyLink(id) {
+  var p = personById(id);
+  if (!p) return;
+  var oldLink = oldLinkWords(p);
+  showModal('Copy link for ' + p.person,
     '<div class="banner warn"><strong>This makes a new link and replaces the old one.</strong> ' +
       'The moment it is made, ' + esc(oldLink) + ' stops working. Send this one right away.</div>' +
     '<div style="display:flex;gap:8px;justify-content:flex-end">' +
@@ -746,14 +793,16 @@ function startCopyDm(id) {
 function buildNamesFor(p) { return (p.build_ids || []).map(function (bid) { return (BUILDS[bid] || {}).name; }); }
 
 function showDm(p, url, expiresAt) {
-  var msg = dmMessage(firstName(p), buildNamesFor(p), url);
-  showModal('Copy DM for ' + p.person,
+  var msg = dmMessage(p, buildNamesFor(p), url);
+  showModal('Copy link for ' + p.person,
     '<div class="banner warn">This replaced their previous link. It is shown once — nothing stores it. Expires ' + esc(day(expiresAt)) + '.</div>' +
+    '<input id="link-text" class="link-once" type="text" readonly value="' + esc(url) + '" onclick="this.select()" />' +
     '<textarea id="dm-text" class="dm-text">' + esc(msg) + '</textarea>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center">' +
-      '<span class="field-help" style="margin:0">Edit before copying if you like. Then mark it sent from their card.</span>' +
-      '<span style="display:flex;gap:8px"><button type="button" class="btn" onclick="closeModal()">Done</button>' +
-      '<button type="button" class="btn btn-primary" onclick="copyDm()">Copy</button></span>' +
+      '<span class="field-help" style="margin:0">Edit the message before copying if you like. Then mark it sent from their card.</span>' +
+      '<span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" onclick="closeModal()">Done</button>' +
+      '<button type="button" class="btn" onclick="copyLinkOnly()">Copy link</button>' +
+      '<button type="button" class="btn btn-primary" onclick="copyDm()">Copy DM message</button></span>' +
     '</div>');
 }
 
@@ -764,6 +813,45 @@ async function mintDm(id) {
   var p = data.person || personById(id);
   showDm(p, data.claim_url, data.expires_at);
   loadPipeline();
+  if (OPEN_ID === id) openPerson(id);
+}
+
+async function copyLinkOnly() {
+  var t = $('link-text');
+  try { await navigator.clipboard.writeText(t.value); showToast('Link copied'); }
+  catch (e) { t.focus(); t.select(); showToast('Copy blocked — the link is selected, press ⌘C / Ctrl+C'); }
+}
+
+// ── Send email: warn, then rotate and email (the server does both) ──────
+function startSendEmail(id) {
+  var p = personById(id);
+  if (!p) return;
+  if (!p.email) { showToast('No email for this person — add one in their card'); return; }
+  showModal('Send email to ' + p.person,
+    '<div class="banner warn"><strong>This makes a new link and emails it to ' + esc(p.email) + '.</strong> ' +
+      'The moment it is made, ' + esc(oldLinkWords(p)) + ' stops working.</div>' +
+    '<div class="field-help">' + (p.channel === 'dm'
+      ? 'The creator invite email, from Alex at Gunforma: private until they claim it, pick a password, live under @' + esc(p.handle || '') + '.'
+      : 'Their invite email again, through launch-invite resend.') + '</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="send-btn" onclick="sendEmailNow(\'' + id + '\')">Send email</button>' +
+    '</div>');
+}
+
+async function sendEmailNow(id) {
+  var btn = $('send-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  var data = await api({ action: 'send-email', id: id });
+  if (data.error) {
+    // A link made but not emailed is the only live one: hand it over to DM.
+    if (data.claim_url) { var p = personById(id); showDm(p, data.claim_url, null); showToast('Not sent — ' + data.error + ' The new link is above; DM it instead.'); }
+    else { closeModal(); showToast('Not sent — ' + data.error); }
+    loadPipeline();
+    return;
+  }
+  closeModal();
+  showToast('Invite emailed');
+  await loadPipeline();
   if (OPEN_ID === id) openPerson(id);
 }
 
@@ -852,7 +940,8 @@ function prospectFields(prefix) {
     '</div><div class="row2">' +
       '<div class="field"><label for="' + prefix + 'found">Where found</label><input id="' + prefix + 'found" type="text" maxlength="200" placeholder="e.g. r/P365 top post" /></div>' +
       '<div class="field"><label for="' + prefix + 'followers">Followers</label><input id="' + prefix + 'followers" type="text" inputmode="numeric" /></div>' +
-    '</div>';
+    '</div>' +
+    '<div class="field"><label for="' + prefix + 'email">Email (optional)</label><input id="' + prefix + 'email" type="email" maxlength="254" placeholder="if you have it — lets you send the invite by email" /></div>';
 }
 
 function openAdd() {
@@ -872,6 +961,7 @@ function readProspectFields(prefix) {
     handle: $(prefix + 'handle').value, display_name: $(prefix + 'name').value,
     instagram_url: $(prefix + 'ig').value, youtube_url: $(prefix + 'yt').value,
     where_found: $(prefix + 'found').value, follower_count: $(prefix + 'followers').value,
+    email: $(prefix + 'email').value,
   };
 }
 
@@ -912,13 +1002,14 @@ async function openInvite(personId) {
     '<div class="field"><label for="i-h">Handle on Gunforma <span id="i-h-status" class="username-status"></span></label>' +
       '<input id="i-h" type="text" maxlength="24" autocomplete="off" spellcheck="false" oninput="onInviteHandle()" />' +
       '<div class="field-help" id="i-h-help">Letters, numbers and underscores, 3–24. Held for them until they claim; /u/ stays a 404.</div></div>' +
+    '<div class="field" id="i-email-wrap"><label for="i-email2">Email (optional)</label><input id="i-email2" type="email" maxlength="254" placeholder="if you have it" /></div>' +
     '<div class="field"><label for="i-bio">Bio (optional)</label><textarea id="i-bio" maxlength="280" placeholder="One or two lines, in their voice. They can change it after claiming."></textarea></div>' +
     '<div class="field"><label>Builds <span id="i-pick-count" class="username-status checking"></span></label>' +
       '<div class="field-help" style="margin:0 0 6px">Unowned private drafts. Click order is page order. Post them first in <a href="gunforma-admin-post.html">Post a build</a> with “Private creator draft”.</div>' +
       '<div id="i-picker" class="picker-grid"><div class="empty">Loading drafts…</div></div></div>' +
     '<div id="i-err" class="banner err" style="display:none"></div>' +
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">Cancel</button>' +
-    '<button type="button" class="btn btn-primary" id="i-submit" onclick="submitInvite()" disabled>Create invite &amp; make the DM</button></div>');
+    '<button type="button" class="btn btn-primary" id="i-submit" onclick="submitInvite()" disabled>Create invite &amp; make the link</button></div>');
   onInvitePerson();
   var data = await api({ action: 'drafts' });
   if (data.error) { $('i-picker').innerHTML = '<div class="banner err">Could not load drafts: ' + esc(data.error) + '</div>'; return; }
@@ -933,6 +1024,10 @@ function onInvitePerson() {
   var sel = $('i-person');
   INVITE_FOR = sel && sel.value ? sel.value : null;
   $('i-new').style.display = INVITE_FOR ? 'none' : 'block';
+  // A new person's email is in their fields; an existing one without an
+  // email can be given one here.
+  var who = INVITE_FOR && personById(INVITE_FOR);
+  $('i-email-wrap').style.display = who && !who.email ? 'block' : 'none';
   var p = INVITE_FOR && personById(INVITE_FOR);
   if (p && p.handle) { $('i-h').value = String(p.handle).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 24); onInviteHandle(); }
   if (p && DRAFTS.length) {
@@ -1004,13 +1099,15 @@ async function submitInvite() {
     add.action = 'add';
     if (!add.handle) add.handle = $('i-h').value.trim();
     var made = await api(add);
-    if (made.error) { err.textContent = made.error; err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the DM'; return; }
+    if (made.error) { err.textContent = made.error; err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the link'; return; }
     pid = made.person.person_id;
   }
-  var data = await api({ action: 'invite', id: pid, handle: $('i-h').value.trim(), build_ids: PICKED.slice(), bio: $('i-bio').value });
+  var inviteBody = { action: 'invite', id: pid, handle: $('i-h').value.trim(), build_ids: PICKED.slice(), bio: $('i-bio').value };
+  if (INVITE_FOR && $('i-email2').value.trim()) inviteBody.email = $('i-email2').value.trim();
+  var data = await api(inviteBody);
   if (data.error) {
     err.textContent = data.error;
-    err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the DM';
+    err.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create invite & make the link';
     if (!INVITE_FOR) { INVITE_FOR = pid; }   // the person exists now; a retry invites them
     return;
   }
@@ -1037,7 +1134,10 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
   $('gate').style.display = 'none';
   $('app').style.display = 'flex';
   $('header-actions').style.display = 'flex';
-  loadPipeline();
+  await loadPipeline();
+  // Post a Build's "Open in Outreach" names the person.
+  var want = new URLSearchParams(window.location.search).get('person');
+  if (want && /^[0-9a-f-]{36}$/i.test(want)) openPerson(want);
 })();
 </script>
 </body>

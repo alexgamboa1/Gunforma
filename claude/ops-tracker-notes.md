@@ -68,7 +68,7 @@ Catalog after, queried 2026-10-05: **245 products, 785 variants, 494 links, 44 b
 
 **First parts in the new categories:**
 - **The DMP Soft RSA:** a recoil spring, 7.95 lb, captured, 3.1" slide, $134. It is linked to
-  "P365 Complete Build", whose part 5 moved from Other Parts to **Recoil Springs**, which is the
+  the founding claim build, whose part 5 moved from Other Parts to **Recoil Springs**, which is the
   reason this work started.
 - **The Tactical Development Pro Ledge:** an Other Part, part type "Thumb Ledge", $33.60.
 
@@ -232,7 +232,7 @@ source URL; `zaffiri-zpsp-p365-xl` a port count.
 Sauer X Macro 17rd Mags", slug `springer-precision-3-mag-extension-p365xmacro` (AG
 shortened the generated 70-character slug in the database). One variant, Tan, $36.75; no
 retailer link; material family Unspecified; approved. **It is not yet attached to
-"P365 Complete Build"** — that build's part 6, "Base Plate +3", is still a pending custom
+the founding claim build** — that build's part 6, "Base Plate +3", is still a pending custom
 part. It was saved without the build parameters, so `create_product()` would now refuse
 it as a duplicate; PR 3's "link to existing part" is what attaches it.
 
@@ -298,7 +298,7 @@ Live data, queried 2026-10-02:
 
 | | |
 |---|---|
-| Builds | **2**, both approved and both created 10-02 — `P365 XMACRO Mischief Machine with Kentucky Mahogany Wood Grips` (owner alexg, 2 parts) and `P365 Complete Build` (a real build per AG, 7 parts, **no owner — unclaimed**). The last fixture, `TEST 2 TEST 2`, was deleted 10-02 |
+| Builds | **2**, both approved and both created 10-02 — `P365 XMACRO Mischief Machine with Kentucky Mahogany Wood Grips` (owner alexg, 2 parts) and the founding claim build (a real build per AG, 7 parts, **no owner — unclaimed**). The last fixture, `TEST 2 TEST 2`, was deleted 10-02 |
 | Builds claimed by a builder other than AG | **0** |
 | Profiles / auth users | **4**, none created since 09-25 |
 | Products | **242** live; **82 (34%)** have no buy link on any variant |
@@ -345,7 +345,7 @@ a min-content width wider than what was left, so the whole page scrolled sideway
 part was added. Fixed with `minmax(0, 1fr)`, 16px gutters under 640px, and an added-part
 row that restacks under 560px. Verified at 390px and 320px on both builder pages.
 
-`P365 Complete Build` stored a basepad under `basepad`, so the new picker is confirmed
+The founding claim build stored a basepad under `basepad`, so the new picker is confirmed
 end to end through sign-in.
 
 **#118 — clean click data and phone-sized fields.** `/go/` now accepts
@@ -374,7 +374,7 @@ object under 24 hours old in both modes: photos upload the moment they are picke
 ### Open
 
 - **Post real builds and send the claim messages.** The only item that changes the
-  business. `P365 Complete Build` is live with no owner: its claim link is the first one
+  business. The founding claim build is live with no owner: its claim link is the first one
   to send.
 - **Attribution check** (clicks vs Awin, due Friday 10-02) — the sweep rows are deleted,
   so read `link_clicks` as it stands.

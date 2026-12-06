@@ -1,6 +1,9 @@
 -- Outreach (20261205120000_outreach.sql): the stage rules, the follow-up
 -- rules, the triggers that write the timeline, the test-row flag, the token
--- refusal, and that nobody but service_role can read any of it.
+-- refusal, and that nobody but service_role can read any of it. And
+-- 20261205150000_outreach_invite_email.sql: a person's own email (checked,
+-- shown by the view when no email invite names one) and email_sent, which
+-- is a touch like a DM.
 --
 -- Run by .github/workflows/check-migrations.yml against the database the job
 -- just replayed from zero, so it drives the REAL triggers and the REAL view.
@@ -205,6 +208,41 @@ begin
   insert into public.outreach_events (prospect_id, type, note) values (pid, 'note', 'Asked about the 3.7 slide; t=short is fine');
 
   raise notice 'outreach: stage, follow-up, trigger, test-row and token assertions passed';
+end $$;
+
+-- ── prospect email and email_sent (20261205150000_outreach_invite_email.sql)
+do $$
+declare
+  plat uuid := (select id from public.platforms where slug = 'p365');
+  b uuid; inv uuid; pid uuid; r record;
+begin
+  insert into public.builds (platform_id, name) values (plat, 'Outreach email fixture') returning id into b;
+  insert into public.prospects (handle, email) values ('or_mailable', 'or-mailable@example.invalid') returning id into pid;
+  select * into r from public.outreach_pipeline where person_id = pid;
+  if r.email is distinct from 'or-mailable@example.invalid' then raise exception 'person email not in the view: %', r.email; end if;
+
+  begin
+    update public.prospects set email = 'not an email' where id = pid;
+    raise exception 'REACHED: a malformed email was stored';
+  exception when check_violation then null;
+  end;
+
+  -- a creator invite five days old with no touch is no_open; an email_sent is a touch
+  insert into public.creator_invites (handle, expires_at, created_at)
+  values ('or_mailable', now() + interval '25 days', now() - interval '5 days') returning id into inv;
+  insert into public.creator_invite_builds (invite_id, build_id, position) values (inv, b, 0);
+  select * into r from public.outreach_pipeline where person_id = pid;
+  if not ('no_open' = any(r.follow_up_reasons)) then raise exception 'fixture: expected no_open, got %', r.follow_up_reasons; end if;
+  insert into public.outreach_events (prospect_id, type, channel) values (pid, 'email_sent', 'email');
+  select * into r from public.outreach_pipeline where person_id = pid;
+  if 'no_open' = any(r.follow_up_reasons) then raise exception 'email_sent is not a touch: %', r.follow_up_reasons; end if;
+  if r.email is distinct from 'or-mailable@example.invalid' then raise exception 'email lost once invited: %', r.email; end if;
+
+  begin
+    insert into public.outreach_events (prospect_id, type) values (pid, 'link_emailed');
+    raise exception 'REACHED: an unknown event type';
+  exception when check_violation then null;
+  end;
 end $$;
 
 -- ── nobody but service_role reads or writes it ─────────────────────────────

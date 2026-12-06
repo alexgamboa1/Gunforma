@@ -23,11 +23,11 @@ NOTHING until the creator signs in themselves.
 
    ```bash
    SUPABASE_SERVICE_ROLE_KEY='...' node scripts/creator-invites.js \
-     --invite mtz_builds \
+     --invite test_builder_b \
      --builds <uuid>,<uuid> \
-     --name "MTZ Builds" \
+     --name "Test Builder B" \
      --bio "P365 carry setups, tested hard." \
-     --ig https://instagram.com/mtz_builds \
+     --ig https://instagram.com/test_builder_b \
      --via "IG DM"
    ```
 

@@ -151,7 +151,8 @@ jobs:
       # Outreach: the pipeline view's stage rules (an expired link is never
       # lost) and follow-up rules, the invite triggers writing the timeline
       # (opened / claimed / declined / revoked, a release marking the person
-      # lost), test rows flagged, no claim token storable in a note, and
+      # lost), test rows flagged, no claim token storable in a note, a
+      # person's email checked and shown, email_sent counted as a touch, and
       # nothing readable by anon or authenticated.
       - name: outreach stages, follow-ups and timeline triggers hold
         env:

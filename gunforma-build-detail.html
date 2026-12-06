@@ -124,7 +124,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .build-author-row { font-size: 12px; color: #888; }
 .build-author-row strong { color: #1a1a1a; font-weight: 600; }
 /* The kicker ("P365 XMacro · 14 parts · $1,284 at today's prices · by
-   Wraythe") and the answer block (two or three sentences from stored fields
+   test_builder_d") and the answer block (two or three sentences from stored fields
    only). build-og.mjs renders both into these exact elements at /b/…; the
    page's JS fills them only when they arrive empty — change the markup and
    the matching literal in build-og.mjs together (the guard will say so). */
@@ -1201,7 +1201,7 @@ function showPhoto(i) {
 
 function renderBuild(b) {
   // At /b/… build-og.mjs has already written the title ("P365 XMacro build:
-  // Holosun 507K X2, … — by Wraythe | Gunforma"); writing the caption over
+  // Holosun 507K X2, … — by test_builder_d | Gunforma"); writing the caption over
   // it would hand a crawler that runs JS a second, weaker title. Only the
   // static placeholder is replaced — the legacy path, and a fallback serve.
   if (document.title === 'Gunforma build') document.title = b.name + ' — Gunforma';

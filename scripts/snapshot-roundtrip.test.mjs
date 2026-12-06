@@ -131,7 +131,7 @@ const PENDING = { category: 'grips', refId: null, brand: 'Someone', name: 'Custo
 
 // A part re-linked by relink_build_part() (supabase/migrations_archive/relink_build_part.sql),
 // exactly as the function stored it in its dry run against Gunforma-v2:
-// "P365 Complete Build" part 6, the pending "Base Plate +3", linked to the
+// The founding claim build's part 6, the pending "Base Plate +3", linked to the
 // Springer Precision base plate. Keys are in jsonb's own order, not
 // buildPartsSnapshot()'s — Postgres sorts jsonb keys on write, so the stored
 // row never had the writer's order. What must hold is that a load → save in
@@ -150,7 +150,7 @@ const RELINKED_SPECS = Object.assign({}, RELINKED, { variantSpecs: '2 MOA · Red
 // A part typed under Other Parts (`misc`) and then linked to a catalog part:
 // create_product() and relink_build_part() (supabase/migrations_archive/add_categories.sql)
 // rewrite its category to the PRODUCT's, so it renders in its real section.
-// The keys and shape are what the dry run stored for "P365 Complete Build"
+// The keys and shape are what the dry run stored for the founding claim build
 // part 5 (the DMP Soft RSA) re-linked to a recoil spring (case r4), with the
 // masked ids filled in.
 const RECAT_SPRING = {

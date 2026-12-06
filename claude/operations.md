@@ -118,7 +118,7 @@ emails carry a plain-text part beside the HTML (`renderText()` in `_shared/email
 Spam with its links disabled while Gmail filed it in Primary). From is
 `Alex at Gunforma <alex@gunforma.com>`, Reply-To `alex@gunforma.com` — Cloudflare
 Email Routing forwards it, so a builder's reply reaches a person. The subject is the
-build's name ("P365 Complete Build is up on Gunforma"), the body is a short note with
+build's name ("Test P365 build is up on Gunforma"), the body is a short note with
 the build's hero photo (through the Netlify Image CDN on gunforma.com), and the claim
 URL is never printed. Auth email still goes as `build@gunforma.com` through Supabase's
 SMTP; only `launch-invite` and `resend-claim` send through `_shared/email.ts`.
@@ -399,10 +399,39 @@ It replaced `gunforma-admin-creators.html`, which 301s to it.
   lagjjcpclvzrjlrswojt` first, then `supabase db push --linked`. Between the
   site deploy and the push the page loads and says it cannot read the pipeline;
   do both in one sitting.
-- **Copy DM rotates the link.** It calls `creator-invite` (new-link) or
-  `launch-invite` (link), and the old link stops working. The URL is shown once
-  and never stored: the event is `link_copied` with no URL, and a note holding
-  a token-shaped `t=` value is refused by a CHECK.
+- **Copy link rotates the link** (it was "Copy DM" until 2026-12-05). It calls
+  `creator-invite` (new-link) or `launch-invite` (link), and the old link stops
+  working. The URL is shown once and never stored: the event is `link_copied`
+  with no URL, and a note holding a token-shaped `t=` value is refused by a
+  CHECK. Every unclaimed person (Invited / Opened, either channel) carries it
+  in their row, their Follow up line and their card.
+- **Send email rotates too, then emails.** A creator invite gets the creator
+  invite email (`creatorInviteEmail()` in `_shared/email.ts`, from Alex at
+  Gunforma, 30-day wording) at `prospects.email`, sent by `outreach-admin`
+  itself with `RESEND_API_KEY` (project-wide, already set). An email invite
+  goes through `launch-invite` resend, which refuses an unsubscribed address.
+  The event is `email_sent`. Without an email the button is off and says so.
+  A creator invite has no one-click unsubscribe (`invite-unsubscribe` signs
+  `claim_invites` ids only), so its List-Unsubscribe is the mailto alone.
+- **Post a Build is the front door (2026-12-05).** An Instagram handle in
+  "Invite the builder" saves a private creator draft, then `post-invite` makes
+  or finds the person (handle, Instagram URL, email, where found, notes) and
+  the creator invite for that draft, and the page shows the link ONCE. Its
+  Send email sends that same link (the server checks its token hashes to the
+  stored one), so nothing rotates. A handle already held is caught before the
+  build is saved; a live invite offers "Add this build to their existing
+  invite" (`add-to-invite`), which keeps their link working.
+- **New invites are creator invites only.** Nothing in the admin UI creates an
+  email-style invite (`launch-invite` invite: account pre-created, build
+  public). Those stay for the people who already have one; the CLI
+  (`scripts/launch-invites.js`) still exists for them.
+- **Deploy order for the invite-email change** (`*_outreach_invite_email.sql`,
+  `outreach-admin`): merge (the site deploys; until the function is deployed,
+  Post a Build's handle check answers "unknown action" and saves nothing), then
+  `supabase db push --linked` (additive: `prospects.email`, `email_sent`, the
+  view's email — the deployed function ignores all three), then
+  `supabase functions deploy outreach-admin --project-ref lagjjcpclvzrjlrswojt`.
+  `creator-invite` and `launch-invite` are unchanged and need no deploy.
 - Opened / claimed / declined / revoked events are written by triggers on
   `creator_invites` and `claim_invites`, so the claim pages need no change.
   Releasing an email invite (`launch-invites.js --release`) deletes the claim

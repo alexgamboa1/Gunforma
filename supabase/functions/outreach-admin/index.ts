@@ -35,6 +35,27 @@
 //   revoke       { id }   creator invite: creator-invite revoke (handle
 //                released, drafts kept). Email invite: launch-invite release
 //                (refused once the account was ever used).
+//   check-handle { handle }   who holds this handle, if anyone: a live
+//                creator invite (and whether a build can still be added to
+//                it), a profile, or a person on an email invite. Post a Build
+//                asks before it saves.
+//   post-invite  { build_id, handle, instagram_url?, email?, where_found?,
+//                  notes?, display_name? }   Post a Build's one step: the
+//                person (found by handle, or made), then a creator invite for
+//                the just-saved private draft. Returns the link ONCE.
+//   add-to-invite { handle, build_id }   a private draft onto a handle's
+//                live invite; the link already sent keeps working.
+//   send-email   { id, claim_url? }   email the invite. Creator invite: the
+//                creator email to the person's address — with the claim_url
+//                Post a Build just showed (its token must hash to the stored
+//                one), or else a fresh link (the old one stops working).
+//                Email invite: launch-invite resend. Logs email_sent — never
+//                the URL.
+//
+// New invites are creator invites only (2026-12-05): a private draft and a
+// handle. Nothing here creates an email-style invite (launch-invite invite,
+// account pre-created, build public); those stay for the people who already
+// have one.
 //
 // The raw claim URL passes through this function to the admin's browser and
 // nowhere else: not into a table, not into a log line. It is the only copy
@@ -45,6 +66,8 @@
 // -----------------------------------------------------------------------------
 
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { creatorInviteEmail, loadEmailBuild, sendEmail, logSend, SITE } from '../_shared/email.ts';
+import { sha256Hex } from '../_shared/token.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -84,10 +107,16 @@ const UUID_ANY  = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 const HANDLE_RE = /^[a-zA-Z0-9_]{3,24}$/;
 const DATE_RE   = /^\d{4}-\d{2}-\d{2}$/;
 const TOKEN_RE  = /[?&]t=[A-Za-z0-9_-]{16,}/i;
+const EMAIL_RE  = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;   // the prospects.email CHECK
+const IG_RE     = /^https:\/\/(www\.)?instagram\.com\//;   // creator-invite's
+const CREATOR_LINK = `${SITE}/gunforma-creator.html?t=`;
 const LOG_TYPES = ['dm_sent', 'followup_sent', 'note'];
 const CHANNELS  = ['dm', 'email', 'other'];
 const ACTIONS   = ['pipeline', 'person', 'drafts', 'add', 'update', 'attach', 'detach',
-                   'log', 'lost', 'reopen', 'copy-dm', 'invite', 'revoke'];
+                   'log', 'lost', 'reopen', 'copy-dm', 'invite', 'revoke',
+                   'check-handle', 'post-invite', 'add-to-invite', 'send-email'];
+// A live invite a build can still be added to.
+const OPEN_STATUSES_EXCLUDED = ['claimed', 'declined', 'revoked'];
 
 // The build id a pasted /b/<slug>-<uuid> link (or a bare uuid) names: the
 // LAST uuid in it, the same rule as _build-url.mjs.
@@ -130,6 +159,11 @@ function personPatch(body: any): { patch: Record<string, unknown> } | { error: s
       if (!Number.isInteger(n) || n < 0) return { error: 'follower_count must be a whole number' };
       patch.follower_count = n;
     }
+  }
+  if ('email' in body) {
+    const v = str(body.email);
+    if (v && (v.length > 254 || !EMAIL_RE.test(v))) return { error: 'email does not look like an address' };
+    patch.email = v ? v.toLowerCase() : null;
   }
   if ('follow_up_at' in body) {
     const v = str(body.follow_up_at);
@@ -241,6 +275,148 @@ Deno.serve(async (req) => {
     } catch (e) {
       return { status: 0, body: { error: `could not reach ${name}: ${(e as Error).message}` } };
     }
+  }
+
+  // Who holds a handle. A revoked invite holds nothing; a claimed or declined
+  // one still does (the handle is that person's), but takes no more builds.
+  // deno-lint-ignore no-explicit-any
+  async function heldBy(handle: string): Promise<any> {
+    const { data: inv } = await supabase.from('creator_invites')
+      .select('id, handle, status').ilike('handle', handle).neq('status', 'revoked').maybeSingle();
+    if (inv) {
+      const { data: p } = await supabase.from('prospects').select('id').eq('creator_invite_id', inv.id).maybeSingle();
+      const { data: links } = await supabase.from('creator_invite_builds').select('build_id').eq('invite_id', inv.id);
+      return {
+        kind: 'invite', handle: inv.handle, status: inv.status, person_id: p?.id || null,
+        builds: (links || []).length, can_add: !OPEN_STATUSES_EXCLUDED.includes(inv.status),
+      };
+    }
+    const { data: prof } = await supabase.from('profiles').select('id').ilike('username', handle).limit(1);
+    if (prof && prof.length) return { kind: 'profile', handle, can_add: false };
+    const { data: pe } = await supabase.from('prospects').select('id, claim_invite_id').ilike('handle', handle).limit(1);
+    if (pe && pe.length && pe[0].claim_invite_id) return { kind: 'email_invite', handle, person_id: pe[0].id, can_add: false };
+    return null;
+  }
+
+  function heldSentence(h: { kind: string; handle: string; status?: string }): string {
+    if (h.kind === 'invite') {
+      return h.status === 'claimed' ? `@${h.handle} already claimed their invite — this is a real account now`
+        : h.status === 'declined' ? `@${h.handle} said no to their invite`
+        : `@${h.handle} already has an invite (${h.status})`;
+    }
+    if (h.kind === 'profile') return `a Gunforma account already uses @${h.handle}`;
+    return `@${h.handle} is already on an email invite`;
+  }
+
+  // A build that may go onto an invite: an unowned private draft on no invite.
+  async function freeDraft(buildId: string): Promise<string | null> {
+    const { data: b } = await supabase.from('builds').select('id, status, user_id').eq('id', buildId).maybeSingle();
+    if (!b) return 'no such build';
+    if (b.status !== 'draft') return 'that build is not a private draft';
+    if (b.user_id) return 'that build already has an owner';
+    const { data: on } = await supabase.from('creator_invite_builds').select('build_id').eq('build_id', buildId);
+    if (on && on.length) return 'that build is already on an invite';
+    return null;
+  }
+
+  // ── check-handle ───────────────────────────────────────────────────────
+  if (action === 'check-handle') {
+    const handle = String(body.handle || '').trim().replace(/^@/, '');
+    if (!HANDLE_RE.test(handle)) return json({ error: 'handle must be 3–24 characters: letters, numbers, underscores' }, 400);
+    const held = await heldBy(handle);
+    const { data: pe } = await supabase.from('prospects').select('id, email').ilike('handle', handle).limit(1);
+    return json({ handle, held: held ? { ...held, message: heldSentence(held) } : null,
+                  person_id: pe && pe.length ? pe[0].id : null, has_email: !!(pe && pe.length && pe[0].email) });
+  }
+
+  // ── post-invite: Post a Build's one step ───────────────────────────────
+  if (action === 'post-invite') {
+    const handle = String(body.handle || '').trim().replace(/^@/, '');
+    if (!HANDLE_RE.test(handle)) return json({ error: 'handle must be 3–24 characters: letters, numbers, underscores' }, 400);
+    const buildId = String(body.build_id || '').trim().toLowerCase();
+    if (!UUID_RE.test(buildId)) return json({ error: 'build_id is required' }, 400);
+    const ig = str(body.instagram_url);
+    if (ig && !IG_RE.test(ig)) return json({ error: 'instagram_url must start with https://instagram.com/' }, 400);
+    const pp = personPatch({ email: body.email, where_found: body.where_found, notes: body.notes });
+    if ('error' in pp) return json({ error: pp.error }, 400);
+
+    const held = await heldBy(handle);
+    if (held) return json({ error: heldSentence(held), held: { ...held, message: heldSentence(held) } }, 409);
+    const notFree = await freeDraft(buildId);
+    if (notFree) return json({ error: notFree }, 409);
+
+    // The person: found by handle (blanks filled, nothing overwritten), or made.
+    let personId: string;
+    const { data: found } = await supabase.from('prospects').select('*').ilike('handle', handle).limit(1);
+    if (found && found.length) {
+      const p = found[0];
+      personId = p.id;
+      const fill: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries({ ...pp.patch, instagram_url: ig, display_name: str(body.display_name) })) {
+        if (v && !p[k]) fill[k] = v;
+      }
+      if (Object.keys(fill).length) {
+        const { error } = await supabase.from('prospects').update({ ...fill, updated_at: new Date().toISOString() }).eq('id', personId);
+        if (error) return json({ error: 'could not update the person: ' + error.message }, 500);
+      }
+    } else {
+      const row: Record<string, unknown> = { handle, instagram_url: ig, display_name: str(body.display_name) };
+      for (const [k, v] of Object.entries(pp.patch)) if (v) row[k] = v;
+      const { data: ins, error } = await supabase.from('prospects').insert(row).select('id').single();
+      if (error || !ins) return json({ error: 'could not add the person: ' + (error?.message || 'no row') }, 500);
+      personId = ins.id;
+    }
+
+    const r = await callFn('creator-invite', {
+      action: 'invite', handle, build_ids: [buildId],
+      display_name: str(body.display_name) || undefined,
+      instagram_url: ig || undefined,
+      source: pp.patch.where_found || undefined,
+    });
+    if (r.body?.skipped) {
+      const again = await heldBy(handle);
+      return json({ error: r.body.reason || 'an invite for this handle already exists', held: again ? { ...again, message: heldSentence(again) } : null }, 409);
+    }
+    if (r.status !== 200 || !r.body?.claim_url) {
+      // Keep the build with the person, so Outreach shows it ready to invite.
+      await attachBuilds(personId, [buildId]);
+      return json({ error: (r.body?.error || `creator-invite answered ${r.status}`) + ' — the build is saved and waiting under this person in Outreach',
+                    person_id: personId }, r.status && r.status !== 200 ? r.status : 502);
+    }
+    const { data: linked } = await supabase.from('prospects').select('creator_invite_id, email').eq('id', personId).maybeSingle();
+    if (!linked?.creator_invite_id) {
+      return json({ error: 'the invite was made but is not linked to this person — reload Outreach; the link below still works',
+                    claim_url: r.body.claim_url, person_id: personId }, 500);
+    }
+    await logEvent(personId, 'link_copied', 'dm', 'Invite created from Post a Build; link shown once');
+    return json({ success: true, handle, claim_url: r.body.claim_url, expires_at: r.body.expires_at,
+                  person_id: personId, has_email: !!linked.email });
+  }
+
+  // ── add-to-invite: a build onto a handle's live invite ─────────────────
+  if (action === 'add-to-invite') {
+    const handle = String(body.handle || '').trim().replace(/^@/, '');
+    if (!HANDLE_RE.test(handle)) return json({ error: 'handle must be 3–24 characters: letters, numbers, underscores' }, 400);
+    const buildId = String(body.build_id || '').trim().toLowerCase();
+    if (!UUID_RE.test(buildId)) return json({ error: 'build_id is required' }, 400);
+    const held = await heldBy(handle);
+    if (!held || held.kind !== 'invite') return json({ error: `@${handle} has no invite to add to` }, 409);
+    if (!held.can_add) return json({ error: heldSentence(held) + ' — no builds can be added' }, 409);
+    const notFree = await freeDraft(buildId);
+    if (notFree) return json({ error: notFree }, 409);
+    const { data: inv } = await supabase.from('creator_invites').select('id').ilike('handle', handle).neq('status', 'revoked').maybeSingle();
+    if (!inv) return json({ error: 'the invite is gone' }, 409);
+    const { data: links } = await supabase.from('creator_invite_builds').select('position').eq('invite_id', inv.id);
+    // deno-lint-ignore no-explicit-any
+    const pos = Math.max(-1, ...((links || []).map((l: any) => l.position ?? 0))) + 1;
+    const { data: ins, error } = await supabase.from('creator_invite_builds')
+      .insert({ invite_id: inv.id, build_id: buildId, position: pos }).select('build_id');
+    if (error || !ins || !ins.length) return json({ error: 'not added: ' + (error?.message || 'no row came back') }, 500);
+    if (held.person_id) {
+      const { data: b } = await supabase.from('builds').select('name').eq('id', buildId).maybeSingle();
+      await logEvent(held.person_id, 'note', null, `Build added to the invite from Post a Build: ${b?.name || buildId}`);
+    }
+    return json({ success: true, handle: held.handle, person_id: held.person_id, builds: held.builds + 1 });
   }
 
   // ── pipeline ───────────────────────────────────────────────────────────
@@ -403,9 +579,15 @@ Deno.serve(async (req) => {
       const { data: inv } = await supabase.from('creator_invites').select('status').eq('id', prospect.creator_invite_id).maybeSingle();
       if (inv && inv.status !== 'revoked') return json({ error: 'this person already has a live invite — use Copy DM' }, 409);
     }
-    const handle = String(body.handle || '').trim();
+    const handle = String(body.handle || '').trim().replace(/^@/, '');
     if (!HANDLE_RE.test(handle)) return json({ error: 'handle must be 3–24 characters: letters, numbers, underscores' }, 400);
     const ids = (Array.isArray(body.build_ids) ? body.build_ids : []).map((x: unknown) => String(x));
+    if ('email' in body && str(body.email)) {
+      const ep = personPatch({ email: body.email });
+      if ('error' in ep) return json({ error: ep.error }, 400);
+      const { error } = await supabase.from('prospects').update({ email: ep.patch.email, updated_at: new Date().toISOString() }).eq('id', id);
+      if (error) return json({ error: 'could not save the email: ' + error.message }, 500);
+    }
     if (!ids.length) return json({ error: 'pick at least one private draft build' }, 400);
     // The insert trigger links the invite to the person waiting under this
     // handle, so the person carries the invite's handle before the call.
@@ -433,6 +615,66 @@ Deno.serve(async (req) => {
     await supabase.from('prospect_builds').delete().eq('prospect_id', id).in('build_id', ids);
     await logEvent(id, 'link_copied', 'dm', 'Invite created; DM link made');
     return json({ success: true, claim_url: r.body.claim_url, expires_at: r.body.expires_at, person: await personRow(id) });
+  }
+
+  // ── send-email ─────────────────────────────────────────────────────────
+  if (action === 'send-email') {
+    if (prospect.creator_invite_id) {
+      const to = str(prospect.email);
+      if (!to) return json({ error: 'no email for this person — add one first' }, 409);
+      const resendKey = Deno.env.get('RESEND_API_KEY');
+      if (!resendKey) return json({ error: 'Server misconfigured: RESEND_API_KEY missing' }, 500);
+      const { data: inv } = await supabase.from('creator_invites')
+        .select('id, handle, status, token_hash').eq('id', prospect.creator_invite_id).maybeSingle();
+      if (!inv || inv.status === 'revoked') return json({ error: 'the invite is gone' }, 409);
+      if (inv.status === 'claimed')  return json({ error: 'already claimed — nothing to send' }, 409);
+      if (inv.status === 'declined') return json({ error: 'they said no — no email for a declined invite' }, 409);
+      // The link Post a Build just showed, if it is still the live one;
+      // otherwise a fresh one (which kills the old).
+      let claimUrl: string | null = null;
+      let rotated = false;
+      const given = str(body.claim_url);
+      if (given) {
+        const raw = given.startsWith(CREATOR_LINK) ? given.slice(CREATOR_LINK.length) : '';
+        if (!raw || !/^[A-Za-z0-9_-]{16,}$/.test(raw) || !inv.token_hash || (await sha256Hex(raw)) !== inv.token_hash) {
+          return json({ error: 'that link is no longer the current one — use Send email in Outreach for a fresh one' }, 409);
+        }
+        claimUrl = given;
+      } else {
+        const r = await callFn('creator-invite', { action: 'new-link', handle: inv.handle });
+        if (r.status !== 200 || !r.body?.claim_url) {
+          return json({ error: r.body?.error || `creator-invite answered ${r.status}` }, r.status && r.status !== 200 ? r.status : 502);
+        }
+        claimUrl = r.body.claim_url;
+        rotated = true;
+      }
+      const { data: first } = await supabase.from('creator_invite_builds')
+        .select('build_id, position').eq('invite_id', inv.id).order('position', { ascending: true }).limit(1);
+      const mail = creatorInviteEmail(claimUrl!, inv.handle, await loadEmailBuild(supabase, first && first.length ? first[0].build_id : null));
+      const sent = await sendEmail({ apiKey: resendKey, to, subject: mail.subject, html: mail.html, text: mail.text });
+      logSend('outreach-admin', 'creator-invite-email', inv.id, sent);
+      if (!sent.ok) {
+        // A rotated link is the only live one now, so it goes back to the
+        // admin with the failure — to DM instead.
+        return json({ error: `Resend did not accept the email (${sent.status}: ${sent.body})`,
+                      ...(rotated ? { claim_url: claimUrl } : {}) }, 502);
+      }
+      await logEvent(id, 'email_sent', 'email', rotated
+        ? 'Creator invite emailed (new link; the previous one stopped working)'
+        : 'Creator invite emailed');
+      return json({ success: true, rotated, person: await personRow(id) });
+    }
+    if (prospect.claim_invite_id) {
+      const { data: inv } = await supabase.from('claim_invites').select('email, build_id').eq('id', prospect.claim_invite_id).maybeSingle();
+      if (!inv) return json({ error: 'the invite is gone' }, 409);
+      const r = await callFn('launch-invite', { action: 'resend', email: inv.email, build_id: inv.build_id });
+      if (r.status !== 200 || !r.body?.success) {
+        return json({ error: r.body?.error || `launch-invite answered ${r.status}` }, r.status && r.status !== 200 ? r.status : 502);
+      }
+      await logEvent(id, 'email_sent', 'email', 'Email invite re-sent (new link; the previous one stopped working)');
+      return json({ success: true, rotated: true, person: await personRow(id) });
+    }
+    return json({ error: 'no invite yet — create one first' }, 409);
   }
 
   // ── revoke ─────────────────────────────────────────────────────────────
