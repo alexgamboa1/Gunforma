@@ -481,7 +481,14 @@ Deno.serve(async (req) => {
         .select('handle, status, display_name, bio, instagram_url, youtube_url, sent_via, source').eq('id', prospect.creator_invite_id).maybeSingle();
       invite = data;
     }
-    return json({ person: row, prospect, invite, events: events || [], builds: await buildsById(row?.build_ids || []) });
+    // The account's username once claimed: a creator may choose their own
+    // at claim time, so it can differ from the invite handle.
+    let username: string | null = null;
+    if (row?.user_id) {
+      const { data } = await supabase.from('profiles').select('username').eq('id', row.user_id).maybeSingle();
+      username = data?.username ?? null;
+    }
+    return json({ person: row, prospect, invite, username, events: events || [], builds: await buildsById(row?.build_ids || []) });
   }
 
   if (action === 'update') {

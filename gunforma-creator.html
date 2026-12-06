@@ -139,6 +139,21 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .field-input { width: 100%; font-size: 14px; font-family: inherit; border: 0.5px solid #d5d5d5; border-radius: 6px; padding: 11px 12px; margin-bottom: 14px; background: #fff; color: #1a1a1a; }
 .field-input:focus { outline: none; border-color: #1d6fb8; }
 .cf-turnstile { margin-bottom: 14px; }
+
+/* Username: pre-filled with the invite handle, editable, checked live —
+   same rules and words as gunforma-complete-profile.html. */
+.un-block { border-top: 0.5px solid #e5e5e5; margin-top: 18px; padding-top: 18px; }
+.un-block .field-input { margin-bottom: 6px; }
+.field-input.error { border-color: #e25c3a; }
+.field-input.success { border-color: #22a06b; }
+.username-status { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+.username-status.checking { color: #999; }
+.username-status.available { color: #1d7a52; }
+.username-status.taken { color: #c2462a; }
+.field-help { font-size: 12px; color: #888; line-height: 1.5; min-height: 0; }
+.field-help.error { color: #c2462a; }
+.un-preview { font-size: 13px; color: #555; margin: 8px 0 16px; word-break: break-all; }
+.un-preview strong { color: #1a1a1a; }
 .pending-box { background: #fdf6e3; border: 0.5px solid #ecd9a0; border-radius: 6px; padding: 12px 14px; font-size: 12px; color: #6b5516; line-height: 1.7; margin-bottom: 16px; }
 .pending-box strong { color: #4a3a0a; }
 .pending-box ol { margin: 6px 0 0 18px; }
@@ -204,9 +219,22 @@ var AGREEMENT_VERSION = 'v1-2026-01';
 var TOKEN_KEY = 'gf_creator_token';     // localStorage: survives OAuth AND the email-confirm tab
 var PENDING_KEY = 'gf_pending_confirm'; // {email, ts} — an account exists but is unconfirmed; gunforma-signup.html sets it too
 
+var USERNAME_KEY = 'gf_creator_username'; // {handle, username}: the chosen name survives the sign-in round trip
+
 var TOKEN = null;
 var PREVIEW = null;        // the creator_invite_preview payload
 var SESSION_EMAIL = null;  // set when a session exists
+var SESSION_UID = null;
+var OWN_USERNAME = null;   // the signed-in account's current username, which is theirs to keep
+
+// The username the claim will write. Pre-filled with the invite handle;
+// the creator may change it. USERNAME_OK is true only once the check below
+// has said "Available" for exactly this value.
+var CHOSEN = '';
+var USERNAME_OK = false;
+var USERNAME_RE = /^[a-zA-Z0-9_]{3,24}$/;   // profiles_username_check
+var usernameTimer = null;
+var usernameSeq = 0;
 
 function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function photoUrl(path) { return SUPABASE_URL + '/storage/v1/object/public/build-photos/' + path; }
@@ -235,6 +263,17 @@ function readPending() {
 }
 function setPending(email) { try { localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email, ts: Date.now() })); } catch (e) { /* ignore */ } }
 function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* ignore */ } }
+function readChosen(handle) {
+  try {
+    var v = JSON.parse(localStorage.getItem(USERNAME_KEY) || 'null');
+    if (v && v.handle === handle && typeof v.username === 'string') return v.username;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+function storeChosen() {
+  try { localStorage.setItem(USERNAME_KEY, JSON.stringify({ handle: PREVIEW.handle, username: CHOSEN })); } catch (e) { /* ignore */ }
+}
+function clearChosen() { try { localStorage.removeItem(USERNAME_KEY); } catch (e) { /* ignore */ } }
 
 // ============================================================
 // INIT — recover the token (URL first, sessionStorage after OAuth),
@@ -258,8 +297,18 @@ function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e
   // consumed by the shared client; getSession waits for it).
   try {
     var s = await sb.auth.getSession();
-    if (s && s.data && s.data.session) SESSION_EMAIL = s.data.session.user.email || '(signed in)';
+    if (s && s.data && s.data.session) {
+      SESSION_EMAIL = s.data.session.user.email || '(signed in)';
+      SESSION_UID = s.data.session.user.id || null;
+    }
   } catch (e) { /* anonymous is fine */ }
+  // A name the account already has is theirs, so it reads "Available" to them.
+  if (SESSION_UID) {
+    try {
+      var own = await sb.from('profiles').select('username').eq('id', SESSION_UID).maybeSingle();
+      OWN_USERNAME = (own && own.data && own.data.username) || null;
+    } catch (e) { /* the server decides at claim time */ }
+  }
   if (SESSION_EMAIL) clearPending();  // a session means the account is confirmed
 
   // A failure to REACH the function is not a verdict on the link. The dead
@@ -291,8 +340,10 @@ function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e
 // ============================================================
 function renderPreview() {
   var p = PREVIEW;
+  CHOSEN = readChosen(p.handle);
+  if (CHOSEN == null) CHOSEN = p.handle;
   document.getElementById('hero-eyebrow').textContent = 'Only you can see this';
-  document.getElementById('hero-title').textContent = '@' + p.handle + ' — this page is yours if you want it';
+  document.getElementById('hero-title').textContent = '@' + CHOSEN + ' — this page is yours if you want it';
   document.getElementById('hero-sub').textContent = 'We put your builds on Gunforma so people can see every part without asking. Nothing is public yet — it goes live only if you claim it.';
 
   var buildsHtml = (p.builds || []).map(function(b) {
@@ -317,20 +368,30 @@ function renderPreview() {
   if (p.instagram_url) linksHtml += '<a class="cr-link" href="' + escH(p.instagram_url) + '" target="_blank" rel="noopener">Instagram</a>';
   if (p.youtube_url)   linksHtml += '<a class="cr-link" href="' + escH(p.youtube_url) + '" target="_blank" rel="noopener">YouTube</a>';
 
+  // Above sign-in and the claim alike: the name is chosen before the account
+  // exists, and kept (USERNAME_KEY) through the Google or email round trip.
+  var usernameHtml =
+    '<div class="un-block">' +
+      '<label class="field-label" for="un-input">Username <span class="username-status" id="un-status"></span></label>' +
+      '<input class="field-input" id="un-input" type="text" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + escH(CHOSEN) + '" oninput="onUsernameInput()"/>' +
+      '<div class="field-help" id="un-help">Letters, numbers and underscores, 3–24 characters.</div>' +
+      '<div class="un-preview" id="un-preview"></div>' +
+    '</div>';
+
   var authHtml;
   if (SESSION_EMAIL) {
-    authHtml =
+    authHtml = usernameHtml +
       '<div class="signed-in-as">Claiming as <strong>' + escH(SESSION_EMAIL) + '</strong> — <button onclick="switchAccount()">not you?</button></div>' +
       '<div class="checkbox-row">' +
         '<input type="checkbox" id="consent" onchange="refreshClaimState()"/>' +
         '<label for="consent">I agree to Gunforma\'s <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>, these are my builds, and they may be displayed publicly under my name.</label>' +
       '</div>' +
       '<button class="btn-submit" id="claim-btn" onclick="handleClaim()" disabled>' +
-        '<div class="spinner" id="spinner"></div><span id="claim-btn-text">Claim @' + escH(p.handle) + ' →</span>' +
+        '<div class="spinner" id="spinner"></div><span id="claim-btn-text">Claim @' + escH(CHOSEN) + ' →</span>' +
       '</button>';
   } else {
     var pending = readPending();
-    authHtml =
+    authHtml = usernameHtml +
       (pending
         ? '<div class="pending-box"><strong>You created an account (' + escH(pending.email) + ') — if you haven\'t confirmed it yet, nothing is claimed.</strong>' +
           '<ol><li>Open the confirmation email from Gunforma.</li>' +
@@ -368,17 +429,90 @@ function renderPreview() {
   document.getElementById('card').innerHTML =
     '<div class="global-error" id="global-error"></div>' +
     '<div class="cr-head">' +
-      '<div class="cr-avatar">' + escH((p.handle || '?').charAt(0).toUpperCase()) + '</div>' +
-      '<div><div class="cr-handle">@' + escH(p.handle) + '</div>' +
+      '<div class="cr-avatar" id="cr-avatar">' + escH((CHOSEN || '?').charAt(0).toUpperCase()) + '</div>' +
+      '<div><div class="cr-handle" id="cr-handle">@' + escH(CHOSEN) + '</div>' +
       (p.display_name ? '<div class="cr-name">' + escH(p.display_name) + '</div>' : '') + '</div>' +
     '</div>' +
     (p.bio ? '<div class="cr-bio">' + escH(p.bio) + '</div>' : '') +
     (linksHtml ? '<div class="cr-links">' + linksHtml + '</div>' : '') +
     '<div class="cr-section-label">' + (p.builds || []).length + ' build' + ((p.builds || []).length === 1 ? '' : 's') + ', ready to go live under your name</div>' +
     buildsHtml +
-    '<div class="note-box"><strong>Nothing is public yet.</strong> Claim it and this becomes gunforma.com/u/' + escH(p.handle) + ' — your builds, every part linked, under your name. Spot a wrong part? Claim it and tell us; we\'ll fix it. Not interested? One click below deletes everything we drafted.</div>' +
+    '<div class="note-box"><strong>Nothing is public yet.</strong> Claim it and this becomes gunforma.com/u/<span id="note-username">' + escH(CHOSEN) + '</span> — your builds, every part linked, under your name. Spot a wrong part? Claim it and tell us; we\'ll fix it. Not interested? One click below deletes everything we drafted.</div>' +
     authHtml +
     '<button class="btn-decline" onclick="askDecline()">Not interested — delete this page</button>';
+  onUsernameInput(true);
+}
+
+// ============================================================
+// USERNAME — the same check as gunforma-complete-profile.html: shape first,
+// then a debounced look at profiles and at username_is_held(). Their OWN
+// invite handle is held FOR them, so it is available without asking, and so
+// is the name the signed-in account already has. The server re-checks
+// everything at claim time (claim_creator_invite → username_taken /
+// username_invalid), so this is a convenience, never the gate.
+// ============================================================
+function sameName(a, b) { return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase(); }
+
+function applyUsername() {
+  var shown = CHOSEN || PREVIEW.handle;
+  document.getElementById('hero-title').textContent = '@' + shown + ' — this page is yours if you want it';
+  var h = document.getElementById('cr-handle'); if (h) h.textContent = '@' + shown;
+  var a = document.getElementById('cr-avatar'); if (a) a.textContent = shown.charAt(0).toUpperCase();
+  var n = document.getElementById('note-username'); if (n) n.textContent = shown;
+  var pv = document.getElementById('un-preview');
+  if (pv) pv.innerHTML = CHOSEN ? 'Your page will be gunforma.com/u/<strong>' + escH(CHOSEN) + '</strong>' : '';
+  var tx = document.getElementById('claim-btn-text');
+  if (tx && !document.getElementById('spinner').classList.contains('show')) tx.textContent = 'Claim @' + shown + ' →';
+  refreshClaimState();
+}
+
+function setUsernameState(kind, statusText, helpText) {
+  var st = document.getElementById('un-status');
+  var help = document.getElementById('un-help');
+  var input = document.getElementById('un-input');
+  if (!st) return;
+  st.textContent = statusText;
+  st.className = 'username-status ' + (kind === 'ok' ? 'available' : kind === 'checking' ? 'checking' : kind === 'bad' ? 'taken' : '');
+  input.className = 'field-input' + (kind === 'ok' ? ' success' : kind === 'bad' ? ' error' : '');
+  help.textContent = helpText;
+  help.className = 'field-help' + (kind === 'bad' ? ' error' : '');
+  USERNAME_OK = kind === 'ok';
+  refreshClaimState();
+}
+
+function onUsernameInput(initial) {
+  var input = document.getElementById('un-input');
+  if (!input) return;
+  CHOSEN = input.value.trim().replace(/^@+/, '');
+  if (!initial) storeChosen();
+  clearTimeout(usernameTimer);
+  var seq = ++usernameSeq;
+  USERNAME_OK = false;
+  applyUsername();
+
+  if (!CHOSEN) return setUsernameState('bad', '', 'Pick a username: letters, numbers and underscores, 3–24 characters.');
+  if (!USERNAME_RE.test(CHOSEN)) return setUsernameState('bad', 'Invalid', '3–24 characters, letters/numbers/underscores only.');
+  if (sameName(CHOSEN, PREVIEW.handle)) return setUsernameState('ok', 'Available ✓', 'This is the handle we saved for you.');
+  if (sameName(CHOSEN, OWN_USERNAME))  return setUsernameState('ok', 'Available ✓', 'This is your current username.');
+
+  setUsernameState('checking', 'Checking…', '');
+  var val = CHOSEN;
+  usernameTimer = setTimeout(async function () {
+    var taken = false;
+    try {
+      // ilike, so "Name" and "name" collide as they do on the server; "_" is
+      // a LIKE wildcard, so escape it.
+      var res = await sb.from('profiles').select('username').ilike('username', val.replace(/_/g, '\\_')).limit(1);
+      if (res && res.data && res.data.length) taken = true;
+      if (!taken) {
+        var held = await sb.rpc('username_is_held', { p_username: val });
+        if (held && held.data === true) taken = true;
+      }
+    } catch (e) { /* the claim re-checks on the server */ }
+    if (seq !== usernameSeq) return;   // they kept typing
+    if (taken) setUsernameState('bad', 'Taken', 'That username is already in use. Try another.');
+    else       setUsernameState('ok', 'Available ✓', '');
+  }, 500);
 }
 
 // ============================================================
@@ -386,38 +520,48 @@ function renderPreview() {
 // ============================================================
 function refreshClaimState() {
   var btn = document.getElementById('claim-btn');
-  if (btn) btn.disabled = !document.getElementById('consent').checked;
+  if (btn && !document.getElementById('spinner').classList.contains('show')) {
+    btn.disabled = !(document.getElementById('consent').checked && USERNAME_OK);
+  }
 }
 
 async function handleClaim() {
   showError('');
+  if (!USERNAME_OK) return;
   var btn = document.getElementById('claim-btn');
   var sp  = document.getElementById('spinner');
   var tx  = document.getElementById('claim-btn-text');
   btn.disabled = true; sp.classList.add('show'); tx.textContent = 'Claiming…';
 
+  // The handle as given needs no username: the claim's default. Anything
+  // else is sent and checked again on the server.
+  var body = { action: 'claim', token: TOKEN, agreement_version: AGREEMENT_VERSION };
+  if (CHOSEN !== PREVIEW.handle) body.username = CHOSEN;
+
   var res;
   try {
-    res = await sb.functions.invoke('creator-claim', {
-      body: { action: 'claim', token: TOKEN, agreement_version: AGREEMENT_VERSION },
-    });
+    res = await sb.functions.invoke('creator-claim', { body: body });
   } catch (e) { res = { error: e }; }
 
   if (res.error) {
     var code = '';
     try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
-    sp.classList.remove('show'); tx.textContent = 'Claim @' + PREVIEW.handle + ' →'; btn.disabled = false;
+    sp.classList.remove('show'); tx.textContent = 'Claim @' + CHOSEN + ' →'; refreshClaimState();
     if (code === 'not_signed_in')   { showError('Your sign-in expired. Sign in again and retry.'); return; }
     if (code === 'already_claimed') return showAlreadyClaimed();
     if (code === 'expired')         return showExpired();
     if (code === 'handle_taken')    { showError('Someone just took this username. Message us and we\'ll sort it out.'); return; }
+    if (code === 'username_taken')  { setUsernameState('bad', 'Taken', 'Someone has that username. Pick another.'); return; }
+    if (code === 'username_invalid'){ setUsernameState('bad', 'Invalid', '3–24 characters, letters/numbers/underscores only.'); return; }
     if (code === 'builds_changed')  { showError('Your builds changed on our side since this link was made. Message us and we\'ll send a fresh link.'); return; }
     showError('That didn\'t go through. Try again, or message us on Instagram.');
     return;
   }
 
-  clearToken(); clearPending();
-  var handle = (res.data && res.data.handle) || PREVIEW.handle;
+  clearToken(); clearPending(); clearChosen();
+  // The name the server actually wrote (an older creator-claim returns only
+  // the handle, and wrote the handle).
+  var handle = (res.data && (res.data.username || res.data.handle)) || PREVIEW.handle;
   document.getElementById('hero-eyebrow').textContent = 'Live';
   document.getElementById('hero-title').textContent = 'Welcome to Gunforma, @' + handle;
   document.getElementById('hero-sub').textContent = '';
@@ -529,9 +673,9 @@ async function handleEmailSubmit() {
 async function emailSignUp(email, password, captchaToken) {
   emailFormBusy(true, 'Creating your account…');
 
-  // No username here on purpose: the claim gives this account the invite's
-  // handle, so asking for a throwaway name just to rename it is the detour
-  // this form replaces.
+  // No username in the sign-up on purpose: the claim writes the one chosen
+  // in the Username field above (the invite's handle unless they changed
+  // it), so a throwaway name here would only be renamed a step later.
   var res = await sb.auth.signUp({
     email: email,
     password: password,
@@ -683,7 +827,7 @@ async function handleDecline() {
     showError('That didn\'t go through. Try again, or just ignore this link — nothing goes live without you.');
     return;
   }
-  clearToken(); clearPending();
+  clearToken(); clearPending(); clearChosen();
   showDeclined(true);
 }
 

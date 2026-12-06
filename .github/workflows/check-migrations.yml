@@ -159,6 +159,17 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/outreach.sql
 
+      # Creator claim with a chosen username: the default claim unchanged, a
+      # free name written, a name taken by a profile or held by another
+      # invite refused (username_taken), a malformed one refused
+      # (username_invalid), and the original handle reserved for the
+      # claimer: the owner can take it back, nobody else can, and a
+      # deleted account releases it.
+      - name: creator claim takes a chosen username and keeps the handle reserved
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/creator-claim-username.sql
+
       - name: Stop the local stack
         if: always()
         run: supabase stop --no-backup || true

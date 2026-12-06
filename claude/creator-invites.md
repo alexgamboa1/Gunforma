@@ -54,10 +54,11 @@ NOTHING until the creator signs in themselves.
      inline email form: create an account or sign in, Turnstile-gated; the
      confirmation link lands back on the invite page, signed in) and accept
      the terms. One database transaction
-     (`claim_creator_invite`) gives their profile the handle + bio + links
-     (never overwriting anything they already set), stamps their consent on
-     the builds, and flips the builds to `approved` under their account.
-     They land on `/u/<handle>`, live.
+     (`claim_creator_invite`) gives their profile the username they chose
+     (pre-filled with the handle, editable on the page since 2026-12-05) +
+     bio + links (never overwriting anything they already set), stamps their
+     consent on the builds, and flips the builds to `approved` under their
+     account. They land on `/u/<username>`, live.
    - **Not interested** — deletes the draft builds AND their storage files,
      wipes the drafted bio/links. No account needed to say no. The handle
      stays held so nobody can pose as them; `--revoke` releases it.
@@ -89,7 +90,17 @@ NOTHING until the creator signs in themselves.
 
 ## Known behaviors, chosen on purpose
 
-- Claiming **renames an existing account** to the invite's handle (the page
+- **The creator picks the username at claim** (2026-12-05,
+  `20261205180000_creator_claim_username.sql`). The page pre-fills the
+  handle and checks a change live, the same as the other username forms;
+  `claim_creator_invite(…, p_username)` re-checks it (`username_invalid`,
+  `username_taken` for another profile or another invite's handle). **A
+  claimed invite keeps its handle reserved for the claimer** — no new table:
+  `username_held_for(name, user)` counts a claimed invite against everyone
+  but `claimed_by`, so the owner can switch to it on their profile and no
+  one else can register it; a deleted account (`claimed_by` → NULL)
+  releases it. Builds, `/u/` and the outreach records follow the account.
+- Claiming **renames an existing account** to the chosen username (the page
   says which account it is claiming as). For a creator with an existing
   Gunforma account under another name, that is the point; `/u/<old name>`
   links stop resolving, same as any rename.
@@ -139,6 +150,13 @@ new-link, revoke. What changed around it:
 
 After a merge that touches the function: redeploy `creator-invite`, then
 `supabase db push --linked` — code first, as below.
+
+**The editable username (2026-12-05), in order:** merge (the page sends a
+`username` only when it differs from the handle, and reports the name the
+server wrote, so an old creator-claim degrades to the handle) →
+`supabase db push --linked` (the new `claim_creator_invite` keeps the old
+three-argument call working) → `supabase functions deploy creator-claim
+--project-ref lagjjcpclvzrjlrswojt` and `… outreach-admin …`.
 
 ## Deploy / config (one-time)
 

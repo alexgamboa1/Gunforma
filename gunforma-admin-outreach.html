@@ -638,6 +638,22 @@ async function openPerson(id) {
 
 function linkOut(label, url) { return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>' : ''; }
 
+// Once claimed, the Gunforma username can differ from the handle the invite
+// offered (the creator may pick their own at claim time). Both show only
+// then: a claim that kept the handle is one name, even when Instagram spells
+// it with a dot. The IG handle is read off their Instagram URL when there is
+// one, else the invite's handle.
+function claimedNames(d) {
+  var p = d.person || {}, pr = d.prospect || {};
+  if (!p.claimed_at || !d.username) return null;
+  var offered = String((d.invite && d.invite.handle) || pr.handle || p.handle || '').replace(/^@+/, '');
+  if (offered && offered.toLowerCase() === String(d.username).toLowerCase()) return null;
+  var m = String(pr.instagram_url || '').match(/instagram\.com\/([^/?#\s]+)/i);
+  var ig = (m ? m[1] : offered).replace(/^@+/, '');
+  if (!ig) return null;
+  return { ig: ig, username: d.username };
+}
+
 function renderPerson() {
   var d = OPEN, p = d.person || {}, pr = d.prospect || {};
   $('d-title').textContent = p.person || '—';
@@ -659,7 +675,11 @@ function renderPerson() {
     (live ? '<button type="button" class="btn btn-sm btn-danger" onclick="openRevoke()">Revoke</button>' : '');
 
   var links = [linkOut('Instagram', pr.instagram_url), linkOut('YouTube', pr.youtube_url), linkOut('Other', pr.other_url)].filter(Boolean).join(' · ');
-  if (p.claimed_at && p.handle) links += (links ? ' · ' : '') + linkOut('/u/' + p.handle, '/u/' + p.handle);
+  // The page lives at the ACCOUNT's username, which a creator may have
+  // chosen at claim time instead of the invite handle.
+  var pageName = d.username || p.handle;
+  if (p.claimed_at && pageName) links += (links ? ' · ' : '') + linkOut('/u/' + pageName, '/u/' + pageName);
+  var names = claimedNames(d);
 
   var buildIds = p.build_ids || [];
   var builds = buildIds.length ? buildIds.map(function (id) {
@@ -689,6 +709,8 @@ function renderPerson() {
                     '<button type="button" class="btn btn-sm" onclick="attachLink()">Attach</button></div>' : '') +
     '</div>' +
     '<div><div class="section-label">Details</div><div class="kv">' +
+      (names ? '<div class="k">IG handle</div><div style="padding-top:6px" id="d-ig-handle">@' + esc(names.ig) + '</div>' +
+               '<div class="k">Gunforma username</div><div style="padding-top:6px" id="d-username">@' + esc(names.username) + '</div>' : '') +
       (p.channel === 'email'
         // An email-style invite's address is the invite's own (claim_invites).
         ? '<div class="k">Email</div><div style="padding-top:6px">' + esc(p.email || '—') +

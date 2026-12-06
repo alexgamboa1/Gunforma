@@ -401,3 +401,34 @@ test('both new pages are noindex and carry no analytics tag', () => {
     assert.doesNotMatch(html, /cloudflareinsights|beacon\.min\.js/, f);
   }
 });
+
+// ── a creator who claimed under a name of their own ────────────────────────
+
+test('the card shows IG handle and Gunforma username once claimed, only when they differ', async () => {
+  const card = (username, extra = {}) => ({
+    person: P({ person_id: 'p1', person: '@test_builder_a', stage: 'claimed', channel: 'dm', claimed_at: '2026-12-05T10:00:00Z', handle: 'test_builder_a', ...extra }),
+    prospect: { handle: 'test_builder_a', instagram_url: 'https://instagram.com/test.builder.a' },
+    invite: { handle: 'test_builder_a', status: 'claimed' }, username, events: [], builds: {},
+  });
+  const open = async (person) => {
+    const p = loadPage('gunforma-admin-outreach.html', {
+      answers: { pipeline: { people: [person.person], builds: {} }, person },
+    });
+    await settle();
+    await p.ctx.openPerson('p1');
+    await settle();
+    return p.els['d-body'].innerHTML;
+  };
+  let html = await open(card('test_builder_c'));
+  assert.match(html, />IG handle<\/div><div[^>]*>@test\.builder\.a</);
+  assert.match(html, />Gunforma username<\/div><div[^>]*>@test_builder_c</);
+  assert.match(html, /href="[^"]*\/u\/test_builder_c"/, 'the page link follows the account');
+  assert.doesNotMatch(html, /\/u\/test_builder_a/);
+  // Kept the handle (any case): one name, no extra rows, even though
+  // Instagram spells it test.builder.a.
+  html = await open(card('Test_Builder_A'));
+  assert.doesNotMatch(html, /Gunforma username/);
+  // Not claimed yet: no username rows even if one came back.
+  html = await open({ ...card('test_builder_c'), person: P({ person_id: 'p1', person: '@test_builder_a', stage: 'opened', channel: 'dm', handle: 'test_builder_a' }) });
+  assert.doesNotMatch(html, /Gunforma username/);
+});
