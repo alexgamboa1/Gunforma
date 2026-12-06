@@ -21,9 +21,10 @@
 //             saying no must not require signing up. Works on an expired
 //             token too — a no is always accepted.
 //
-//   claim     { token, agreement_version }  + the creator's own JWT
+//   claim     { token, agreement_version, username? }  + the creator's own JWT
 //             The signed-in creator takes the page: their profile gets the
-//             handle, bio and links (never overwriting anything they already
+//             username they chose (the invite's handle when they send none;
+//             the handle then stays reserved for their account), bio and links (never overwriting anything they already
 //             set), the builds get their consent and go live under their
 //             account, all in ONE database transaction
 //             (public.claim_creator_invite). The JWT in the Authorization
@@ -68,7 +69,12 @@ function json(req: Request, body: unknown, status = 200): Response {
 const ERROR_STATUS: Record<string, number> = {
   invalid: 404, expired: 410, already_claimed: 409, declined: 410,
   handle_taken: 409, builds_changed: 409, no_profile: 409,
+  username_taken: 409, username_invalid: 400,
 };
+
+// profiles_username_check. The database checks it too; this only saves a
+// round trip for a name that cannot be one.
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,24}$/;
 
 const ACTIONS = ['preview', 'decline', 'claim'];
 const RATE_MAX_PER_HOUR = 30;
@@ -163,9 +169,16 @@ Deno.serve(async (req) => {
   const agreementVersion = String(body.agreement_version || '').trim();
   if (!agreementVersion) return json(req, { error: 'invalid' }, 400);
 
+  // username is optional: absent or blank claims under the invite's handle,
+  // exactly as before. Sent only when given, so a claim without one calls
+  // the database with the same three arguments it always did.
+  const username = String(body.username ?? '').trim();
+  if (username && !USERNAME_RE.test(username)) return json(req, { error: 'username_invalid' }, 400);
+
   return finish(await supabase.rpc('claim_creator_invite', {
     p_token_hash:        tokenHash,
     p_user_id:           userId,
     p_agreement_version: agreementVersion,
+    ...(username ? { p_username: username } : {}),
   }));
 });

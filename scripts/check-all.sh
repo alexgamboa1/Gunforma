@@ -91,6 +91,7 @@ check "field note voice lint"      scripts/field-notes-voice.test.mjs
 check "admin field-notes editor"   scripts/admin-field-notes.test.mjs
 check "admin outreach page"       scripts/admin-outreach.test.mjs
 check "post a build invite"       scripts/admin-post-invite.test.mjs
+check "creator claim username"   scripts/creator-claim-username.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
@@ -213,7 +214,7 @@ NOT_BUILD_CHECKS=(
   # rotating through creator-invite / launch-invite and storing no link,
   # post-invite (draft + invite + prospect, a held handle refused),
   # add-to-invite, send-email (creator email from the prospect's address,
-  # launch-invite resend for email invites), and token-shaped notes refused. Node 22.13 for the same reason as
+  # launch-invite resend for email invites), and token-shaped notes refused, and a claimed person's account username. Node 22.13 for the same reason as
   # launch-invite above. Run it before
   # `supabase functions deploy outreach-admin`.
   scripts/outreach-admin.test.mjs

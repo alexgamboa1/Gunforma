@@ -480,3 +480,19 @@ test('nothing creates an email-style invite: no action reaches launch-invite inv
   const launchCalls = [...src.matchAll(/callFn\('launch-invite',\s*\{\s*action:\s*'(\w+)'/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(launchCalls)].sort(), ['link', 'release', 'resend']);
 });
+
+test('person: a claimed creator comes back with the account\'s username, which can differ from the handle', async () => {
+  reset();
+  const OWNER = '00000000-0000-4000-8000-0000000000dd';
+  db.profiles.push({ id: OWNER, role: 'user', username: 'test_builder_c' });
+  db.outreach_pipeline[0] = { ...db.outreach_pipeline[0], stage: 'claimed', user_id: OWNER, claimed_at: '2026-12-05T10:00:00Z' };
+  db.creator_invites[0] = { ...db.creator_invites[0], status: 'claimed' };
+  const r = await call({ action: 'person', id: P_DM });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.username, 'test_builder_c');
+  assert.equal(r.json.invite.handle, 'carry_guy');
+  // Not claimed: no account, no username.
+  reset();
+  const r2 = await call({ action: 'person', id: P_DM });
+  assert.equal(r2.json.username, null);
+});
