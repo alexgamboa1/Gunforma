@@ -10,8 +10,8 @@
 //     with the invite handle, which reads Available without a lookup (it is
 //     held FOR them); the name the signed-in account already has does too
 //   - the live preview "Your page will be gunforma.com/u/<name>", the hero
-//     title, the card's handle, the note box and the button "Claim @<name> →"
-//     all follow what they type
+//     title, the card's handle and the note box follow what they type; the
+//     button says "Claim my build" whatever the name
 //   - the same rules as the other username forms: 3–24 letters, numbers and
 //     underscores ("Invalid"); "Taken" for an existing profile (case-
 //     insensitive, "_" escaped for ilike) or a name username_is_held() says
@@ -35,10 +35,15 @@ test('pre-filled with the invite handle, available without a lookup, everything 
   assert.equal(p.lookups.filter((l) => l[0] === 'profiles' || l[0] === 'rpc').length, 0, 'their own handle needs no lookup');
   assert.match(p.els['un-preview'].innerHTML, /gunforma\.com\/u\/<strong>test_builder_a<\/strong>/);
   assert.match(p.els['hero-title'].textContent, /^@test_builder_a — /);
-  // The field is above the sign-in, signed out.
+  // Signed out, in the order Alex set: Google, "or", Username, E-mail,
+  // Password, the agreement box, Turnstile, the button.
   const card = p.els.card.innerHTML;
-  assert.ok(card.indexOf('id="un-input"') < card.indexOf('btn-google'), 'username above Google');
-  assert.ok(card.indexOf('id="un-input"') < card.indexOf('id="su-email"'), 'username above email/password');
+  const order = ['btn-google', 'or-rule', 'id="un-input"', 'id="su-email"', 'id="su-password"', 'id="pw-rule"', 'id="su-legal"', 'id="ts-creator"', 'id="server-err"', 'id="su-btn"'];
+  const at = order.map((k) => card.indexOf(k));
+  assert.ok(at.every((i) => i >= 0), 'missing: ' + order.filter((k, i) => at[i] < 0).join(', '));
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'out of order: ' + order.join(' < '));
+  assert.match(card, /id="pw-rule"[^>]*>At least 8 characters</);
+  assert.doesNotMatch(card, /confirm-password|Confirm password/i);
 });
 
 test('signed in: the field is above the claim, and the button follows the name', async () => {
@@ -46,9 +51,9 @@ test('signed in: the field is above the claim, and the button follows the name',
   await settle();
   const card = p.els.card.innerHTML;
   assert.ok(card.indexOf('id="un-input"') < card.indexOf('id="claim-btn"'));
-  assert.equal(p.els['claim-btn-text'].textContent, 'Claim @test_builder_a →');
+  assert.match(card, /id="claim-btn-text">Claim my build</);
   await type(p, 'test_builder_c');
-  assert.equal(p.els['claim-btn-text'].textContent, 'Claim @test_builder_c →');
+  assert.match(p.els.card.innerHTML, /id="claim-btn-text">Claim my build</);
   assert.equal(p.els['hero-title'].textContent, '@test_builder_c — this page is yours if you want it');
   assert.equal(p.els['cr-handle'].textContent, '@test_builder_c');
   assert.equal(p.els['note-username'].textContent, 'test_builder_c');
@@ -105,7 +110,7 @@ test('the default claim sends no username; success names the handle', async () =
   await p.ctx.handleClaim();
   await settle();
   const sent = p.invokes.find((i) => i[1].action === 'claim')[1];
-  assert.deepEqual(Object.keys(sent).sort(), ['action', 'agreement_version', 'token']);
+  assert.deepEqual(Object.keys(sent).sort(), ['action', 'agreement_version', 'token'], 'an unticked opt-in must send nothing');
   assert.equal(p.els['hero-title'].textContent, 'Welcome to Gunforma, @test_builder_a');
   assert.match(p.els.card.innerHTML, /href="\/u\/test_builder_a"/);
 });
@@ -144,8 +149,9 @@ test('username_taken and username_invalid from the server show at the field', as
     assert.equal(status(p), word, code);
     assert.equal(p.els['un-input'].className, 'field-input error');
     assert.equal(p.els['claim-btn'].disabled, true, code + ': cannot re-send the same name');
-    assert.equal(p.els['claim-btn-text'].textContent, 'Claim @test_builder_c →');
-    assert.equal(p.els['global-error'].textContent || '', '', code + ' is not a page-level error');
+    assert.equal(p.els['claim-btn-text'].textContent, 'Claim my build');
+    assert.equal(p.els['server-err'].textContent || '', '', code + ' is not a page-level error');
+    assert.equal((p.els['global-error'] && p.els['global-error'].textContent) || '', '');
   }
 });
 
@@ -168,4 +174,16 @@ test('the choice survives the sign-in round trip in the return address, for this
   const bad = loadPage({ search: '?t=FAKEFAKEFAKEFAKE&u=no%20way!' });
   await settle();
   assert.equal(bad.els['un-input'].value, HANDLE);
+});
+
+test('signed in: the opt-in is unticked and sent only when ticked', async () => {
+  const p = loadPage({ session: SIGNED_IN });
+  await settle();
+  assert.match(p.els.card.innerHTML, /<input type="checkbox" id="marketing"\/><label for="marketing">Email me new builds and part deals\.<\/label>/);
+  assert.equal(p.els.marketing.checked, false);
+  confirmBoth(p);
+  p.els.marketing.checked = true;
+  await p.ctx.handleClaim();
+  await settle();
+  assert.equal(p.invokes.find((i) => i[1].action === 'claim')[1].marketing_consent, true);
 });

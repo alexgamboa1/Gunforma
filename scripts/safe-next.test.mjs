@@ -259,7 +259,10 @@ test('sign-up: next goes back to sign-in through Google, the confirmation email 
   const p = loadAuthPage('gunforma-signup.html', { search: '?next=%2Fgunforma-armory.html' });
   assert.equal(p.els['signin-link'].href, 'gunforma-signin.html?next=%2Fgunforma-armory.html');
   const src = read('gunforma-signup.html');
-  assert.match(src, /emailRedirectTo: siteBaseUrl\(\) \+ window\.SafeNext\.withNext\('\/gunforma-signin\.html', NEXT\)/);
+  // The confirmation email's return address is built by account-signup
+  // (2026-12-06) from the checked next this page sends.
+  assert.match(src, /if \(NEXT\) body\.next = NEXT;/);
+  assert.match(read('supabase/functions/account-signup/index.ts'), /SITE \+ '\/gunforma-signin\.html' \+ \(next && NEXT_RE\.test\(next\) \? '\?next=' \+ encodeURIComponent\(next\) : ''\)/);
   await p.ctx.handleGoogleSignIn();
   assert.equal(p.sbCalls[0][1].options.redirectTo, 'https://gunforma.com/gunforma-signin.html?next=%2Fgunforma-armory.html');
 });

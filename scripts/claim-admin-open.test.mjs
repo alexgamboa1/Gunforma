@@ -101,14 +101,15 @@ async function load(name) {
   assert.ok(ts.includes(IMPORT), name + ' no longer imports supabase-js the way this test expects');
   const dir = await mkdtemp(join(tmpdir(), name + '-'));
   await mkdir(join(dir, '_shared'));
-  for (const m of ['token', 'email']) {
+  for (const m of ['token', 'email', 'signup']) {
     const src = await readFile(join(ROOT, 'supabase/functions/_shared', m + '.ts'), 'utf8');
-    await writeFile(join(dir, '_shared', m + '.mjs'), nodeModule.stripTypeScriptTypes(src));
+    await writeFile(join(dir, '_shared', m + '.mjs'), nodeModule.stripTypeScriptTypes(src.replace("from './token.ts'", "from './token.mjs'")));
   }
   const out = join(dir, 'index.mjs');
   await writeFile(out, nodeModule.stripTypeScriptTypes(ts.replace(IMPORT, 'const { createClient } = globalThis.__fakeSupabase;')
     .replace("'../_shared/token.ts'", "'./_shared/token.mjs'")
-    .replace("'../_shared/email.ts'", "'./_shared/email.mjs'")));
+    .replace("'../_shared/email.ts'", "'./_shared/email.mjs'")
+    .replace("'../_shared/signup.ts'", "'./_shared/signup.mjs'")));
   await import(pathToFileURL(out).href);
   assert.equal(typeof served, 'function', name + ' never called Deno.serve');
   return (body, jwt) => served(new Request('https://proj.supabase.test/functions/v1/' + name, {

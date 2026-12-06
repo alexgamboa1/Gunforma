@@ -51,6 +51,15 @@
 //                one), or else a fresh link (the old one stops working).
 //                Email invite: launch-invite resend. Logs email_sent — never
 //                the URL.
+//   resend-confirmation { id }   the person claimed with an email sign-up
+//                and never confirmed it (2026-12-06: a claim goes live
+//                before confirmation): Supabase's own Confirm signup email,
+//                again, to the account's address. 3 per hour per account;
+//                refused once confirmed. Logs a note.
+//
+// pipeline and person carry email_confirmed (true / false, or null while
+// auth_email_confirmed() is not there yet) for every person who claimed: the
+// "email unconfirmed" badge.
 //
 // New invites are creator invites only (2026-12-05): a private draft and a
 // handle. Nothing here creates an email-style invite (launch-invite invite,
@@ -68,6 +77,7 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { creatorInviteEmail, loadEmailBuild, sendEmail, logSend, SITE } from '../_shared/email.ts';
 import { sha256Hex } from '../_shared/token.ts';
+import { rateOk, resendConfirmation } from '../_shared/signup.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://gunforma.com',
@@ -114,7 +124,9 @@ const LOG_TYPES = ['dm_sent', 'followup_sent', 'note'];
 const CHANNELS  = ['dm', 'email', 'other'];
 const ACTIONS   = ['pipeline', 'person', 'drafts', 'add', 'update', 'attach', 'detach',
                    'log', 'lost', 'reopen', 'copy-dm', 'invite', 'revoke',
-                   'check-handle', 'post-invite', 'add-to-invite', 'send-email'];
+                   'check-handle', 'post-invite', 'add-to-invite', 'send-email',
+                   'resend-confirmation'];
+const RESEND_CONFIRMATION_LIMIT = { max: 3, window: '1 hour' };
 // A live invite a build can still be added to.
 const OPEN_STATUSES_EXCLUDED = ['claimed', 'declined', 'revoked'];
 
@@ -220,10 +232,31 @@ Deno.serve(async (req) => {
     return out as Record<string, any>;
   }
 
+  // Whether each claimed account has confirmed its email. Tolerant: before
+  // the signup-completions migration the function is not there and every
+  // answer is null (no badge), never an error.
+  async function confirmedMap(userIds: string[]): Promise<Record<string, boolean> | null> {
+    const uniq = [...new Set(userIds.filter((x) => UUID_RE.test(x)))];
+    if (!uniq.length) return {};
+    const { data, error } = await supabase.rpc('auth_email_confirmed', { p_user_ids: uniq });
+    if (error || !Array.isArray(data)) return null;
+    const out: Record<string, boolean> = {};
+    // deno-lint-ignore no-explicit-any
+    for (const r of data as any[]) out[r.user_id] = r.confirmed === true;
+    return out;
+  }
+  // deno-lint-ignore no-explicit-any
+  function withConfirmed(row: any, map: Record<string, boolean> | null): any {
+    if (!row) return row;
+    const known = row.user_id && map && row.user_id in map;
+    return { ...row, email_confirmed: known ? map![row.user_id] : null };
+  }
+
   // deno-lint-ignore no-explicit-any
   async function personRow(id: string): Promise<any> {
     const { data } = await supabase.from('outreach_pipeline').select('*').eq('person_id', id).maybeSingle();
-    return data;
+    if (!data || !data.user_id) return data ? { ...data, email_confirmed: null } : data;
+    return withConfirmed(data, await confirmedMap([data.user_id]));
   }
 
   // Resolve ids and /b/ links to builds an admin may attach: they exist and
@@ -427,7 +460,11 @@ Deno.serve(async (req) => {
     if (error) return json({ error: error.message }, 500);
     // deno-lint-ignore no-explicit-any
     const ids = (data || []).flatMap((r: any) => r.build_ids || []);
-    return json({ people: data || [], builds: await buildsById(ids), today: new Date().toISOString().slice(0, 10) });
+    // deno-lint-ignore no-explicit-any
+    const map = await confirmedMap((data || []).map((r: any) => r.user_id).filter(Boolean));
+    // deno-lint-ignore no-explicit-any
+    const people = (data || []).map((r: any) => withConfirmed(r, map));
+    return json({ people, builds: await buildsById(ids), today: new Date().toISOString().slice(0, 10) });
   }
 
   // ── drafts: the invite picker ──────────────────────────────────────────
@@ -701,6 +738,33 @@ Deno.serve(async (req) => {
       return json({ success: true, person: await personRow(id), warning: r.body.warning || null });
     }
     return json({ error: 'no invite to revoke — use Mark lost' }, 409);
+  }
+
+  // ── resend-confirmation ────────────────────────────────────────────────
+  // Supabase's own Confirm signup email again, for a claimed account that
+  // never confirmed. Through the ANON client, the way the sign-up sent it,
+  // to the return address the sign-up recorded (signup_completions), else
+  // the sign-in page.
+  if (action === 'resend-confirmation') {
+    const row = await personRow(id);
+    if (!row?.user_id) return json({ error: 'this person has no account yet' }, 409);
+    const u = await supabase.auth.admin.getUserById(row.user_id);
+    const user = u?.data?.user;
+    if (u.error || !user) return json({ error: 'the account is gone' }, 409);
+    if (user.email_confirmed_at) return json({ error: 'already_confirmed', person: row }, 409);
+    if (!user.email) return json({ error: 'the account has no email address' }, 409);
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    if (!anonKey) return json({ error: 'Server misconfigured' }, 500);
+    const ok = await rateOk(supabase, 'admin-resend:' + row.user_id, RESEND_CONFIRMATION_LIMIT);
+    if (ok === null) return json({ error: 'unavailable' }, 503);
+    if (!ok) return json({ error: 'rate_limited' }, 429);
+    const { data: comp } = await supabase.from('signup_completions').select('return_url').eq('user_id', row.user_id).maybeSingle();
+    const anon = createClient(supabaseUrl, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    if (!await resendConfirmation(anon, user.email, comp?.return_url || `${SITE}/gunforma-signin.html`)) {
+      return json({ error: 'send_failed' }, 502);
+    }
+    const event = await logEvent(id, 'note', 'email', 'Resent the confirmation email');
+    return json({ success: true, event, person: row });
   }
 
   return json({ error: 'unhandled action' }, 400);

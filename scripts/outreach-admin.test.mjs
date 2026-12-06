@@ -58,7 +58,7 @@ const DRAFT2 = '30000000-0000-4000-8000-000000000003';
 const LIVE   = '30000000-0000-4000-8000-000000000004';
 
 // ── the fake ────────────────────────────────────────────────────────────────
-let db, reads, writes, fetches, replies;
+let db, reads, writes, fetches, replies, authUsers, rpcs, rateHits, resends, rpcMissing;
 
 function reset() {
   db = {
@@ -84,8 +84,10 @@ function reset() {
     ],
     build_photos: [],
     creator_invite_builds: [{ invite_id: INV_DM, build_id: BUILD, position: 0 }],
+    signup_completions: [],
   };
   reads = []; writes = []; fetches = []; replies = {};
+  authUsers = {}; rpcs = []; rateHits = {}; resends = []; rpcMissing = false;
 }
 
 function from(table) {
@@ -124,10 +126,30 @@ function from(table) {
 }
 
 const TOKENS = { 'jwt-admin': ADMIN, 'jwt-reader': READER, 'jwt-noprof': NOPROF };
+// The two RPCs the simple sign-up added (auth_email_confirmed, the rate
+// limiter) and the Auth calls Resend confirmation makes. rpcMissing is the
+// state before the migration: PostgREST's "function not found".
+async function rpc(fn, args) {
+  rpcs.push([fn, args]);
+  if (rpcMissing) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+  if (fn === 'auth_email_confirmed') {
+    return { data: args.p_user_ids.filter((id) => authUsers[id]).map((id) => ({ user_id: id, confirmed: !!authUsers[id].email_confirmed_at })), error: null };
+  }
+  if (fn === 'signup_rate_hit') {
+    rateHits[args.p_key] = (rateHits[args.p_key] || 0) + 1;
+    return { data: rateHits[args.p_key] <= args.p_max, error: null };
+  }
+  throw new Error('outreach-admin called an rpc the fake does not have: ' + fn);
+}
 globalThis.__fakeSupabase = {
-  createClient: () => ({
+  createClient: (_url, key) => ({
     from,
-    auth: { getUser: async (t) => (TOKENS[t] ? { data: { user: { id: TOKENS[t] } }, error: null } : { data: { user: null }, error: { message: 'invalid JWT' } }) },
+    rpc,
+    auth: {
+      getUser: async (t) => (TOKENS[t] ? { data: { user: { id: TOKENS[t] } }, error: null } : { data: { user: null }, error: { message: 'invalid JWT' } }),
+      admin: { getUserById: async (id) => (authUsers[id] ? { data: { user: { id, ...authUsers[id] } }, error: null } : { data: { user: null }, error: { message: 'User not found' } }) },
+      resend: async (o) => { resends.push({ key, ...o }); return { data: {}, error: null }; },
+    },
   }),
 };
 
@@ -159,7 +181,7 @@ console.log = (...a) => logged.push(a.join(' '));
 console.error = (...a) => logged.push(a.join(' '));
 
 let served;
-globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: URL_BASE, SUPABASE_SERVICE_ROLE_KEY: SERVICE, RESEND_API_KEY: 're_test' })[k] }, serve: (fn) => { served = fn; } };
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: URL_BASE, SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_ANON_KEY: 'anon-key-test', RESEND_API_KEY: 're_test' })[k] }, serve: (fn) => { served = fn; } };
 
 if (typeof nodeModule.stripTypeScriptTypes !== 'function') {
   throw new Error('outreach-admin.test.mjs needs Node 22.13 or newer (node:module stripTypeScriptTypes). This is Node ' + process.version);
@@ -173,15 +195,16 @@ const dir = await mkdtemp(join(tmpdir(), 'outreach-admin-'));
 await mkdir(join(dir, '_shared'));
 // The shared modules are the real ones: the hash compared is token.ts's, the
 // email sent is email.ts's.
-for (const m of ['token', 'email']) {
+for (const m of ['token', 'email', 'signup']) {
   const src = await readFile(join(ROOT, 'supabase/functions/_shared', m + '.ts'), 'utf8');
-  await writeFile(join(dir, '_shared', m + '.mjs'), nodeModule.stripTypeScriptTypes(src));
+  await writeFile(join(dir, '_shared', m + '.mjs'), nodeModule.stripTypeScriptTypes(src.replace("from './token.ts'", "from './token.mjs'")));
 }
 const out = join(dir, 'index.mjs');
 await writeFile(out, nodeModule.stripTypeScriptTypes(ts.replace(IMPORT,
   'const { createClient } = globalThis.__fakeSupabase; class SupabaseClient {}')
   .replace("'../_shared/token.ts'", "'./_shared/token.mjs'")
-  .replace("'../_shared/email.ts'", "'./_shared/email.mjs'")));
+  .replace("'../_shared/email.ts'", "'./_shared/email.mjs'")
+  .replace("'../_shared/signup.ts'", "'./_shared/signup.mjs'")));
 const mod = await import(pathToFileURL(out).href);
 assert.equal(typeof served, 'function', 'outreach-admin never called Deno.serve');
 
@@ -197,7 +220,7 @@ async function call(body, { token = 'jwt-admin', method = 'POST' } = {}) {
 
 test('no token, a bad JWT, a non-admin, a user with no profile: 403 with nothing read or fetched', async () => {
   for (const [token, label] of [[null, 'no token'], ['garbage', 'bad JWT'], ['jwt-reader', 'non-admin'], ['jwt-noprof', 'no profile']]) {
-    for (const action of ['pipeline', 'copy-dm', 'log', 'revoke']) {
+    for (const action of ['pipeline', 'copy-dm', 'log', 'revoke', 'resend-confirmation']) {
       reset();
       const r = await call({ action, id: P_DM, type: 'note', note: 'x' }, { token });
       assert.equal(r.status, 403, `${label} ${action}`);
@@ -495,4 +518,85 @@ test('person: a claimed creator comes back with the account\'s username, which c
   reset();
   const r2 = await call({ action: 'person', id: P_DM });
   assert.equal(r2.json.username, null);
+});
+
+// ── the "email unconfirmed" badge and Resend confirmation (2026-12-06) ─────
+// A creator who claimed by email sign-up is live before confirming.
+
+const OWNER_U = '00000000-0000-4000-8000-0000000000ee';
+function claimedUnconfirmed() {
+  db.outreach_pipeline[0] = { ...db.outreach_pipeline[0], stage: 'claimed', user_id: OWNER_U, claimed_at: '2026-12-06T10:00:00Z' };
+  authUsers[OWNER_U] = { email: 'builder.a@example.com', email_confirmed_at: null };
+}
+
+test('pipeline and person say whether a claimed account confirmed its email; unknown is null, never an error', async () => {
+  reset();
+  claimedUnconfirmed();
+  let r = await call({ action: 'pipeline' });
+  assert.equal(r.status, 200);
+  const byId = Object.fromEntries(r.json.people.map((p) => [p.person_id, p]));
+  assert.equal(byId[P_DM].email_confirmed, false);
+  assert.equal(byId[P_MAIL].email_confirmed, null, 'nobody claimed: no answer');
+  assert.deepEqual(rpcs.filter((x) => x[0] === 'auth_email_confirmed').map((x) => x[1].p_user_ids), [[OWNER_U]], 'one call for the set');
+  assert.equal((await call({ action: 'person', id: P_DM })).json.person.email_confirmed, false);
+
+  authUsers[OWNER_U].email_confirmed_at = '2026-12-06T11:00:00Z';
+  r = await call({ action: 'pipeline' });
+  assert.equal(r.json.people.find((p) => p.person_id === P_DM).email_confirmed, true);
+
+  // Before the migration: the function is not there; the page still loads.
+  reset(); claimedUnconfirmed(); rpcMissing = true;
+  r = await call({ action: 'pipeline' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.people.find((p) => p.person_id === P_DM).email_confirmed, null);
+});
+
+test('resend-confirmation: the anon resend to the account\'s address, the sign-up\'s return address, a note logged', async () => {
+  reset();
+  claimedUnconfirmed();
+  db.signup_completions.push({ user_id: OWNER_U, return_url: 'https://gunforma.com/gunforma-creator.html?t=' + RAW });
+  const r = await call({ action: 'resend-confirmation', id: P_DM });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(resends.length, 1);
+  assert.equal(resends[0].key, 'anon-key-test', 'resent through the anon client, the way the sign-up sent it');
+  assert.equal(resends[0].type, 'signup');
+  assert.equal(resends[0].email, 'builder.a@example.com');
+  assert.equal(resends[0].options.emailRedirectTo, 'https://gunforma.com/gunforma-creator.html?t=' + RAW);
+  const ev = writes.filter(([t, op]) => t === 'outreach_events' && op === 'insert');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0][2].type, 'note');
+  assert.ok(!JSON.stringify(r.json).includes(RAW), 'the return address came back to the browser');
+  assertNoLinkStored();
+
+  // No completion row (an older claim): back to sign-in.
+  reset(); claimedUnconfirmed();
+  await call({ action: 'resend-confirmation', id: P_DM });
+  assert.equal(resends[0].options.emailRedirectTo, 'https://gunforma.com/gunforma-signin.html');
+});
+
+test('resend-confirmation: 3 an hour per account, refused once confirmed or with no account', async () => {
+  reset();
+  claimedUnconfirmed();
+  for (let i = 0; i < 3; i++) assert.equal((await call({ action: 'resend-confirmation', id: P_DM })).status, 200);
+  const r = await call({ action: 'resend-confirmation', id: P_DM });
+  assert.equal(r.status, 429);
+  assert.equal(r.json.error, 'rate_limited');
+  assert.equal(resends.length, 3);
+
+  reset(); claimedUnconfirmed();
+  authUsers[OWNER_U].email_confirmed_at = '2026-12-06T11:00:00Z';
+  const c = await call({ action: 'resend-confirmation', id: P_DM });
+  assert.equal(c.status, 409);
+  assert.equal(c.json.error, 'already_confirmed');
+  assert.equal(resends.length, 0);
+
+  reset();
+  const n = await call({ action: 'resend-confirmation', id: P_DM });
+  assert.equal(n.status, 409);
+  assert.equal(resends.length, 0);
+
+  // The limiter not there yet: refused, never unlimited.
+  reset(); claimedUnconfirmed(); rpcMissing = true;
+  assert.equal((await call({ action: 'resend-confirmation', id: P_DM })).status, 503);
+  assert.equal(resends.length, 0);
 });

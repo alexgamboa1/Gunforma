@@ -93,6 +93,8 @@ check "admin outreach page"       scripts/admin-outreach.test.mjs
 check "post a build invite"       scripts/admin-post-invite.test.mjs
 check "creator claim username"   scripts/creator-claim-username.test.mjs
 check "creator claim token from URL" scripts/creator-claim-token.test.mjs
+check "creator claim sign-up form" scripts/creator-signup-form.test.mjs
+check "sign-up page form"        scripts/signup-form.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
@@ -227,6 +229,11 @@ NOT_BUILD_CHECKS=(
   # same ?t=. Node 22.13 for the same reason as launch-invite above. Run it
   # before `supabase functions deploy creator-claim` / `redeem-claim`.
   scripts/claim-admin-open.test.mjs
+  # Runs creator-claim's signup_and_claim and account-signup against a fake
+  # Supabase (auth users, profiles, the invite, the rate counters). Needs
+  # Node 22.13 (stripTypeScriptTypes) for the same reason as the two above.
+  # Run it before deploying creator-claim / account-signup.
+  scripts/signup-functions.test.mjs
 
   # NOT a unit test, despite the name. It signs in as a real user and writes
   # to live Storage, so it needs SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD and a

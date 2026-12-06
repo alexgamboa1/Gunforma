@@ -179,6 +179,14 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/creator-preview-admin-open.sql
 
+      # The simple sign-up's tables and functions: the rate limit counts,
+      # refuses and restarts per key; auth_email_confirmed answers for a set;
+      # a completion goes with its account; service_role only.
+      - name: sign-up completions and rate limit
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/signup-completions.sql
+
       - name: Stop the local stack
         if: always()
         run: supabase stop --no-backup || true
