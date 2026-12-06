@@ -16,7 +16,12 @@
 //   - the form shows the build's photo and nothing that leads away from it;
 //   - a signed-in, unfinished invited builder gets the form with no ?t= (a
 //     reload, a come-back) — and without spending a redemption;
-//   - ?t= stays in the address bar after the magic-link round trip;
+//   - ?t= stays in the address bar after the magic-link round trip — from
+//     the URL, because the link comes back carrying it, and NEVER from
+//     storage (a token another invite left there is deleted, not used);
+//   - a ?t= that did not make the existing session (another invite's
+//     account, or a binding that is stale, foreign or expired) is redeemed,
+//     so the link in the URL decides whose account opens (2026-12-06);
 //   - a claim ends on "Your build is live under @username", with the build
 //     link and Copy link to share, and the token dropped;
 //   - the nudge shows for a signed-in account with no username, never for a
@@ -127,25 +132,31 @@ test('the form shows the build photo and the claim fields, and nothing that lead
   assert.doesNotMatch(html, /\/b\//, 'the form carries a link to the build page');
 });
 
-test('after the magic link, ?t= stays in the address bar (from the URL, or from the stash when the link dropped it)', async () => {
+test('after the magic link, ?t= stays in the address bar from the URL, never from storage', async () => {
   const fromUrl = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', search: '?t=tok123' });
   assert.deepEqual(fromUrl.calls.replaced, ['/gunforma-claim.html?t=tok123']);
+  const bound = JSON.parse(fromUrl.storage['gf-claim-bound']);
+  assert.equal(bound.t, 'tok123');
+  assert.equal(bound.uid, USER.id);
+  assert.ok(bound.exp > Date.now() && bound.exp <= Date.now() + 30 * 60 * 1000, 'bound for 30 minutes at most');
 
-  const fromStash = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', stash: { 'gf-claim-token': 'tok456' } });
-  assert.deepEqual(fromStash.calls.replaced, ['/gunforma-claim.html?t=tok456'],
-    'the session tokens were cleaned out but the durable token was not put back');
+  // A token another invite left in the old stash is never put in the URL, and is deleted.
+  const stale = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', stash: { 'gf-claim-token': 'other_invite_token' } });
+  assert.deepEqual(stale.calls.replaced, ['/gunforma-claim.html'], 'a stored token from another invite came back');
+  assert.equal(stale.storage['gf-claim-token'], undefined);
+  assert.equal(stale.storage['gf-claim-bound'], undefined, 'no ?t=, nothing to bind');
 });
 
-test('redeeming ?t= stashes the token before leaving, and leaves production\'s link untouched', async () => {
+test('redeeming ?t= stores nothing and sends the magic link back with THIS ?t=', async () => {
   const r = await runClaim({ search: '?t=tok123' });
   assert.equal(r.calls.invoke.length, 1);
   assert.equal(r.calls.invoke[0].name, 'redeem-claim');
-  assert.equal(r.storage['gf-claim-token'], 'tok123');
-  assert.match(r.location.href, /redirect_to=https%3A%2F%2Fgunforma\.com%2Fgunforma-claim\.html$/);
+  assert.deepEqual(Object.keys(r.storage), [], 'the token was stored before leaving');
+  assert.equal(new URL(r.location.href).searchParams.get('redirect_to'), 'https://gunforma.com/gunforma-claim.html?t=tok123');
 
   const local = await runClaim({ search: '?t=tok123', origin: 'http://localhost:8794' });
   const back = new URL(local.location.href).searchParams.get('redirect_to');
-  assert.equal(back, 'http://localhost:8794/gunforma-claim.html', 'off the apex the link must come back to the page under test');
+  assert.equal(back, 'http://localhost:8794/gunforma-claim.html?t=tok123', 'off the apex the link must come back to the page under test');
 });
 
 test('no ?t=, signed in as an unfinished invited builder: the form, without spending a redemption', async () => {
@@ -154,10 +165,28 @@ test('no ?t=, signed in as an unfinished invited builder: the form, without spen
   assert.equal(r.calls.invoke.length, 0);
   assert.match(card(r), /builder@example\.com/);
 
-  // With ?t= too (a reload of a kept URL): the session wins, no redemption.
-  const kept = await runClaim({ session: USER, search: '?t=tok123' });
+  // A reload of the kept URL, in the tab this token signed in: the session wins, no redemption.
+  const bound = JSON.stringify({ t: 'tok123', uid: USER.id, exp: Date.now() + 60000 });
+  const kept = await runClaim({ session: USER, search: '?t=tok123', stash: { 'gf-claim-bound': bound } });
   assert.match(card(kept), /id="username"/);
   assert.equal(kept.calls.invoke.length, 0, 'a reload spent a redemption it did not need');
+});
+
+test('a ?t= that did not make the session redeems: the link in the URL decides whose account opens', async () => {
+  // Signed in as another invite's unfinished account, opening this link.
+  const other = await runClaim({ session: USER, search: '?t=tok999' });
+  assert.equal(other.calls.invoke.length, 1, 'another invite\'s session was shown for this link');
+  assert.equal(other.calls.invoke[0].body.token, 'tok999');
+
+  // Bound to a different token, or to a different account, or expired.
+  for (const b of [
+    { t: 'tok123', uid: USER.id, exp: Date.now() + 60000 },
+    { t: 'tok999', uid: 'someone-else', exp: Date.now() + 60000 },
+    { t: 'tok999', uid: USER.id, exp: Date.now() - 1 },
+  ]) {
+    const r = await runClaim({ session: USER, search: '?t=tok999', stash: { 'gf-claim-bound': JSON.stringify(b) } });
+    assert.equal(r.calls.invoke.length, 1, JSON.stringify(b));
+  }
 });
 
 test('the session shortcut is only for an unfinished INVITED builder, on a positive answer', async () => {
@@ -179,7 +208,7 @@ test('the session shortcut is only for an unfinished INVITED builder, on a posit
 });
 
 test('a claim ends on "Your build is live under @username", with the build link and Copy link to share', async () => {
-  const r = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', search: '?t=tok123', stash: { 'gf-claim-token': 'tok123' } });
+  const r = await runClaim({ hash: '#access_token=a&refresh_token=b&type=magiclink', search: '?t=tok123' });
   r.dom.el('username').value = 'test_builder_a';
   r.dom.el('new-password').value = 'longenough1';
   r.dom.el('consent').checked = true;
@@ -194,7 +223,7 @@ test('a claim ends on "Your build is live under @username", with the build link 
   assert.match(html, /href="\/b\/test-p365-build-bbbbbbbb-0000-4000-8000-000000000001"/);
   assert.doesNotMatch(html, /target="_blank"/, 'the build link should replace the page now, not open a tab');
   assert.match(html, /Copy link to share/);
-  assert.equal(r.storage['gf-claim-token'], undefined, 'the spent token is still stashed');
+  assert.equal(r.storage['gf-claim-bound'], undefined, 'the spent token is still bound');
   assert.equal(r.calls.replaced.at(-1), '/gunforma-claim.html', 'the spent token is still in the address bar');
 
   await r.ctx.copyBuildLink();

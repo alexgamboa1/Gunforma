@@ -198,12 +198,19 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 //
 // Sign-in for the claim happens ON this page: Google OAuth redirecting back
 // here, or inline email signup whose confirmation link also lands back here.
-// The token survives both round trips in localStorage — the redirect
-// allowlist carries the bare page URL, not every token-bearing variant, and
-// the email confirmation opens a NEW tab, which sessionStorage (the first
-// version) could not reach. That is how the first rehearsal's claim was
-// silently lost: the email path sent the creator to the signup page and
-// nothing brought them back. Every terminal state clears the stored token.
+// THE INVITE IS THE ONE IN THE URL, AND ONLY THAT ONE. Both round trips
+// come back to /gunforma-creator.html?t=<token>[&u=<username>] — Supabase's
+// redirect allowlist accepts the query string (probed 2026-12-06). Nothing
+// about the invite is kept in browser storage. It used to be: the token sat
+// in localStorage with no expiry, both round trips returned to the bare
+// page, and a load with no ?t= fell back to whatever token was stored. An
+// email confirmation opened in a phone's normal browser therefore showed a
+// weeks-old invite stored there by an earlier visit, and Claim spent that
+// other person's invite (2026-12-06). With no ?t= the page now says "Open
+// the link from your message again" and calls nothing. The old keys are
+// deleted on every load. Before Claim the claimer also ticks "These builds
+// were drafted for @<handle>. Is this your Instagram?", so a wrong-person
+// claim is caught even by someone who has the link.
 // The shared client's detectSessionInUrl picks the returned hash session up
 // automatically.
 //
@@ -216,10 +223,12 @@ var SUPABASE_URL = 'https://lagjjcpclvzrjlrswojt.supabase.co';
 // The version of the agreement the Claim button accepts — keep in step with
 // builder-agreement.html's AGREEMENT_VERSION.
 var AGREEMENT_VERSION = 'v1-2026-01';
-var TOKEN_KEY = 'gf_creator_token';     // localStorage: survives OAuth AND the email-confirm tab
+// Keys an older version of this page wrote. Deleted on every load and never
+// read: a stored token is how another person's invite came back.
+var LEGACY_KEYS = ['gf_creator_token', 'gf_creator_username'];
 var PENDING_KEY = 'gf_pending_confirm'; // {email, ts} — an account exists but is unconfirmed; gunforma-signup.html sets it too
 
-var USERNAME_KEY = 'gf_creator_username'; // {handle, username}: the chosen name survives the sign-in round trip
+var URL_USERNAME = null;    // &u= from a sign-in round trip: the name chosen before it
 
 var TOKEN = null;
 var PREVIEW = null;        // the creator_invite_preview payload
@@ -239,21 +248,24 @@ var usernameSeq = 0;
 function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function photoUrl(path) { return SUPABASE_URL + '/storage/v1/object/public/build-photos/' + path; }
 
-// Storage helpers. localStorage first (cross-tab, which the email path
-// needs); sessionStorage as the fallback where localStorage is blocked —
-// that degrades to the old behavior, where only same-tab Google works.
-function storeToken(t) {
-  try { localStorage.setItem(TOKEN_KEY, t); return true; } catch (e) { /* fall through */ }
-  try { sessionStorage.setItem(TOKEN_KEY, t); return true; } catch (e) { return false; }
+// The invite rides in the URL. claimPath() is this page with THIS token and
+// the chosen username; it is the return address for Google and for the
+// email confirmation, and what the address bar holds so a reload or a
+// password sign-in comes back to the same invite.
+function clearLegacy() {
+  LEGACY_KEYS.forEach(function (k) {
+    try { localStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
+  });
 }
-function readStoredToken() {
-  try { var v = localStorage.getItem(TOKEN_KEY); if (v) return v; } catch (e) { /* fall through */ }
-  try { return sessionStorage.getItem(TOKEN_KEY) || null; } catch (e) { return null; }
+function claimPath() {
+  var q = '?t=' + encodeURIComponent(TOKEN);
+  if (PREVIEW && CHOSEN && CHOSEN !== PREVIEW.handle && USERNAME_RE.test(CHOSEN)) q += '&u=' + encodeURIComponent(CHOSEN);
+  return '/gunforma-creator.html' + q;
 }
-function clearToken() {
-  try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
-  try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
-}
+function returnUrl() { return siteBaseUrl() + claimPath(); }
+function keepInAddressBar() { try { history.replaceState({}, '', claimPath()); } catch (e) { /* ignore */ } }
+function dropTokenFromAddressBar() { try { history.replaceState({}, '', window.location.pathname); } catch (e) { /* ignore */ } }
 function readPending() {
   try {
     var v = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
@@ -263,35 +275,16 @@ function readPending() {
 }
 function setPending(email) { try { localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email, ts: Date.now() })); } catch (e) { /* ignore */ } }
 function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* ignore */ } }
-function readChosen(handle) {
-  try {
-    var v = JSON.parse(localStorage.getItem(USERNAME_KEY) || 'null');
-    if (v && v.handle === handle && typeof v.username === 'string') return v.username;
-  } catch (e) { /* ignore */ }
-  return null;
-}
-function storeChosen() {
-  try { localStorage.setItem(USERNAME_KEY, JSON.stringify({ handle: PREVIEW.handle, username: CHOSEN })); } catch (e) { /* ignore */ }
-}
-function clearChosen() { try { localStorage.removeItem(USERNAME_KEY); } catch (e) { /* ignore */ } }
-
 // ============================================================
-// INIT — recover the token (URL first, sessionStorage after OAuth),
-// scrub it from the address bar, preview it.
+// INIT — the token from the URL and nowhere else, then preview it.
 // ============================================================
 (async function init() {
+  clearLegacy();
   var search = new URLSearchParams(window.location.search || '');
   TOKEN = (search.get('t') || '').trim() || null;
-  if (TOKEN) {
-    storeToken(TOKEN);  // private mode: the URL keeps working
-  } else {
-    TOKEN = readStoredToken();
-  }
-  if (!TOKEN) return showDeadEnd();
-
-  // Don't leave the credential sitting in the address bar / history when
-  // storage can hold it instead. (If storage failed, keep the URL as-is.)
-  if (readStoredToken() === TOKEN && search.get('t')) history.replaceState({}, '', window.location.pathname);
+  var u = (search.get('u') || '').trim().replace(/^@+/, '');
+  URL_USERNAME = USERNAME_RE.test(u) ? u : null;
+  if (!TOKEN) return showNoLink();
 
   // Who's signed in, if anyone (the OAuth or email-confirm hash session is
   // consumed by the shared client; getSession waits for it).
@@ -325,7 +318,7 @@ function clearChosen() { try { localStorage.removeItem(USERNAME_KEY); } catch (e
     if (!res.error.context) return showLoadFailed();  // FunctionsFetchError: nothing answered
     var code = '';
     try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
-    clearToken();  // the server answered: this token is finished, whichever way
+    dropTokenFromAddressBar();  // the server answered: this token is finished, whichever way
     if (code === 'already_claimed') return showAlreadyClaimed();
     if (code === 'declined')        return showDeclined(false);
     if (code === 'expired')         return showExpired();
@@ -340,8 +333,7 @@ function clearChosen() { try { localStorage.removeItem(USERNAME_KEY); } catch (e
 // ============================================================
 function renderPreview() {
   var p = PREVIEW;
-  CHOSEN = readChosen(p.handle);
-  if (CHOSEN == null) CHOSEN = p.handle;
+  CHOSEN = URL_USERNAME || p.handle;
   document.getElementById('hero-eyebrow').textContent = 'Only you can see this';
   document.getElementById('hero-title').textContent = '@' + CHOSEN + ' — this page is yours if you want it';
   document.getElementById('hero-sub').textContent = 'We put your builds on Gunforma so people can see every part without asking. Nothing is public yet — it goes live only if you claim it.';
@@ -369,7 +361,8 @@ function renderPreview() {
   if (p.youtube_url)   linksHtml += '<a class="cr-link" href="' + escH(p.youtube_url) + '" target="_blank" rel="noopener">YouTube</a>';
 
   // Above sign-in and the claim alike: the name is chosen before the account
-  // exists, and kept (USERNAME_KEY) through the Google or email round trip.
+  // exists, and carried (&u= in the return address) through the Google or
+  // email round trip.
   var usernameHtml =
     '<div class="un-block">' +
       '<label class="field-label" for="un-input">Username <span class="username-status" id="un-status"></span></label>' +
@@ -382,6 +375,12 @@ function renderPreview() {
   if (SESSION_EMAIL) {
     authHtml = usernameHtml +
       '<div class="signed-in-as">Claiming as <strong>' + escH(SESSION_EMAIL) + '</strong> — <button onclick="switchAccount()">not you?</button></div>' +
+      // Whose page this is, asked in words: a link in the wrong hands, or a
+      // page restored from somewhere it should not have been, stops here.
+      '<div class="checkbox-row ig-confirm">' +
+        '<input type="checkbox" id="ig-confirm" onchange="refreshClaimState()"/>' +
+        '<label for="ig-confirm" id="ig-confirm-label">These builds were drafted for @' + escH(p.handle) + '. Is this your Instagram?</label>' +
+      '</div>' +
       '<div class="checkbox-row">' +
         '<input type="checkbox" id="consent" onchange="refreshClaimState()"/>' +
         '<label for="consent">I agree to Gunforma\'s <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>, these are my builds, and they may be displayed publicly under my name.</label>' +
@@ -484,7 +483,7 @@ function onUsernameInput(initial) {
   var input = document.getElementById('un-input');
   if (!input) return;
   CHOSEN = input.value.trim().replace(/^@+/, '');
-  if (!initial) storeChosen();
+  if (!initial) keepInAddressBar();
   clearTimeout(usernameTimer);
   var seq = ++usernameSeq;
   USERNAME_OK = false;
@@ -521,13 +520,16 @@ function onUsernameInput(initial) {
 function refreshClaimState() {
   var btn = document.getElementById('claim-btn');
   if (btn && !document.getElementById('spinner').classList.contains('show')) {
-    btn.disabled = !(document.getElementById('consent').checked && USERNAME_OK);
+    var ig = document.getElementById('ig-confirm');
+    btn.disabled = !(document.getElementById('consent').checked && ig && ig.checked && USERNAME_OK);
   }
 }
 
 async function handleClaim() {
   showError('');
   if (!USERNAME_OK) return;
+  var igBox = document.getElementById('ig-confirm');
+  if (!igBox || !igBox.checked) { showError('Tick the box to confirm this is your Instagram.'); return; }
   var btn = document.getElementById('claim-btn');
   var sp  = document.getElementById('spinner');
   var tx  = document.getElementById('claim-btn-text');
@@ -558,7 +560,7 @@ async function handleClaim() {
     return;
   }
 
-  clearToken(); clearPending(); clearChosen();
+  dropTokenFromAddressBar(); clearPending();
   // The name the server actually wrote (an older creator-claim returns only
   // the handle, and wrote the handle).
   var handle = (res.data && (res.data.username || res.data.handle)) || PREVIEW.handle;
@@ -575,23 +577,19 @@ async function handleClaim() {
 }
 
 // ============================================================
-// AUTH — Google round trip, token parked in localStorage
+// AUTH — Google round trip, back to THIS invite through the URL
 // ============================================================
 async function signInWithGoogle() {
   showError('');
-  if (!storeToken(TOKEN)) {
-    showError('Your browser is blocking storage, which the sign-in round trip needs. Open this link outside private mode and try again.');
-    return;
-  }
   var res = await sb.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: siteBaseUrl() + '/gunforma-creator.html' },
+    options: { redirectTo: returnUrl() },
   });
   if (res && res.error) showError(res.error.message);
 }
 
 async function switchAccount() {
-  storeToken(TOKEN);
+  keepInAddressBar();
   await sb.auth.signOut();
   window.location.reload();
 }
@@ -660,10 +658,6 @@ async function handleEmailSubmit() {
   var email    = (document.getElementById('su-email').value || '').trim().toLowerCase();
   var password = document.getElementById('su-password').value;
   if (!email || email.indexOf('@') < 1) { showError('Enter your email address.'); return; }
-  if (!storeToken(TOKEN)) {
-    showError('Your browser is blocking storage, which the sign-in round trip needs. Open this link outside private mode and try again.');
-    return;
-  }
   if (EMAIL_MODE === 'signin') return emailSignIn(email, password, captchaToken);
   if (password.length < 8) { showError('Password must be at least 8 characters.'); return; }
   if (!document.getElementById('su-legal').checked) { showError('You must confirm you are 18 or older and agree to the Terms of Service.'); return; }
@@ -681,7 +675,10 @@ async function emailSignUp(email, password, captchaToken) {
     password: password,
     options: {
       captchaToken: captchaToken,
-      emailRedirectTo: siteBaseUrl() + '/gunforma-creator.html',
+      // The confirmation link brings back THIS invite, in whatever browser
+      // opens it — the mail app's, a phone's default — none of which can
+      // see storage from the tab that signed up.
+      emailRedirectTo: returnUrl(),
     },
   });
 
@@ -743,8 +740,9 @@ async function emailSignIn(email, password, captchaToken) {
   }
 
   // Signed in: re-run init, which now finds the session and renders the
-  // claim screen. The token is already in localStorage.
+  // claim screen. The address bar carries the token and the chosen name.
   clearPending();
+  keepInAddressBar();
   window.location.reload();
 }
 
@@ -827,7 +825,7 @@ async function handleDecline() {
     showError('That didn\'t go through. Try again, or just ignore this link — nothing goes live without you.');
     return;
   }
-  clearToken(); clearPending(); clearChosen();
+  dropTokenFromAddressBar(); clearPending();
   showDeclined(true);
 }
 
@@ -842,7 +840,7 @@ function setHero(eyebrow, title, sub) {
 
 // A network failure is NOT the dead end: the dead end tells the creator
 // their link is finished, which a hiccup must never claim. The token stays
-// stored, so Try again just works.
+// in the address bar, so Try again just works.
 function showLoadFailed() {
   setHero('Gunforma', 'One moment', '');
   document.getElementById('card').innerHTML =
@@ -851,6 +849,19 @@ function showLoadFailed() {
       '<div class="state-title">Couldn\'t load your preview</div>' +
       '<div class="state-sub">That was a connection hiccup, not a problem with your invite — nothing has changed on your page.</div>' +
       '<button class="btn-submit" onclick="window.location.reload()">Try again</button>' +
+    '</div>';
+}
+
+// No token in the URL. Never a stored invite: the only invite this page
+// shows is the one in the link it was opened with.
+function showNoLink() {
+  setHero('Gunforma', 'Open your invite link', '');
+  document.getElementById('card').innerHTML =
+    '<div class="state-center">' +
+      '<div class="state-icon">↩</div>' +
+      '<div class="state-title">Open the link from your message again</div>' +
+      '<div class="state-sub">This page needs the full link we sent you. Open it from the message or email it came in, and it will bring you straight back here.</div>' +
+      '<a class="btn-submit" href="/">See Gunforma →</a>' +
     '</div>';
 }
 

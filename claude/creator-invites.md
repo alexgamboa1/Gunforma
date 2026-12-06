@@ -110,8 +110,18 @@ NOTHING until the creator signs in themselves.
 - The email-and-password path lives on the invite page itself since #214/
   #215 (the signup-page detour silently lost the founder's own claim in
   rehearsal): inline signup whose confirmation link returns to the page,
-  inline sign-in for an existing account, the token in localStorage so a
-  new tab still has it, and an explicit "nothing is claimed yet" state.
+  inline sign-in for an existing account, and an explicit "nothing is
+  claimed yet" state. **The invite is the one in the URL and nothing else**
+  (2026-12-06): Google's `redirectTo` and the confirmation's
+  `emailRedirectTo` are `gunforma-creator.html?t=<token>[&u=<name>]`, so the
+  link brings back this invite in whatever browser opens it; with no `?t=`
+  the page says "Open the link from your message again". It used to keep
+  the token in localStorage with no expiry and fall back to it on a bare
+  load — and an email confirmation opened in a phone's browser claimed
+  another creator's invite left there by an earlier visit. Before Claim the
+  claimer ticks "These builds were drafted for @<handle>. Is this your
+  Instagram?". An admin's own preview no longer stamps "Opened"
+  (`creator_invite_preview(…, p_stamp_open)`).
   An existing confirmed email that tries to sign UP is detected by the
   empty-identities fake success and routed to sign-in (#215); a stale
   "confirm your email" banner offers a sign-in exit, and the resend button
