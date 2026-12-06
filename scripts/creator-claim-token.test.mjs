@@ -14,13 +14,14 @@
 //     whatever storage holds; the stored token of another invite is deleted
 //   - ?t=X with another invite's token stored → X is previewed and claimed
 //   - the page never writes the token to storage
-//   - Google's redirectTo and the email sign-up's emailRedirectTo are this
-//     page with ?t=X (and &u=<name> when the name was changed), so the
-//     confirmation lands on THIS invite in whatever browser opens it
+//   - Google's redirectTo is this page with ?t=X (and &u=<name> when the
+//     name was changed); the email sign-up is ONE server call
+//     (signup_and_claim) carrying this invite's token, never a browser
+//     signUp, so the confirmation can only ever finish THIS invite
 //   - a password sign-in and "not you?" keep ?t= in the address bar before
 //     they reload
-//   - "These builds were drafted for @<handle>. Is this your Instagram?" sits
-//     above the Claim button and Claim waits for it as well as consent
+//   - no "Is this your Instagram?" step (2026-12-06): the invite comes only
+//     from the link, and Claim waits on the one agreement box
 //   - after a claim or a decline ?t= leaves the address bar
 // Fake people and fake tokens only — the repo is public.
 import { test } from 'node:test';
@@ -28,7 +29,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPage, settle, type, confirmBoth, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
+import { loadPage, settle, type, confirmBoth, fillSignup, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'gunforma-creator.html'), 'utf8');
@@ -76,26 +77,35 @@ test('the page never writes the token to storage', async () => {
   assert.doesNotMatch(SRC, /setItem\([^)]*TOKEN/);
 });
 
-test('Google and the email confirmation come back to THIS invite through the URL', async () => {
+test('Google comes back to THIS invite; the email sign-up claims THIS invite in one server call', async () => {
   const p = loadPage({ search: '?t=' + MINE });
   await settle();
   await p.ctx.signInWithGoogle();
   const oauth = p.auth.find((a) => a[0] === 'oauth')[1];
   assert.equal(oauth.options.redirectTo, 'https://gunforma.com/gunforma-creator.html?t=' + MINE);
 
-  await p.ctx.emailSignUp('builder.a@example.com', 'longenough1', 'captcha-fake');
-  const su = p.auth.find((a) => a[0] === 'signUp')[1];
-  assert.equal(su.options.emailRedirectTo, 'https://gunforma.com/gunforma-creator.html?t=' + MINE);
+  fillSignup(p);
+  await p.ctx.handleEmailSubmit();
+  await settle();
+  assert.equal(p.auth.filter((a) => a[0] === 'signUp').length, 0, 'the browser signed up by itself');
+  const sent = p.invokes.find((i) => i[1].action === 'signup_and_claim');
+  assert.equal(sent[0], 'creator-claim');
+  assert.equal(sent[1].token, MINE);
+  assert.equal(sent[1].email, 'builder.a@example.com');
+  assert.equal(sent[1].captcha_token, 'captcha-fake');
+  assert.ok(sent[1].agreement_version);
+  assert.equal('username' in sent[1], false, 'the handle as given is the default');
 
-  // A changed username rides along as &u=.
+  // A changed username rides along as &u= on Google, and as username on the claim.
   const q = loadPage({ search: '?t=' + MINE });
   await settle();
   await type(q, 'test_builder_c');
   await q.ctx.signInWithGoogle();
-  await q.ctx.emailSignUp('builder.a@example.com', 'longenough1', 'captcha-fake');
-  const want = 'https://gunforma.com/gunforma-creator.html?t=' + MINE + '&u=test_builder_c';
-  assert.equal(q.auth.find((a) => a[0] === 'oauth')[1].options.redirectTo, want);
-  assert.equal(q.auth.find((a) => a[0] === 'signUp')[1].options.emailRedirectTo, want);
+  assert.equal(q.auth.find((a) => a[0] === 'oauth')[1].options.redirectTo, 'https://gunforma.com/gunforma-creator.html?t=' + MINE + '&u=test_builder_c');
+  fillSignup(q);
+  await q.ctx.handleEmailSubmit();
+  await settle();
+  assert.equal(q.invokes.find((i) => i[1].action === 'signup_and_claim')[1].username, 'test_builder_c');
 
   // A token needing escapes is escaped, not spliced raw.
   const r = loadPage({ search: '?t=' + encodeURIComponent('a+b/c=') });
@@ -118,31 +128,18 @@ test('a password sign-in and "not you?" keep ?t= in the address bar before reloa
   assert.equal(q.storage.gf_creator_token, undefined);
 });
 
-test('"Is this your Instagram?" sits above Claim, names the invite handle, and Claim waits for it', async () => {
+test('no "Is this your Instagram?" step: Claim waits on the one agreement box', async () => {
+  for (const session of [SIGNED_IN, null]) {
+    const p = loadPage({ session });
+    await settle();
+    assert.doesNotMatch(p.els.card.innerHTML, /Instagram\?|ig-confirm/);
+  }
   const p = loadPage({ session: SIGNED_IN });
   await settle();
-  const html = p.els.card.innerHTML;
-  assert.match(html, new RegExp('These builds were drafted for @' + HANDLE + '\\. Is this your Instagram\\?'));
-  assert.ok(html.indexOf('id="ig-confirm"') < html.indexOf('id="claim-btn"'), 'the confirmation is not above the button');
-
-  p.els.consent.checked = true; p.ctx.refreshClaimState();
-  assert.equal(p.els['claim-btn'].disabled, true, 'consent alone enabled Claim');
-  p.els.consent.checked = false; p.els['ig-confirm'].checked = true; p.ctx.refreshClaimState();
-  assert.equal(p.els['claim-btn'].disabled, true, 'the Instagram box alone enabled Claim');
+  assert.equal(p.els['claim-btn'].disabled, true, 'no agreement yet');
   confirmBoth(p);
   assert.equal(p.els['claim-btn'].disabled, false);
-
-  // The handle stays the INVITE's even when they choose another username.
-  await type(p, 'test_builder_c');
-  assert.match(p.els.card.innerHTML, new RegExp('drafted for @' + HANDLE + '\\.'));
-  assert.doesNotMatch(p.els.card.innerHTML, /drafted for @test_builder_c/);
-
-  // A forced call with the box unticked sends nothing.
-  const q = loadPage({ session: SIGNED_IN });
-  await settle();
-  q.els.consent.checked = true;
-  await q.ctx.handleClaim();
-  assert.equal(q.invokes.filter((i) => i[1].action === 'claim').length, 0, 'claimed without the Instagram confirmation');
+  assert.match(p.els.card.innerHTML, /I'm 18 or older and agree to the <a href="terms-of-service\.html"[^>]*>Terms of Service<\/a> and <a href="builder-agreement\.html"[^>]*>Builder Agreement<\/a>/);
 });
 
 test('after a claim or a decline, ?t= leaves the address bar', async () => {

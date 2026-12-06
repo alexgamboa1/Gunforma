@@ -115,6 +115,7 @@ tr.p-row:hover td { background: #fafaf8; }
 .pill-active   { background: #1d6b2e; border-color: #1d6b2e; color: #fff; }
 .pill-lost     { background: #f3f3f1; border-color: #ddd; color: #666; }
 .pill-expired  { background: #fdeeee; border-color: #efbcbc; color: #8a2a2a; }
+.pill-unconfirmed { background: #fff6d6; border-color: #f0d88a; color: #7a5a00; }
 .pill-reason   { background: #fff; border-color: #ddd; color: #444; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 11px; }
 .pill-reason.hot { border-color: #efbcbc; color: #8a2a2a; }
 .chan { font-size: 11px; font-weight: 700; color: #444; }
@@ -568,9 +569,15 @@ function sortBy(key) {
   renderAll();
 }
 
+// Claimed with an email sign-up and never confirmed it (a claim goes live
+// before confirmation, 2026-12-06). false only — null is "unknown" (before
+// the migration, or nothing claimed) and draws nothing.
+function emailUnconfirmed(p) { return !!p.claimed_at && p.email_confirmed === false; }
+
 function stagePill(p) {
   var h = '<span class="pill pill-' + esc(p.stage) + '">' + esc(STAGE_LABEL[p.stage] || p.stage) + '</span>';
   if (p.link_expired) h += ' <span class="pill pill-expired">Link expired</span>';
+  if (emailUnconfirmed(p)) h += ' <span class="pill pill-unconfirmed">Email unconfirmed</span>';
   if (p.stage === 'lost' && p.lost_reason) h += '<div class="p-sub">' + esc(p.lost_reason) + '</div>';
   return h;
 }
@@ -667,6 +674,7 @@ function renderPerson() {
   var actions =
     linkActions(p, true) +
     (!p.channel && p.stage !== 'lost' ? '<button type="button" class="btn btn-primary btn-sm" onclick="openInvite(\'' + p.person_id + '\')">Create invite</button>' : '') +
+    (emailUnconfirmed(p) ? '<button type="button" class="btn btn-sm" id="resend-confirm-btn" onclick="resendConfirmation()">Resend confirmation</button>' : '') +
     '<button type="button" class="btn btn-sm" onclick="openMarkSent()">Mark sent</button>' +
     '<button type="button" class="btn btn-sm" onclick="openFollowUp()">Follow-up date</button>' +
     '<button type="button" class="btn btn-sm" onclick="openNote()">Add note</button>' +
@@ -744,6 +752,18 @@ async function afterChange(data, msg) {
   await loadPipeline();
   if (OPEN_ID) await openPerson(OPEN_ID);
   return true;
+}
+
+// Supabase's Confirm signup email again, to the address the account
+// signed up with. The server refuses a confirmed account and holds it to 3
+// an hour.
+async function resendConfirmation() {
+  var btn = $('resend-confirm-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  var data = await api({ action: 'resend-confirmation', id: OPEN_ID });
+  if (data.error === 'already_confirmed') { showToast('Already confirmed — nothing to resend'); await loadPipeline(); if (OPEN_ID) await openPerson(OPEN_ID); return; }
+  if (data.error === 'rate_limited') { showToast('Sent 3 times this hour already — try again later'); if (btn) { btn.disabled = false; btn.textContent = 'Resend confirmation'; } return; }
+  if (!await afterChange(data, 'Confirmation email sent') && btn) { btn.disabled = false; btn.textContent = 'Resend confirmation'; }
 }
 
 async function saveDetails() {

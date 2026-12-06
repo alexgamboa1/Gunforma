@@ -14,11 +14,22 @@ const FILE = 'gunforma-creator.html';
 export const HANDLE = 'test_builder_a';
 export const SIGNED_IN = { user: { id: 'u-fake-1', email: 'builder.a@example.com' } };
 
-// Both boxes the Claim button waits on besides the username.
+// The one box the signed-in Claim button waits on besides the username.
 export function confirmBoth(p) {
   p.els.consent.checked = true;
-  if (p.els['ig-confirm']) p.els['ig-confirm'].checked = true;
   p.ctx.refreshClaimState();
+}
+
+// Fill the signed-out form: e-mail, password, the agreement box and a
+// rendered, answered Turnstile. Fake values only.
+export function fillSignup(p, { email = 'builder.a@example.com', password = 'longenough1', legal = true, captcha = 'captcha-fake' } = {}) {
+  p.els['su-email'].value = email;
+  p.els['su-password'].value = password;
+  p.els['su-legal'].checked = legal;
+  const ts = p.els['ts-creator'] || p.els['ts-signup'];
+  if (ts) ts.dataset.widgetId = captcha ? 'w1' : '';
+  p.ctx.TURNSTILE_READY = true;
+  p.ctx.turnstile.getResponse = () => captcha || '';
 }
 
 export function el(id, attrs = {}) {
@@ -42,7 +53,7 @@ export function el(id, attrs = {}) {
   return e;
 }
 
-export function loadPage({ session = null, ownUsername = null, profiles = [], held = [], claim = null, stored = {}, sessionStored = {}, search = '?t=FAKEFAKEFAKEFAKE', preview = null, file = FILE } = {}) {
+export function loadPage({ session = null, ownUsername = null, profiles = [], held = [], claim = null, signup = null, completion = null, stored = {}, sessionStored = {}, search = '?t=FAKEFAKEFAKEFAKE', preview = null, file = FILE, modules = [] } = {}) {
   const els = {};
   const invokes = [];
   const lookups = [];
@@ -52,6 +63,7 @@ export function loadPage({ session = null, ownUsername = null, profiles = [], he
   const auth = [];
   const replaced = [];
   const reloads = [];
+  const resets = [];
   // Every innerHTML write re-creates the elements it names, with their
   // value attribute: enough DOM for this page.
   const adopt = (h) => {
@@ -111,6 +123,19 @@ export function loadPage({ session = null, ownUsername = null, profiles = [], he
           if (r && r.error) return Promise.resolve({ data: null, error: { context: { json: () => Promise.resolve(r) } } });
           return Promise.resolve({ data: r || { handle: HANDLE, username: opts.body.username || HANDLE, build_ids: ['b1'] }, error: null });
         }
+        // signup_and_claim (creator-claim), signup / resend / fix_email
+        // (account-signup): a function or an object; { error } is a non-2xx.
+        const answer = (fn, dflt) => {
+          const r = typeof fn === 'function' ? fn(opts.body, name) : fn;
+          if (r && r.error) return Promise.resolve({ data: null, error: { context: { json: () => Promise.resolve(r) } } });
+          return Promise.resolve({ data: r || dflt, error: null });
+        };
+        if (opts.body.action === 'signup_and_claim' || opts.body.action === 'signup') {
+          return answer(signup, { handle: HANDLE, username: opts.body.username || HANDLE, build_ids: ['b1'], email: opts.body.email, secret: 'fake-completion-secret-0000000000', email_confirmed: false });
+        }
+        if (opts.body.action === 'resend' || opts.body.action === 'fix_email') {
+          return answer(completion, { sent: true, email: opts.body.email || 'builder.a@example.com' });
+        }
         return Promise.resolve({ data: {}, error: null });
       },
     },
@@ -131,17 +156,21 @@ export function loadPage({ session = null, ownUsername = null, profiles = [], he
     displayProductName: ({ brand, name }) => [brand, name].filter(Boolean).join(' '),
     getSiteUrl: () => 'https://gunforma.com',
     siteBaseUrl: () => 'https://gunforma.com',
-    turnstile: { render() {}, reset() {}, getResponse: () => '' },
+    turnstile: { render() { return 'w1'; }, reset() { resets.push(1); }, getResponse: () => '' },
   };
   ctx.window = ctx;
   ctx.sb = sb;
   vm.createContext(ctx);
+  for (const m of modules) vm.runInContext(read(m), ctx, { filename: m });
   const html = read(file);
+  // A page whose form is static HTML (gunforma-signup.html) gets its
+  // elements up front; the creator page draws its own.
+  if (file !== FILE) adopt(html.slice(html.indexOf('<body')));
   for (const [, src, body] of html.matchAll(/<script(?: src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)) {
     if (src) continue;
     vm.runInContext(body, ctx, { filename: file + ' <script>' });
   }
-  return { ctx, els, invokes, lookups, timers, storage, sstorage, auth, replaced, reloads };
+  return { ctx, els, invokes, lookups, timers, storage, sstorage, auth, replaced, reloads, resets };
 }
 
 export const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };

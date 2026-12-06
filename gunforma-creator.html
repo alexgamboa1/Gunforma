@@ -133,8 +133,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .card-footer a:hover { text-decoration: underline; }
 
 /* Inline email signup (the email path must finish on THIS page) */
-.email-form { border-top: 0.5px solid #e5e5e5; margin-top: 18px; padding-top: 18px; display: none; }
-.email-form.show { display: block; }
 .field-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #666; margin: 0 0 6px; }
 .field-input { width: 100%; font-size: 14px; font-family: inherit; border: 0.5px solid #d5d5d5; border-radius: 6px; padding: 11px 12px; margin-bottom: 14px; background: #fff; color: #1a1a1a; }
 .field-input:focus { outline: none; border-color: #1d6fb8; }
@@ -143,6 +141,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 /* Username: pre-filled with the invite handle, editable, checked live —
    same rules and words as gunforma-complete-profile.html. */
 .un-block { border-top: 0.5px solid #e5e5e5; margin-top: 18px; padding-top: 18px; }
+.or-rule + .un-block { border-top: none; margin-top: 0; padding-top: 0; }  /* signed out: "or" is the separator */
 .un-block .field-input { margin-bottom: 6px; }
 .field-input.error { border-color: #e25c3a; }
 .field-input.success { border-color: #22a06b; }
@@ -152,6 +151,22 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .username-status.taken { color: #c2462a; }
 .field-help { font-size: 12px; color: #888; line-height: 1.5; min-height: 0; }
 .field-help.error { color: #c2462a; }
+.or-rule { display: flex; align-items: center; gap: 10px; font-size: 11px; color: #999; margin: 16px 0; }
+.or-rule::before, .or-rule::after { content: ''; flex: 1; border-top: 0.5px solid #e2e2e2; }
+.su-form .field-input { margin-bottom: 4px; }
+.su-field { margin-bottom: 14px; }
+.field-err { font-size: 12px; color: #c2462a; line-height: 1.5; margin-top: 4px; display: none; }
+.field-err.show { display: block; }
+.field-err a, .field-err button { color: #1d6fb8; font-weight: 600; background: none; border: none; font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
+.pw-rule { font-size: 12px; color: #888; margin-top: 4px; }
+.pw-rule.met { color: #22a06b; }
+.server-err { font-size: 12px; color: #9b1c1c; background: #fde8e2; border: 0.5px solid #f9c4b6; border-radius: 6px; padding: 9px 12px; margin: 0 0 10px; line-height: 1.5; display: none; }
+.server-err.show { display: block; }
+.done-spam { font-size: 14px; font-weight: 700; color: #1a1a1a; background: #fff6d6; border: 0.5px solid #f0d88a; border-radius: 6px; padding: 10px 12px; margin: 14px 0 18px; line-height: 1.5; }
+.done-links { font-size: 12px; color: #888; margin-top: 14px; text-align: center; }
+.done-links button { color: #1d6fb8; font-weight: 600; background: none; border: none; font: inherit; cursor: pointer; padding: 0; }
+.done-status { font-size: 12px; color: #555; margin-top: 8px; text-align: center; min-height: 18px; }
+.fix-form { margin-top: 14px; text-align: left; }
 .un-preview { font-size: 13px; color: #555; margin: 8px 0 16px; word-break: break-all; }
 .un-preview strong { color: #1a1a1a; }
 .pending-box { background: #fdf6e3; border: 0.5px solid #ecd9a0; border-radius: 6px; padding: 12px 14px; font-size: 12px; color: #6b5516; line-height: 1.7; margin-bottom: 16px; }
@@ -187,6 +202,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 <script src="js/site-url.js"></script>
 <script src="js/display-name.js"></script>
+<script>
+// Read before js/supabase-client.js consumes the hash: type=signup means this
+// load is the confirmation email's return (see init's already_claimed).
+window.GF_AUTH_TYPE = (function () {
+  try { return new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('type') || ''; }
+  catch (e) { return ''; }
+})();
+</script>
 <script src="js/supabase-client.js"></script>
 <script>
 // gunforma-creator.html — the private preview + claim page for creator invites.
@@ -225,8 +248,8 @@ var SUPABASE_URL = 'https://lagjjcpclvzrjlrswojt.supabase.co';
 var AGREEMENT_VERSION = 'v1-2026-01';
 // Keys an older version of this page wrote. Deleted on every load and never
 // read: a stored token is how another person's invite came back.
-var LEGACY_KEYS = ['gf_creator_token', 'gf_creator_username'];
-var PENDING_KEY = 'gf_pending_confirm'; // {email, ts} — an account exists but is unconfirmed; gunforma-signup.html sets it too
+var LEGACY_KEYS = ['gf_creator_token', 'gf_creator_username', 'gf_pending_confirm'];
+var COMPLETION = null;     // {secret, email, username}: the email claim's completion screen, in memory only
 
 var URL_USERNAME = null;    // &u= from a sign-in round trip: the name chosen before it
 
@@ -266,15 +289,6 @@ function claimPath() {
 function returnUrl() { return siteBaseUrl() + claimPath(); }
 function keepInAddressBar() { try { history.replaceState({}, '', claimPath()); } catch (e) { /* ignore */ } }
 function dropTokenFromAddressBar() { try { history.replaceState({}, '', window.location.pathname); } catch (e) { /* ignore */ } }
-function readPending() {
-  try {
-    var v = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
-    if (v && v.email && (Date.now() - (v.ts || 0)) < 86400000) return v;  // 24h, the confirm link's life
-  } catch (e) { /* ignore */ }
-  return null;
-}
-function setPending(email) { try { localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email, ts: Date.now() })); } catch (e) { /* ignore */ } }
-function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* ignore */ } }
 // ============================================================
 // INIT — the token from the URL and nowhere else, then preview it.
 // ============================================================
@@ -302,7 +316,6 @@ function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e
       OWN_USERNAME = (own && own.data && own.data.username) || null;
     } catch (e) { /* the server decides at claim time */ }
   }
-  if (SESSION_EMAIL) clearPending();  // a session means the account is confirmed
 
   // A failure to REACH the function is not a verdict on the link. The dead
   // end is for a token the server rejected; a network hiccup gets a retry,
@@ -319,7 +332,9 @@ function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e
     var code = '';
     try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
     dropTokenFromAddressBar();  // the server answered: this token is finished, whichever way
-    if (code === 'already_claimed') return showAlreadyClaimed();
+    // The confirmation email's return: the invite is claimed (by this
+    // account, minutes ago). Say the email is confirmed, not "already claimed".
+    if (code === 'already_claimed') return (window.GF_AUTH_TYPE === 'signup' && SESSION_UID) ? showConfirmed() : showAlreadyClaimed();
     if (code === 'declined')        return showDeclined(false);
     if (code === 'expired')         return showExpired();
     return showDeadEnd();
@@ -373,55 +388,71 @@ function renderPreview() {
 
   var authHtml;
   if (SESSION_EMAIL) {
+    // Signed in (Google, or an existing account): the name, the one
+    // agreement, the button. The invite is the one in the URL — nothing
+    // else is ever shown here (#313).
     authHtml = usernameHtml +
       '<div class="signed-in-as">Claiming as <strong>' + escH(SESSION_EMAIL) + '</strong> — <button onclick="switchAccount()">not you?</button></div>' +
-      // Whose page this is, asked in words: a link in the wrong hands, or a
-      // page restored from somewhere it should not have been, stops here.
-      '<div class="checkbox-row ig-confirm">' +
-        '<input type="checkbox" id="ig-confirm" onchange="refreshClaimState()"/>' +
-        '<label for="ig-confirm" id="ig-confirm-label">These builds were drafted for @' + escH(p.handle) + '. Is this your Instagram?</label>' +
-      '</div>' +
       '<div class="checkbox-row">' +
         '<input type="checkbox" id="consent" onchange="refreshClaimState()"/>' +
-        '<label for="consent">I agree to Gunforma\'s <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>, these are my builds, and they may be displayed publicly under my name.</label>' +
+        '<label for="consent">' + 'I\'m 18 or older and agree to the <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>' + '</label>' +
       '</div>' +
+      '<div class="checkbox-row">' +
+        '<input type="checkbox" id="marketing"/>' +
+        '<label for="marketing">Email me new builds and part deals.</label>' +
+      '</div>' +
+      '<div class="server-err" id="server-err" role="alert"></div>' +
       '<button class="btn-submit" id="claim-btn" onclick="handleClaim()" disabled>' +
-        '<div class="spinner" id="spinner"></div><span id="claim-btn-text">Claim @' + escH(CHOSEN) + ' →</span>' +
+        '<div class="spinner" id="spinner"></div><span id="claim-btn-text">Claim my build</span>' +
       '</button>';
   } else {
-    var pending = readPending();
-    authHtml = usernameHtml +
-      (pending
-        ? '<div class="pending-box"><strong>You created an account (' + escH(pending.email) + ') — if you haven\'t confirmed it yet, nothing is claimed.</strong>' +
-          '<ol><li>Open the confirmation email from Gunforma.</li>' +
-          '<li>Click its link — it brings you back to this page, signed in.</li>' +
-          '<li>Finish the claim here.</li></ol>' +
-          // An already-confirmed account gets NO email from "Send it again":
-          // Supabase has nothing left to confirm and answers 200 either way
-          // (anti-enumeration), so this page cannot tell — but it can say so
-          // and offer the way out instead of promising mail that never comes.
-          'Already confirmed it? No email will come — <button onclick="dismissPending()">just sign in below</button>.<br/>' +
-          'Not confirmed and no email? <button onclick="resendConfirm(\'' + escH(pending.email).replace(/'/g, '&#39;') + '\', this)">Send it again</button></div>'
-        : '') +
+    // Signed out: one form (2026-12-06, the simple sign-up). Google first;
+    // or username (above), email, password, the one agreement, Turnstile,
+    // "Claim my build" — which creates the account AND claims in one server
+    // call (creator-claim signup_and_claim). The email is confirmed after.
+    // Every error sits under the field it is about; a server error sits right
+    // above the button. "Sign in to claim" swaps the form to an existing
+    // account's email and password.
+    authHtml =
       '<button class="btn-google" onclick="signInWithGoogle()">' +
         '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.16-3.16A11 11 0 0 0 2.18 7.06L5.84 9.9C6.71 7.31 9.14 5.38 12 5.38z"/></svg>' +
-        'Continue with Google to claim it' +
+        'Continue with Google' +
       '</button>' +
-      '<div class="card-footer">Prefer email and password? <a href="#" onclick="toggleEmailForm(); return false;">Create your account or sign in right here</a> — this page walks you through every step.</div>' +
-      '<div class="email-form" id="email-form">' +
-        '<div class="field-label">Email</div>' +
-        '<input class="field-input" id="su-email" type="email" autocomplete="email" placeholder="you@example.com"/>' +
-        '<div class="field-label">Password <span id="su-pw-hint">(8+ characters)</span></div>' +
-        '<input class="field-input" id="su-password" type="password" autocomplete="new-password"/>' +
-        '<div class="checkbox-row" id="su-legal-row">' +
-          '<input type="checkbox" id="su-legal"/>' +
-          '<label for="su-legal">I am 18 or older and agree to Gunforma\'s <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a>.</label>' +
+      '<div class="or-rule">or</div>' +
+      usernameHtml +
+      '<div class="su-form" id="su-form">' +
+        '<div class="su-field">' +
+          '<label class="field-label" for="su-email">E-mail</label>' +
+          '<input class="field-input" id="su-email" type="email" autocomplete="email" placeholder="you@example.com" oninput="clearFieldError(\'email\')"/>' +
+          '<div class="field-err" id="err-email" role="alert"></div>' +
         '</div>' +
-        '<div class="cf-turnstile" id="ts-creator" data-theme="light"></div>' +
+        '<div class="su-field">' +
+          '<label class="field-label" for="su-password">Password</label>' +
+          '<input class="field-input" id="su-password" type="password" autocomplete="new-password" oninput="onPasswordInput()"/>' +
+          '<div class="pw-rule" id="pw-rule">At least 8 characters</div>' +
+          '<div class="field-err" id="err-password" role="alert"></div>' +
+        '</div>' +
+        '<div class="su-field" id="su-terms-field">' +
+          '<div class="checkbox-row" style="margin-bottom:0;">' +
+            '<input type="checkbox" id="su-legal" onchange="clearFieldError(\'legal\')"/>' +
+            '<label for="su-legal">' + 'I\'m 18 or older and agree to the <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>' + '</label>' +
+          '</div>' +
+          '<div class="field-err" id="err-legal" role="alert"></div>' +
+          // The marketing opt-in: optional, never ticked for them.
+          '<div class="checkbox-row" style="margin:10px 0 0;">' +
+            '<input type="checkbox" id="su-marketing"/>' +
+            '<label for="su-marketing">Email me new builds and part deals.</label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="su-field">' +
+          '<div class="cf-turnstile" id="ts-creator" data-theme="light"></div>' +
+          '<div class="field-err" id="err-captcha" role="alert"></div>' +
+        '</div>' +
+        '<div class="server-err" id="server-err" role="alert"></div>' +
         '<button class="btn-submit" id="su-btn" onclick="handleEmailSubmit()">' +
-          '<div class="spinner" id="su-spinner"></div><span id="su-btn-text">Create account — step 1 of 3</span>' +
+          '<div class="spinner" id="su-spinner"></div><span id="su-btn-text">Claim my build</span>' +
         '</button>' +
-        '<div class="card-footer" id="email-mode-toggle">Already have an account? <a href="#" onclick="switchEmailMode(\'signin\'); return false;">Sign in instead</a></div>' +
+        '<div class="card-footer" id="email-mode-toggle">Already have an account? <a href="#" onclick="setEmailMode(\'signin\'); return false;">Sign in to claim</a></div>' +
       '</div>';
   }
 
@@ -439,7 +470,9 @@ function renderPreview() {
     '<div class="note-box"><strong>Nothing is public yet.</strong> Claim it and this becomes gunforma.com/u/<span id="note-username">' + escH(CHOSEN) + '</span> — your builds, every part linked, under your name. Spot a wrong part? Claim it and tell us; we\'ll fix it. Not interested? One click below deletes everything we drafted.</div>' +
     authHtml +
     '<button class="btn-decline" onclick="askDecline()">Not interested — delete this page</button>';
+  EMAIL_MODE = 'signup';
   onUsernameInput(true);
+  if (!SESSION_EMAIL) window.renderCaptcha();
 }
 
 // ============================================================
@@ -460,8 +493,6 @@ function applyUsername() {
   var n = document.getElementById('note-username'); if (n) n.textContent = shown;
   var pv = document.getElementById('un-preview');
   if (pv) pv.innerHTML = CHOSEN ? 'Your page will be gunforma.com/u/<strong>' + escH(CHOSEN) + '</strong>' : '';
-  var tx = document.getElementById('claim-btn-text');
-  if (tx && !document.getElementById('spinner').classList.contains('show')) tx.textContent = 'Claim @' + shown + ' →';
   refreshClaimState();
 }
 
@@ -520,16 +551,14 @@ function onUsernameInput(initial) {
 function refreshClaimState() {
   var btn = document.getElementById('claim-btn');
   if (btn && !document.getElementById('spinner').classList.contains('show')) {
-    var ig = document.getElementById('ig-confirm');
-    btn.disabled = !(document.getElementById('consent').checked && ig && ig.checked && USERNAME_OK);
+    btn.disabled = !(document.getElementById('consent').checked && USERNAME_OK);
   }
 }
 
 async function handleClaim() {
   showError('');
   if (!USERNAME_OK) return;
-  var igBox = document.getElementById('ig-confirm');
-  if (!igBox || !igBox.checked) { showError('Tick the box to confirm this is your Instagram.'); return; }
+  if (!document.getElementById('consent').checked) return;
   var btn = document.getElementById('claim-btn');
   var sp  = document.getElementById('spinner');
   var tx  = document.getElementById('claim-btn-text');
@@ -539,6 +568,9 @@ async function handleClaim() {
   // else is sent and checked again on the server.
   var body = { action: 'claim', token: TOKEN, agreement_version: AGREEMENT_VERSION };
   if (CHOSEN !== PREVIEW.handle) body.username = CHOSEN;
+  // Sent only when ticked: an unticked box never takes back a yes the
+  // account gave somewhere else.
+  if (document.getElementById('marketing') && document.getElementById('marketing').checked) body.marketing_consent = true;
 
   var res;
   try {
@@ -548,7 +580,7 @@ async function handleClaim() {
   if (res.error) {
     var code = '';
     try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
-    sp.classList.remove('show'); tx.textContent = 'Claim @' + CHOSEN + ' →'; refreshClaimState();
+    sp.classList.remove('show'); tx.textContent = 'Claim my build'; refreshClaimState();
     if (code === 'not_signed_in')   { showError('Your sign-in expired. Sign in again and retry.'); return; }
     if (code === 'already_claimed') return showAlreadyClaimed();
     if (code === 'expired')         return showExpired();
@@ -560,7 +592,7 @@ async function handleClaim() {
     return;
   }
 
-  dropTokenFromAddressBar(); clearPending();
+  dropTokenFromAddressBar();
   // The name the server actually wrote (an older creator-claim returns only
   // the handle, and wrote the handle).
   var handle = (res.data && (res.data.username || res.data.handle)) || PREVIEW.handle;
@@ -595,42 +627,62 @@ async function switchAccount() {
 }
 
 // ============================================================
-// AUTH — inline email signup. The whole point: the email path
-// starts AND finishes on this page, with the steps numbered, so
-// nobody can leave believing they claimed when they didn't.
+// AUTH — the one form. Sign-up claims in the same server call; the account's
+// email is confirmed afterwards (Alex's call, 2026-12-06). Sign-in is for an
+// existing account, which then claims on the signed-in screen.
 // ============================================================
 var EMAIL_MODE = 'signup';  // 'signup' | 'signin'
+var PASSWORD_MIN = 8;       // the one password rule; the server holds the same
+var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function toggleEmailForm() {
-  var f = document.getElementById('email-form');
-  if (!f) return;
-  f.classList.toggle('show');
-  if (f.classList.contains('show')) renderCaptcha();
+function fieldError(field, html) {
+  var el = document.getElementById('err-' + field);
+  if (!el) return;
+  el.innerHTML = html || '';
+  el.classList.toggle('show', !!html);
+  var input = { email: 'su-email', password: 'su-password' }[field];
+  if (input && document.getElementById(input)) document.getElementById(input).classList.toggle('error', !!html);
+}
+function clearFieldError(field) { fieldError(field, ''); }
+function serverError(msg) {
+  var el = document.getElementById('server-err');
+  if (!el) return showError(msg);
+  el.textContent = msg || '';
+  el.classList.toggle('show', !!msg);
+}
+// showError() is the page's old banner; in the form it is the server error
+// above the button, never the top of the page.
+function showError(msg) {
+  var se = document.getElementById('server-err');
+  var el = se || document.getElementById('global-error');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('show', !!msg);
 }
 
-// One form, two modes. Sign-in exists because an existing account must be
-// able to claim WITHOUT leaving the invite page — the send-them-elsewhere
-// copy is the detour this card replaced.
-function switchEmailMode(mode) {
+function onPasswordInput() {
+  var pw = document.getElementById('su-password').value;
+  document.getElementById('pw-rule').classList.toggle('met', pw.length >= PASSWORD_MIN);
+  clearFieldError('password');
+}
+
+function setEmailMode(mode) {
   EMAIL_MODE = mode;
-  showError('');
   var signup = mode === 'signup';
-  document.getElementById('su-legal-row').style.display = signup ? '' : 'none';
-  document.getElementById('su-pw-hint').textContent = signup ? '(8+ characters)' : '';
+  ['email', 'password', 'legal', 'captcha'].forEach(clearFieldError);
+  serverError('');
+  document.getElementById('su-terms-field').style.display = signup ? '' : 'none';
+  document.getElementById('pw-rule').style.display = signup ? '' : 'none';
   document.getElementById('su-password').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
-  document.getElementById('su-btn-text').textContent = signup ? 'Create account — step 1 of 3' : 'Sign in to claim';
+  document.getElementById('su-btn-text').textContent = signup ? 'Claim my build' : 'Sign in to claim';
   document.getElementById('email-mode-toggle').innerHTML = signup
-    ? 'Already have an account? <a href="#" onclick="switchEmailMode(\'signin\'); return false;">Sign in instead</a>'
-    : 'New here? <a href="#" onclick="switchEmailMode(\'signup\'); return false;">Create an account instead</a>';
-  var f = document.getElementById('email-form');
-  if (f && !f.classList.contains('show')) { f.classList.add('show'); renderCaptcha(); }
-  resetCaptcha();  // tokens are single-use; a mode switch should never submit a spent one
+    ? 'Already have an account? <a href="#" onclick="setEmailMode(\'signin\'); return false;">Sign in to claim</a>'
+    : 'New here? <a href="#" onclick="setEmailMode(\'signup\'); return false;">Create your account instead</a>';
+  resetCaptcha();  // tokens are single-use
 }
 
-// Explicit Turnstile render: the widget container exists only after the
-// preview renders and the form is expanded, so the usual render-on-load
-// can't see it. Safe to call repeatedly — an already-rendered widget is
-// left alone.
+// Explicit Turnstile render: the container exists only after the preview
+// renders. Safe to call repeatedly.
 window.renderCaptcha = function () {
   var el = document.getElementById('ts-creator');
   if (!el || el.dataset.widgetId || !window.TURNSTILE_READY || !window.turnstile) return;
@@ -640,163 +692,183 @@ function resetCaptcha() {
   var el = document.getElementById('ts-creator');
   if (window.turnstile && el && el.dataset.widgetId) turnstile.reset(el.dataset.widgetId);
 }
+function captchaToken() {
+  var el = document.getElementById('ts-creator');
+  return (window.turnstile && el && el.dataset.widgetId) ? turnstile.getResponse(el.dataset.widgetId) : '';
+}
 
-function emailFormBusy(busy, label) {
+function formBusy(busy) {
   var btn = document.getElementById('su-btn');
   if (!btn) return;
   btn.disabled = busy;
   document.getElementById('su-spinner').classList.toggle('show', busy);
-  document.getElementById('su-btn-text').textContent = label;
+  document.getElementById('su-btn-text').textContent = busy
+    ? (EMAIL_MODE === 'signup' ? 'Claiming…' : 'Signing in…')
+    : (EMAIL_MODE === 'signup' ? 'Claim my build' : 'Sign in to claim');
 }
 
 async function handleEmailSubmit() {
-  showError('');
-  var el = document.getElementById('ts-creator');
-  var captchaToken = (window.turnstile && el && el.dataset.widgetId) ? turnstile.getResponse(el.dataset.widgetId) : '';
-  if (!captchaToken) { showError('Please complete the verification above the button.'); return; }
-
-  var email    = (document.getElementById('su-email').value || '').trim().toLowerCase();
+  ['email', 'password', 'legal', 'captcha'].forEach(clearFieldError);
+  serverError('');
+  var emailEl = document.getElementById('su-email');
+  var email = (emailEl.value || '').trim().toLowerCase();
+  emailEl.value = email;
   var password = document.getElementById('su-password').value;
-  if (!email || email.indexOf('@') < 1) { showError('Enter your email address.'); return; }
-  if (EMAIL_MODE === 'signin') return emailSignIn(email, password, captchaToken);
-  if (password.length < 8) { showError('Password must be at least 8 characters.'); return; }
-  if (!document.getElementById('su-legal').checked) { showError('You must confirm you are 18 or older and agree to the Terms of Service.'); return; }
-  return emailSignUp(email, password, captchaToken);
+  var bad = false;
+  if (!EMAIL_RE.test(email)) { fieldError('email', 'Enter a valid email address.'); bad = true; }
+  if (EMAIL_MODE === 'signin') {
+    if (!password) { fieldError('password', 'Enter your password.'); bad = true; }
+  } else {
+    if (!USERNAME_OK) { setUsernameState('bad', document.getElementById('un-status').textContent || 'Invalid', document.getElementById('un-help').textContent || 'Pick an available username.'); bad = true; }
+    if (password.length < PASSWORD_MIN) { fieldError('password', 'Use at least 8 characters.'); bad = true; }
+    if (!document.getElementById('su-legal').checked) { fieldError('legal', 'Tick the box to agree to the Terms of Service and Builder Agreement.'); bad = true; }
+  }
+  var cap = captchaToken();
+  if (!cap) { fieldError('captcha', 'Complete the verification.'); bad = true; }
+  if (bad) return;
+  return EMAIL_MODE === 'signin' ? emailSignIn(email, password, cap) : signupAndClaim(email, password, cap);
 }
 
-async function emailSignUp(email, password, captchaToken) {
-  emailFormBusy(true, 'Creating your account…');
-
-  // No username in the sign-up on purpose: the claim writes the one chosen
-  // in the Username field above (the invite's handle unless they changed
-  // it), so a throwaway name here would only be renamed a step later.
-  var res = await sb.auth.signUp({
-    email: email,
-    password: password,
-    options: {
-      captchaToken: captchaToken,
-      // The confirmation link brings back THIS invite, in whatever browser
-      // opens it — the mail app's, a phone's default — none of which can
-      // see storage from the tab that signed up.
-      emailRedirectTo: returnUrl(),
-    },
-  });
+async function signupAndClaim(email, password, cap) {
+  formBusy(true);
+  var body = { action: 'signup_and_claim', token: TOKEN, email: email, password: password, captcha_token: cap, agreement_version: AGREEMENT_VERSION,
+               marketing_consent: !!(document.getElementById('su-marketing') && document.getElementById('su-marketing').checked) };
+  if (CHOSEN !== PREVIEW.handle) body.username = CHOSEN;
+  var res;
+  try { res = await sb.functions.invoke('creator-claim', { body: body }); }
+  catch (e) { res = { error: e }; }
 
   if (res.error) {
-    emailFormBusy(false, 'Create account — step 1 of 3');
-    resetCaptcha();  // tokens are single-use
-    var msg = res.error.message || '';
-    if (msg.toLowerCase().includes('captcha')) msg = 'Verification failed. Please try again.';
-    if (msg.toLowerCase().includes('already registered')) { alreadyHasAccount(email); return; }
-    showError(msg || 'That didn\'t go through. Try again.');
-    return;
+    formBusy(false);
+    resetCaptcha();  // the server spent the token
+    var code = '';
+    try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
+    if (code === 'email_exists')    return fieldError('email', 'You already have an account. <button type="button" onclick="setEmailMode(\'signin\')">Sign in to claim</button>');
+    if (code === 'email_invalid')   return fieldError('email', 'Enter a valid email address.');
+    if (code === 'password_short')  return fieldError('password', 'Use at least 8 characters.');
+    if (code === 'username_taken')  return setUsernameState('bad', 'Taken', 'Someone has that username. Pick another.');
+    if (code === 'username_invalid')return setUsernameState('bad', 'Invalid', '3–24 characters, letters/numbers/underscores only.');
+    if (code === 'terms_required')  return fieldError('legal', 'Tick the box to agree to the Terms of Service and Builder Agreement.');
+    if (code === 'captcha_failed')  return fieldError('captcha', 'Verification failed. Try it again.');
+    if (code === 'already_claimed') return showAlreadyClaimed();
+    if (code === 'expired')         return showExpired();
+    if (code === 'declined')        return showDeclined(false);
+    if (code === 'invalid')         return showDeadEnd();
+    if (code === 'rate_limited')    return serverError('Too many tries from here. Wait a few minutes and try again.');
+    if (code === 'handle_taken')    return serverError('Someone just took this username. Message us and we\'ll sort it out.');
+    if (code === 'builds_changed')  return serverError('Your builds changed on our side since this link was made. Message us and we\'ll send a fresh link.');
+    return serverError('That didn\'t go through, and nothing was created. Try again.');
   }
 
-  // An existing CONFIRMED account does not error: Supabase anti-enumeration
-  // returns a fake user whose identities array is EMPTY, and sends nothing.
-  // Waiting on "confirm your email" there is waiting forever — the first
-  // version did exactly that. Detect it and route to sign-in.
-  var u = res.data && res.data.user;
-  if (u && Array.isArray(u.identities) && u.identities.length === 0) {
-    emailFormBusy(false, 'Create account — step 1 of 3');
-    resetCaptcha();
-    alreadyHasAccount(email);
-    return;
-  }
-
-  setPending(email);
-  showCheckEmail(email);
+  var d = res.data || {};
+  COMPLETION = { secret: d.secret, email: d.email || email, username: d.username || CHOSEN };
+  dropTokenFromAddressBar();
+  showEmailClaimed();
 }
 
-function alreadyHasAccount(email) {
-  switchEmailMode('signin');
-  var input = document.getElementById('su-email');
-  if (input && !input.value) input.value = email;
-  showError('This email already has a Gunforma account — sign in with its password below to claim.');
-}
-
-async function emailSignIn(email, password, captchaToken) {
-  if (!password) { showError('Enter your password.'); return; }
-  emailFormBusy(true, 'Signing in…');
-
-  var res = await sb.auth.signInWithPassword({
-    email: email,
-    password: password,
-    options: { captchaToken: captchaToken },
-  });
-
+async function emailSignIn(email, password, cap) {
+  formBusy(true);
+  var res = await sb.auth.signInWithPassword({ email: email, password: password, options: { captchaToken: cap } });
   if (res.error) {
-    emailFormBusy(false, 'Sign in to claim');
+    formBusy(false);
     resetCaptcha();
-    var msg = res.error.message || '';
-    if (msg.toLowerCase().includes('captcha')) msg = 'Verification failed. Please try again.';
-    else if (msg.toLowerCase().includes('email not confirmed')) {
-      setPending(email);
-      msg = 'This account hasn\'t confirmed its email yet. Open the confirmation email from Gunforma (we can resend it — reload this page for the resend button), then come back.';
-    }
-    else if (msg.toLowerCase().includes('invalid login credentials')) msg = 'Wrong email or password. The reset link on the sign-in page works too — your invite stays saved on this page.';
-    showError(msg || 'That didn\'t go through. Try again.');
-    return;
+    var msg = (res.error.message || '').toLowerCase();
+    if (msg.includes('captcha')) return fieldError('captcha', 'Verification failed. Try it again.');
+    if (msg.includes('email not confirmed')) return fieldError('email', 'This account hasn\'t confirmed its email yet. Open the confirmation email from Gunforma, then come back.');
+    if (msg.includes('invalid login credentials')) return fieldError('password', 'Wrong email or password.');
+    return serverError('That didn\'t go through. Try again.');
   }
-
-  // Signed in: re-run init, which now finds the session and renders the
-  // claim screen. The address bar carries the token and the chosen name.
-  clearPending();
+  // Signed in: init again finds the session and shows the signed-in claim.
   keepInAddressBar();
   window.location.reload();
 }
 
-// The pending flag can outlive its truth: it is cleared on a signed-in page
-// load, so a browser that confirmed elsewhere (or signed out since) keeps
-// showing the banner for an account that is long confirmed. The banner's
-// sign-in line is the honest exit; this clears the flag with it.
-function dismissPending() {
-  clearPending();
-  renderPreview();
-  switchEmailMode('signin');
-}
-
-async function resendConfirm(email, btn) {
-  var failed = false;
-  try {
-    var res = await sb.auth.resend({ type: 'signup', email: email });
-    failed = !!(res && res.error);
-  } catch (e) { failed = true; }
-  // A 200 is NOT proof an email went out — a confirmed account gets none
-  // (the banner says so) — but a refusal must never read as "Sent!".
-  if (btn) {
-    btn.textContent = failed ? 'Couldn\'t send — try again' : 'Sent (if the account still needs confirming)';
-    btn.disabled = true;
-    setTimeout(function () { btn.textContent = 'Send it again'; btn.disabled = false; }, 5000);
-  }
-}
-
-// The explicit staged state. Nothing on it can be read as "claimed":
-// the title numbers the step, the body says what has NOT happened yet.
-// When the confirmation signs them in (usually in the new tab, which
-// claims there; the auth state broadcasts across tabs), this tab reloads
-// into the signed-in claim screen on its own.
-function showCheckEmail(email) {
-  setHero('One more step', 'Check your email', '');
+// The completion screen after an email claim. The page is live already;
+// the confirmation email finishes the registration.
+function showEmailClaimed() {
+  var c = COMPLETION;
+  setHero('Live', 'Your build is live', '');
   document.getElementById('card').innerHTML =
-    '<div class="global-error" id="global-error"></div>' +
     '<div class="state-center">' +
-      '<div class="state-icon">✉</div>' +
-      '<div class="state-title">Step 2 of 3 — confirm your email</div>' +
-      '<div class="state-sub">We sent a link to <strong>' + escH(email) + '</strong>.<br/>' +
-        '<strong>You haven\'t claimed anything yet</strong> — your page is still private. ' +
-        'Open that email and click the link: it brings you back to this page, signed in, where you finish the claim (step 3).</div>' +
-      '<button class="btn-decline" onclick="resendConfirm(\'' + escH(email).replace(/'/g, '&#39;') + '\', this)">No email after a minute? Send it again</button>' +
-      '<button class="btn-decline" onclick="renderPreview()">Wrong email? Go back</button>' +
+      '<div class="state-icon ok">✓</div>' +
+      '<div class="state-title">Your build is live</div>' +
+      '<div class="state-sub">Thanks for joining Gunforma, @' + escH(c.username) + '!</div>' +
+      '<div class="state-sub" id="done-sent">We sent a confirmation email to <strong id="done-email">' + escH(c.email) + '</strong> to finish your registration.</div>' +
+      '<div class="done-spam">Don\'t see it? Check your spam or junk folder.</div>' +
+      '<a class="btn-submit" href="/u/' + encodeURIComponent(c.username) + '">View your build</a>' +
+      '<div class="done-links"><button type="button" id="resend-btn" onclick="resendEmail()">Resend email</button> · <button type="button" onclick="showFixEmail()">Wrong email? Fix it</button></div>' +
+      '<div class="done-status" id="done-status" role="status"></div>' +
+      '<div id="fix-mount"></div>' +
     '</div>';
-  // One-shot: reload into the claim screen the moment a session appears
-  // (the confirm tab's sign-in reaches this tab through the shared client).
-  if (!window.GF_SESSION_WATCH) {
-    window.GF_SESSION_WATCH = true;
-    sb.auth.onAuthStateChange(function (evt, session) {
-      if (session && !SESSION_EMAIL) window.location.reload();
-    });
+}
+
+// account-signup's resend / fix_email: both need the completion secret,
+// both are rate-limited on the server.
+async function completionCall(body) {
+  var res;
+  try { res = await sb.functions.invoke('account-signup', { body: Object.assign({ secret: COMPLETION && COMPLETION.secret }, body) }); }
+  catch (e) { res = { error: e }; }
+  if (!res.error) return { ok: true, data: res.data || {} };
+  var code = '';
+  try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
+  return { ok: false, code: code };
+}
+
+var COMPLETION_MSG = {
+  rate_limited: 'You\'ve asked a few times already. Wait a bit, then try again.',
+  invalid: 'This account is already confirmed, or this screen has expired.',
+};
+
+async function resendEmail() {
+  var btn = document.getElementById('resend-btn');
+  var st = document.getElementById('done-status');
+  btn.disabled = true;
+  st.textContent = 'Sending…';
+  var r = await completionCall({ action: 'resend' });
+  btn.disabled = false;
+  st.textContent = r.ok ? 'Sent again to ' + COMPLETION.email + '.' : (COMPLETION_MSG[r.code] || 'Couldn\'t send it. Try again in a minute.');
+}
+
+function showFixEmail() {
+  document.getElementById('fix-mount').innerHTML =
+    '<div class="fix-form">' +
+      '<label class="field-label" for="fix-email">Correct e-mail</label>' +
+      '<input class="field-input" id="fix-email" type="email" autocomplete="email" value="' + escH(COMPLETION.email) + '" oninput="clearFieldError(\'fix\')"/>' +
+      '<div class="field-err" id="err-fix" role="alert"></div>' +
+      '<button class="btn-submit" id="fix-btn" onclick="submitFixEmail()" style="margin-top:10px;">Send to this address</button>' +
+    '</div>';
+}
+
+async function submitFixEmail() {
+  clearFieldError('fix');
+  var email = (document.getElementById('fix-email').value || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return fieldError('fix', 'Enter a valid email address.');
+  if (email === COMPLETION.email) return fieldError('fix', 'That\'s the address we already sent to.');
+  var btn = document.getElementById('fix-btn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  var r = await completionCall({ action: 'fix_email', email: email });
+  btn.disabled = false; btn.textContent = 'Send to this address';
+  if (!r.ok) {
+    if (r.code === 'email_exists') return fieldError('fix', 'That address already has an account.');
+    if (r.code === 'email_invalid') return fieldError('fix', 'Enter a valid email address.');
+    return fieldError('fix', COMPLETION_MSG[r.code] || 'Couldn\'t change it. Try again in a minute.');
   }
+  COMPLETION.email = (r.data && r.data.email) || email;
+  document.getElementById('done-email').textContent = COMPLETION.email;
+  document.getElementById('fix-mount').innerHTML = '';
+  document.getElementById('done-status').textContent = 'Fixed. We sent the confirmation to ' + COMPLETION.email + '.';
+}
+
+// The confirmation email's return: signed in, the invite already theirs.
+function showConfirmed() {
+  setHero('Live', 'Your email is confirmed', '');
+  document.getElementById('card').innerHTML =
+    '<div class="state-center">' +
+      '<div class="state-icon ok">✓</div>' +
+      '<div class="state-title">You\'re all set</div>' +
+      '<div class="state-sub">Your email is confirmed and your build is live under your name.</div>' +
+      (OWN_USERNAME ? '<a class="btn-submit" href="/u/' + encodeURIComponent(OWN_USERNAME) + '">View your build</a>' : '<a class="btn-submit" href="/">See Gunforma →</a>') +
+    '</div>';
 }
 
 // ============================================================
@@ -825,7 +897,7 @@ async function handleDecline() {
     showError('That didn\'t go through. Try again, or just ignore this link — nothing goes live without you.');
     return;
   }
-  dropTokenFromAddressBar(); clearPending();
+  dropTokenFromAddressBar();
   showDeclined(true);
 }
 
@@ -909,12 +981,6 @@ function showDeclined(justNow) {
     '</div>';
 }
 
-function showError(msg) {
-  var el = document.getElementById('global-error');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.toggle('show', !!msg);
-}
 </script>
 </body>
 </html>

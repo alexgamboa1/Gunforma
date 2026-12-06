@@ -107,26 +107,29 @@ NOTHING until the creator signs in themselves.
 - A **declined** invite keeps the handle held forever (anti-impersonation).
   Releasing it is a deliberate act: `--revoke <handle>`.
 - `--new-link` **refuses a declined invite.** They said no.
-- The email-and-password path lives on the invite page itself since #214/
-  #215 (the signup-page detour silently lost the founder's own claim in
-  rehearsal): inline signup whose confirmation link returns to the page,
-  inline sign-in for an existing account, and an explicit "nothing is
-  claimed yet" state. **The invite is the one in the URL and nothing else**
-  (2026-12-06): Google's `redirectTo` and the confirmation's
-  `emailRedirectTo` are `gunforma-creator.html?t=<token>[&u=<name>]`, so the
-  link brings back this invite in whatever browser opens it; with no `?t=`
-  the page says "Open the link from your message again". It used to keep
-  the token in localStorage with no expiry and fall back to it on a bare
-  load — and an email confirmation opened in a phone's browser claimed
-  another creator's invite left there by an earlier visit. Before Claim the
-  claimer ticks "These builds were drafted for @<handle>. Is this your
-  Instagram?". An admin's own preview no longer stamps "Opened"
-  (`creator_invite_preview(…, p_stamp_open)`).
-  An existing confirmed email that tries to sign UP is detected by the
-  empty-identities fake success and routed to sign-in (#215); a stale
-  "confirm your email" banner offers a sign-in exit, and the resend button
-  never claims mail it cannot prove (#216). Google remains the one-click
-  path.
+- The email-and-password path lives on the invite page itself, and since
+  2026-12-06 it is **one server call**: `creator-claim`'s
+  `signup_and_claim` checks the invite, the username and the password (8+),
+  creates the account UNCONFIRMED through Supabase's own sign-up (which
+  checks Turnstile and sends the Confirm signup email back to
+  `gunforma-creator.html?t=<token>`), and claims — **the page is live before
+  the email is confirmed** (Alex's call). Any failure after the account
+  exists deletes it. An address that already has an account is "You
+  already have an account. Sign in to claim", never a second account and
+  never a claim onto the pending one. The completion screen ("Your build
+  is live") offers Resend and "Wrong email? Fix it", both through
+  `account-signup` with the completion secret, rate-limited. Sign-in for an
+  existing account stays on the page and claims signed in. **The invite is
+  the one in the URL and nothing else**: Google's `redirectTo` is
+  `gunforma-creator.html?t=<token>[&u=<name>]`; with no `?t=` the page says
+  "Open the link from your message again" (it once fell back to a stored
+  token and claimed another creator's invite). The "Is this your
+  Instagram?" tick is gone (2026-12-06): the invite comes only from the
+  link. An admin's own preview does not stamp "Opened"
+  (`creator_invite_preview(…, p_stamp_open)`). Outreach marks a claimed
+  person "Email unconfirmed" until they confirm, with Resend confirmation.
+  Google remains the one-click path. See CLAUDE.md, "Sign-up runs on the
+  server".
 
 ## The admin portal page (2026-11-12)
 

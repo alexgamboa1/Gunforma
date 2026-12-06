@@ -46,7 +46,7 @@ CLAUDE.md, "Auth emails live in the dashboard, not in this repo," for the full r
 
 | Template | Fired by |
 |---|---|
-| Confirm signup | `signUp()` / `resend({type:'signup'})` in `gunforma-signup.html` |
+| Confirm signup | Supabase's sign-up / `resend({type:'signup'})` with the anon key, from the `account-signup` and `creator-claim` functions (since 2026-12-06 — both sign-up forms post to them) and `outreach-admin`'s Resend confirmation |
 | Reset Password | `resetPasswordForEmail()` in `gunforma-signin.html` |
 | Invite user | `admin.inviteUserByEmail()` in `launch-invite` AND `invite-builder` |
 
@@ -222,6 +222,16 @@ just-added record, ask the authoritative nameserver:
 | Auth email rate limit | 30/hour | |
 | Leaked Password Protection | **off** | see below |
 | CAPTCHA | Turnstile | required by signup/signin; without the secret set, every signup fails |
+
+**Sign-up reaches Auth from a function since 2026-12-06** (`account-signup`,
+`creator-claim`'s `signup_and_claim`). The browser's Turnstile token is passed
+through and Supabase checks it as before, but every sign-up now comes from the
+function's egress address — so Auth's own **per-IP** sign-up and email limits
+count all sign-ups together, not per visitor. The functions keep their own
+per-visitor limits (`signup_rate_hit()`, keyed on `x-forwarded-for`). If
+sign-ups start failing with `rate_limited` while traffic is ordinary, this is
+the first place to look (Auth → Rate Limits). The 30 emails/hour above covers
+confirmations, Resends and Fix-its together.
 
 **Why 86400.** At 3600 every invite link died within an hour. Hand-sent invites get
 opened the next morning, so all five would have been dead on arrival. The cost is

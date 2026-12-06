@@ -432,3 +432,30 @@ test('the card shows IG handle and Gunforma username once claimed, only when the
   html = await open({ ...card('test_builder_c'), person: P({ person_id: 'p1', person: '@test_builder_a', stage: 'opened', channel: 'dm', handle: 'test_builder_a' }) });
   assert.doesNotMatch(html, /Gunforma username/);
 });
+
+test('a claimed person whose email is unconfirmed: the badge on the row and the card, and Resend confirmation', async () => {
+  const unconfirmed = P({ person_id: 'p1', person: '@test_builder_a', stage: 'claimed', channel: 'dm', claimed_at: '2026-12-06T10:00:00Z', handle: 'test_builder_a', user_id: 'u-fake-9', email_confirmed: false });
+  const person = { person: unconfirmed, prospect: { handle: 'test_builder_a' }, invite: { handle: 'test_builder_a', status: 'claimed' }, username: 'test_builder_a', events: [], builds: {} };
+  const p = loadPage('gunforma-admin-outreach.html', {
+    answers: { pipeline: { people: [unconfirmed], builds: {} }, person, 'resend-confirmation': { success: true, person: unconfirmed } },
+  });
+  await settle();
+  assert.match(p.els.tbody.innerHTML, /<span class="pill pill-unconfirmed">Email unconfirmed<\/span>/, 'no badge on the row');
+  await p.ctx.openPerson('p1');
+  await settle();
+  assert.match(p.els['d-sub'].innerHTML, /Email unconfirmed/, 'no badge on the card');
+  assert.match(p.els['d-body'].innerHTML, /onclick="resendConfirmation\(\)">Resend confirmation</);
+  await p.ctx.resendConfirmation();
+  await settle();
+  assert.deepEqual(plain(p.invokes.filter((i) => i[1].action === 'resend-confirmation').map((i) => i[1])), [{ action: 'resend-confirmation', id: 'p1' }]);
+
+  // Confirmed, unknown (null: before the migration), or not claimed: neither.
+  for (const extra of [{ email_confirmed: true }, { email_confirmed: null }, { claimed_at: null, stage: 'opened', email_confirmed: false }]) {
+    const row = { ...unconfirmed, ...extra };
+    const q = loadPage('gunforma-admin-outreach.html', { answers: { pipeline: { people: [row], builds: {} }, person: { ...person, person: row } } });
+    await settle();
+    await q.ctx.openPerson('p1');
+    await settle();
+    assert.doesNotMatch(q.els.tbody.innerHTML + q.els['d-sub'].innerHTML + q.els['d-body'].innerHTML, /Email unconfirmed|Resend confirmation/, JSON.stringify(extra));
+  }
+});
