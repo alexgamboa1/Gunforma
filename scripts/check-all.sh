@@ -92,6 +92,7 @@ check "admin field-notes editor"   scripts/admin-field-notes.test.mjs
 check "admin outreach page"       scripts/admin-outreach.test.mjs
 check "post a build invite"       scripts/admin-post-invite.test.mjs
 check "creator claim username"   scripts/creator-claim-username.test.mjs
+check "creator claim signed in"  scripts/creator-claim-signed-in.test.mjs
 check "creator claim token from URL" scripts/creator-claim-token.test.mjs
 check "creator claim sign-up form" scripts/creator-signup-form.test.mjs
 check "sign-up page form"        scripts/signup-form.test.mjs

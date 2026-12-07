@@ -53,7 +53,7 @@ export function el(id, attrs = {}) {
   return e;
 }
 
-export function loadPage({ session = null, ownUsername = null, profiles = [], held = [], claim = null, signup = null, completion = null, stored = {}, sessionStored = {}, search = '?t=FAKEFAKEFAKEFAKE', preview = null, file = FILE, modules = [] } = {}) {
+export function loadPage({ session = null, ownUsername = null, ownRole = 'user', profileFails = false, profiles = [], held = [], claim = null, signup = null, completion = null, stored = {}, sessionStored = {}, search = '?t=FAKEFAKEFAKEFAKE', preview = null, file = FILE, modules = [] } = {}) {
   const els = {};
   const invokes = [];
   const lookups = [];
@@ -89,6 +89,13 @@ export function loadPage({ session = null, ownUsername = null, profiles = [], he
     },
     rpc: (fn, args) => {
       lookups.push(['rpc', fn, args]);
+      // get_my_profile(): the signed-in account's own row (username, role),
+      // read with .maybeSingle(). profileFails answers it with an error.
+      if (fn === 'get_my_profile') {
+        const r = profileFails ? { data: null, error: { message: 'fake failure' } }
+          : { data: session ? { id: session.user && session.user.id, username: ownUsername, role: ownRole } : null, error: null };
+        return { maybeSingle: () => Promise.resolve(r) };
+      }
       return Promise.resolve({ data: fn === 'username_is_held' ? held.some((h) => h.toLowerCase() === String(args.p_username).toLowerCase()) : null });
     },
     from: (table) => {
