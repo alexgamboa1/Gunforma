@@ -527,9 +527,13 @@ function renderPreview() {
     (linksHtml ? '<div class="cr-links">' + linksHtml + '</div>' : '') +
     '<div class="cr-section-label">' + (p.builds || []).length + ' build' + ((p.builds || []).length === 1 ? '' : 's') + ', ready to go live under your name</div>' +
     buildsHtml +
-    '<div class="note-box"><strong>Nothing is public yet.</strong> Claim it and this becomes gunforma.com/u/<span id="note-username">' + escH(CHOSEN) + '</span> — your builds, every part linked, under your name. Spot a wrong part? Claim it and tell us; we\'ll fix it. Not interested? One click below deletes everything we drafted.</div>' +
+    '<div class="note-box"><strong>Nothing is public yet.</strong> Claim it and this becomes gunforma.com/u/<span id="note-username">' + escH(CHOSEN) + '</span> — your builds, every part linked, under your name. Spot a wrong part? Claim it and tell us; we\'ll fix it. ' + (SESSION_EMAIL && OWN_IS_ADMIN
+      ? 'Admin preview: this is what @' + escH(p.handle) + ' sees. Claiming and deleting are turned off for admin accounts.'
+      : 'Not interested? One click below deletes everything we drafted.') + '</div>' +
     authHtml +
-    '<button class="btn-decline" onclick="askDecline()">Not interested — delete this page</button>';
+    // An admin is not the creator: no saying no for them either (it deletes
+    // the creator's drafts). Alex, 2026-12-06.
+    (SESSION_EMAIL && OWN_IS_ADMIN ? '' : '<button class="btn-decline" onclick="askDecline()">Not interested — delete this page</button>');
   EMAIL_MODE = 'signup';
   if (picksName()) onUsernameInput(true);
   if (!SESSION_EMAIL) window.renderCaptcha();

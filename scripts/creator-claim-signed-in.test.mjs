@@ -9,7 +9,11 @@
 //     claim sends NO username, so it is never renamed) and "Use a different
 //     account" (signs out, back to the same ?t= link and nothing else);
 //   - an admin: "You're signed in as an admin. Open this link in a private
-//     window to test." and no claim button; a server refusal
+//     window to test.", no claim button and no "Not interested" (it would
+//     delete the creator's drafts), and the note box's "Not interested? One
+//     click below deletes everything we drafted." reads "Admin preview: this
+//     is what @<handle> sees. Claiming and deleting are turned off for admin
+//     accounts." — creators keep the original; a server refusal
 //     (admin_cannot_claim) lands on the same words;
 //   - an account with no username yet (a new Google account): the username
 //     field, as before.
@@ -78,6 +82,10 @@ test('an admin: the private-window message, and no way to claim', async () => {
     assert.doesNotMatch(html, new RegExp('id="' + id + '"'), 'an admin was shown #' + id);
   }
   assert.doesNotMatch(html, /Claim with @/);
+  assert.doesNotMatch(html, /askDecline|delete this page/, 'an admin can delete the creator\'s drafts');
+  // The note box says what the admin is looking at, never "one click below deletes".
+  assert.match(html, new RegExp('Admin preview: this is what @' + HANDLE + ' sees\\. Claiming and deleting are turned off for admin accounts\\.</div>'));
+  assert.doesNotMatch(html, /One click below deletes/);
   assert.equal(claims(p).length, 0);
 });
 
@@ -89,7 +97,7 @@ test('the server refusing an admin (admin_cannot_claim) lands on the same words'
   await p.ctx.handleClaim();
   await settle();
   assert.match(card(p), /You're signed in as an admin\. Open this link in a private window to test\./);
-  assert.doesNotMatch(card(p), /id="claim-btn"|id="consent"/, 'the claim button stayed');
+  assert.doesNotMatch(card(p), /id="claim-btn"|id="consent"|askDecline/, 'the claim button stayed');
 });
 
 test('an account with no username yet gets the username field, as before', async () => {
@@ -100,6 +108,9 @@ test('an account with no username yet gets the username field, as before', async
   assert.equal(p.els['un-input'].value, HANDLE);
   assert.match(html, /id="claim-btn-text">Claim my build</);
   assert.doesNotMatch(html, /signed in as an admin|Claim with @/);
+  assert.match(html, /askDecline\(\)">Not interested — delete this page/, 'a creator lost the way to say no');
+  assert.match(html, /Not interested\? One click below deletes everything we drafted\.<\/div>/);
+  assert.doesNotMatch(html, /Admin preview/);
   assert.ok(html.indexOf('id="un-input"') < html.indexOf('id="claim-btn"'));
 });
 
@@ -115,6 +126,7 @@ test('an account that cannot be read: said plainly, nothing to claim with', asyn
 test('signed out: none of the signed-in screens', async () => {
   const p = loadPage();
   await settle();
-  assert.doesNotMatch(card(p), /signed in as|Use a different account/i);
+  assert.doesNotMatch(card(p), /signed in as|Use a different account|Admin preview/i);
+  assert.match(card(p), /Not interested\? One click below deletes everything we drafted\.<\/div>/);
   assert.equal(p.lookups.filter((l) => l[1] === 'get_my_profile').length, 0, 'asked who is signed in with nobody signed in');
 });

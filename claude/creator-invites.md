@@ -200,7 +200,11 @@ test build. Since then, three rules hold on the page AND in creator-claim's
   unchanged — a username in the body is ignored. The invite's handle stays
   reserved for that account, as for any claimer who chose another name.
 - **An admin never claims.** "You're signed in as an admin. Open this link in
-  a private window to test." and no claim button; the function answers
+  a private window to test.", no claim button and no "Not interested —
+  delete this page" (it deletes the creator's drafts), and the note box's
+  last sentence reads "Admin preview: this is what @<handle> sees. Claiming
+  and deleting are turned off for admin accounts." (creators keep "Not
+  interested? One click below deletes everything we drafted."); the function answers
   `admin_cannot_claim` (403) before any write. Test as a creator in a
   private window.
 - **Only an account with no username yet** (a new Google account) gets the
