@@ -25,7 +25,7 @@
 //     address (nothing stored), for this invite only
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, settle, type, status, confirmBoth, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
+import { loadPage, settle, type, status, confirmBoth, optInRe, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
 
 
 test('pre-filled with the invite handle, available without a lookup, everything names it', async () => {
@@ -173,7 +173,7 @@ test('the choice survives the sign-in round trip in the return address, for this
 test('signed in: the opt-in is unticked and sent only when ticked', async () => {
   const p = loadPage({ session: SIGNED_IN });
   await settle();
-  assert.match(p.els.card.innerHTML, /<input type="checkbox" id="marketing"\/><label for="marketing">Email me new builds and part deals\.<\/label>/);
+  assert.match(p.els.card.innerHTML, optInRe('marketing'));
   assert.equal(p.els.marketing.checked, false);
   confirmBoth(p);
   p.els.marketing.checked = true;

@@ -50,6 +50,10 @@ const RULES = [
   // pages and the review queue call window.isRedirectedPart inline when they
   // load the catalog; a missing tag throws there and the picker stays empty.
   { global: 'isRedirectedPart', defines: 'js/part-redirects.js', consumers: [] },
+  // The eye button on a password field (sign-in, sign-up, the creator claim).
+  // It is called from an onclick, so a missing tag is a button that does
+  // nothing — the password stays hidden and nothing reports it.
+  { global: 'togglePasswordVisibility', defines: 'js/password-toggle.js', consumers: [] },
   // What a build costs: the homepage and the gallery call
   // window.buildPriceTotal / window.priceTotalText inline from their card
   // renderers (the server copy is in _build-cards.mjs). A missing tag

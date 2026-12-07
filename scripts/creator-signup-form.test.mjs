@@ -9,7 +9,8 @@
 //   - every field error under its own field, never a page banner, and a form
 //     with one sends nothing
 //   - "At least 8 characters" always shown, green once met
-//   - the opt-in "Email me new builds and part deals." under the agreement,
+//   - the opt-in, in its original words with the Privacy Policy link
+//     (OPT_IN_TEXT in the harness), under the agreement,
 //     UNTICKED, sent as marketing_consent (false unless ticked)
 //   - the server's answers land where they belong: email_exists under the
 //     e-mail with "You already have an account. Sign in to claim",
@@ -25,7 +26,7 @@
 // Fake people only — the repo is public.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, settle, fillSignup, HANDLE } from './_creator-page-harness.mjs';
+import { loadPage, settle, fillSignup, optInRe, HANDLE } from './_creator-page-harness.mjs';
 
 const sentClaims = (p) => p.invokes.filter((i) => i[1].action === 'signup_and_claim');
 const errText = (p, f) => (p.els['err-' + f] && p.els['err-' + f].innerHTML) || '';
@@ -54,7 +55,7 @@ test('the opt-in: under the agreement, unticked, sent as marketing_consent', asy
   const p = loadPage();
   await settle();
   const card = p.els.card.innerHTML;
-  assert.match(card, /<input type="checkbox" id="su-marketing"\/><label for="su-marketing">Email me new builds and part deals\.<\/label>/);
+  assert.match(card, optInRe('su-marketing'));
   assert.ok(card.indexOf('id="su-legal"') < card.indexOf('id="su-marketing"') && card.indexOf('id="su-marketing"') < card.indexOf('id="ts-creator"'));
   fillSignup(p);
   await p.ctx.handleEmailSubmit();
@@ -172,4 +173,30 @@ test('Resend and Fix it carry the completion secret; the rate limit reads as wor
   p.els['fix-email'].value = 'nope';
   await p.ctx.submitFixEmail();
   assert.equal(p.invokes.length, before);
+});
+
+test('show password: the shared eye toggle switches the field between hidden and shown', async () => {
+  // js/password-toggle.js is the one copy, shared with sign-in and sign-up.
+  const p = loadPage({ modules: ['js/password-toggle.js'] });
+  await settle();
+  const card = p.els.card.innerHTML;
+  assert.match(card, /<div class="field-input-wrap"><input class="field-input" id="su-password" type="password"[^>]*\/><button type="button" class="field-toggle-visibility" id="su-password-toggle" onclick="togglePasswordVisibility\('su-password', this\)" aria-label="Show password"><svg /);
+  // The hint sits below the field, outside the wrapper the button is placed in.
+  assert.ok(card.indexOf('id="su-password-toggle"') < card.indexOf('</div><div class="pw-rule" id="pw-rule">'), 'the eye is not inside the field wrapper, above the hint');
+  const input = p.els['su-password'];
+  const btn = p.els['su-password-toggle'];
+  assert.equal(input.type, 'password');
+  p.ctx.togglePasswordVisibility('su-password', btn);
+  assert.equal(input.type, 'text');
+  assert.equal(btn.getAttribute('aria-label'), 'Hide password');
+  p.ctx.togglePasswordVisibility('su-password', btn);
+  assert.equal(input.type, 'password');
+  assert.equal(btn.getAttribute('aria-label'), 'Show password');
+  // No page carries its own copy any more.
+  const fs = await import('node:fs');
+  for (const f of ['gunforma-creator.html', 'gunforma-signin.html', 'gunforma-signup.html']) {
+    const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /function togglePasswordVisibility/, f + ' holds its own copy of the toggle');
+    assert.match(src, /<script src="js\/password-toggle\.js"><\/script>/, f + ' does not load js/password-toggle.js');
+  }
 });

@@ -12,6 +12,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const FILE = 'gunforma-creator.html';
 export const HANDLE = 'test_builder_a';
+// The marketing opt-in, word for word as it was before #314 (restored
+// 2026-12-07, Alex): the sign-up page and every variant on the creator page.
+export const OPT_IN_TEXT = "I'd like to receive emails from Gunforma about new builds, parts releases, community highlights, and product recommendations. You can unsubscribe at any time. <a href=\"privacy-policy.html\">Privacy Policy</a>";
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The box and its label, UNTICKED: no `checked` attribute on the input.
+export function optInRe(id) {
+  return new RegExp('<input type="checkbox" id="' + id + '"\\s*/>\\s*<label for="' + id + '">' + reEsc(OPT_IN_TEXT) + '</label>');
+}
+
 export const SIGNED_IN = { user: { id: 'u-fake-1', email: 'builder.a@example.com' } };
 
 // The one box the signed-in Claim button waits on besides the username.
@@ -36,14 +45,18 @@ export function el(id, attrs = {}) {
   const classes = new Set();
   let inner = '';
   const e = {
-    id, value: attrs.value ?? '', textContent: '', disabled: 'disabled' in attrs, checked: false, className: attrs.class || '',
+    id, value: attrs.value ?? '', type: attrs.type ?? '', textContent: '', disabled: 'disabled' in attrs, checked: false, className: attrs.class || '',
     style: {}, dataset: {},
     classList: {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c),
       toggle: (c, on) => (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c),
       contains: (c) => classes.has(c),
     },
-    addEventListener() {}, focus() {}, select() {}, scrollIntoView() {}, setAttribute() {}, removeAttribute() {},
+    addEventListener() {}, focus() {}, select() {}, scrollIntoView() {},
+    // Attributes as written in the markup, and as set later (aria-label).
+    attrs: { ...attrs },
+    setAttribute(k, v) { e.attrs[k] = String(v); }, removeAttribute(k) { delete e.attrs[k]; },
+    getAttribute(k) { return k in e.attrs ? e.attrs[k] : null; },
     querySelector: () => null, querySelectorAll: () => [],
   };
   Object.defineProperty(e, 'innerHTML', {
