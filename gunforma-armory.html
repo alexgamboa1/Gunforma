@@ -913,7 +913,7 @@ async function loadAll() {
       // discontinued" toggle (SHOW_DISCONTINUED) — fit rules apply as ever.
       .is('product_variants.retired_at', null),
     sb.from('slide_specs').select('product_id, slide_length_in, barrel_length_in, integrated_comp, threaded_barrel_ok, port_style'),
-    sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, requires_slide_text, port_style'),
+    sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, requires_slide_text, port_style, is_lci'),
     sb.from('compensator_specs').select('product_id, mounting_type, requires_threaded_barrel, thread_pitch, comes_with_barrel, barrel_length_in'),
     sb.from('frame_specs').select('product_id, housing_class'),
     sb.from('barrel_slide_requirements').select('barrel_product_id, slide_product_id, compatibility_note'),
@@ -963,7 +963,7 @@ async function loadAll() {
   });
   loadCompExtras();   // fire and forget: nothing waits on it
 
-  await Promise.all([loadFitTiers(), loadFitData(), loadArmoryRef(), loadGuideThemes(), loadStartGuides(), AUTH_READY]);
+  await Promise.all([loadFitTiers(), loadFitData(), loadArmoryRef(), loadGuideThemes(), loadStartGuides(), loadSlideLci(), AUTH_READY]);
   LOADED = true;
   await openOnLoad();
   route();
@@ -1325,6 +1325,7 @@ function availableFor(cat) {
       var locks = BARREL_LOCKS[b.id];
       if (slide && locks && !locks.some(function (l) { return l.slide === slide.id; })) return false; // Rule 2
       if (slideSpec && slideSpec.threaded_barrel_ok === false && isThreadedType(bs.barrel_type)) return false;
+      if (lciBlocks(slideSpec, bs)) return false;                                                 // LCI lever
       if (compSpec && !compSpec.comes_with_barrel) {                                              // Rule 3, reversed
         if (compSpec.requires_threaded_barrel && !isThreadedType(bs.barrel_type)) return false;
         if (compSpec.thread_pitch && bs.thread_pitch && compSpec.thread_pitch !== bs.thread_pitch) return false;
@@ -1343,6 +1344,7 @@ function availableFor(cat) {
         var locks = BARREL_LOCKS[barrel.id];
         if (locks && !locks.some(function (l) { return l.slide === s.id; })) return false;        // Rule 2
         if (ss.threaded_barrel_ok === false && isThreadedType(barrelSpec.barrel_type)) return false;
+        if (lciBlocks(ss, barrelSpec)) return false;                                              // LCI lever
       }
       return true;
     });
@@ -1895,6 +1897,23 @@ function fitIssues(ctx) {
 // bore_profile and port_style_is_makers_name arrive with the fit-rules
 // migration, so the full select falls back to the columns that exist, and
 // any failure leaves the block unrendered rather than touching the build.
+// slide_specs.has_lci — the slide's loaded chamber indicator lever (Alex,
+// 2026-12-07) — merged into SPEC.slide by its own read, never the fatal main
+// load: the column arrives with *_slide_has_lci.sql. Any failure leaves
+// has_lci undefined, which every rule below reads as "no lever recorded".
+function loadSlideLci() {
+  try {
+    return sb.from('slide_specs').select('product_id, has_lci').then(function (r) {
+      if (r && !r.error) (r.data || []).forEach(function (row) {
+        if (SPEC.slide[row.product_id]) SPEC.slide[row.product_id].has_lci = row.has_lci;
+      });
+    }, function () {});
+  } catch (e) { return Promise.resolve(); }
+}
+// A slide with an LCI lever takes only a barrel with the LCI cut.
+function lciBlocks(slideSpec, barrelSpec) {
+  return !!(slideSpec && barrelSpec && slideSpec.has_lci === true && barrelSpec.is_lci !== true);
+}
 function loadCompExtras() {
   try {
     sb.from('port_styles').select('port_style, display_name, geometry').then(function (r) {
@@ -2101,7 +2120,8 @@ var DEF = {
            ['Comp', compStyleLabel]],
     facets: [['Length', 'len', function (p) { var l = lenOf(SPEC.slide[p.id], 'slide_length_in'); return l != null ? l + '"' : 'Unknown'; }],
              ['Comp style', 'comp', compStyleLabel],
-             ['Threaded barrel', 'thr', function (p) { var t = (SPEC.slide[p.id] || {}).threaded_barrel_ok; return t === true ? 'Takes threaded' : t === false ? 'No threaded' : 'Not stated'; }]],
+             ['Threaded barrel', 'thr', function (p) { var t = (SPEC.slide[p.id] || {}).threaded_barrel_ok; return t === true ? 'Takes threaded' : t === false ? 'No threaded' : 'Not stated'; }],
+             ['Loaded chamber indicator', 'lci', function (p) { var t = (SPEC.slide[p.id] || {}).has_lci; return t === true ? 'Has LCI lever' : t === false ? 'No LCI' : 'Not stated'; }]],
   },
   frame: {
     cols: [['Size', function (p) { var hc = (SPEC.frame[p.id] || {}).housing_class; return GRIP_SIZE[hc] || '—'; }],

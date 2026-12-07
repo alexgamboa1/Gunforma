@@ -22,7 +22,8 @@
 //      and required_spring_weight
 //   7. no (barrel, slide) pair the view calls 'fits' violates the slide's
 //      own rules: a threaded barrel on threaded_barrel_ok FALSE, a ported
-//      barrel on ported_barrel_ok FALSE, or mismatched bore profiles
+//      barrel on ported_barrel_ok FALSE, mismatched bore profiles, or (since
+//      2026-12-07) a barrel without the LCI cut on a slide with has_lci TRUE
 //      (2026-11-17, the fit-rules view change — watched failing against
 //      the pre-fix view, which called 3 threaded barrels 'fits' on every
 //      thread-refusing slide and 4 standard barrels 'fits' on the bull
@@ -150,6 +151,19 @@ if (!b7.bore || !s7.bore) {
 }
 const barrelBy = new Map(b7.rows.map((b) => [b.product_id, b]));
 const slideBy  = new Map(s7.rows.map((s) => [s.product_id, s]));
+// The LCI lever (slide_specs.has_lci, 2026-12-07) against the barrel's
+// LCI cut (barrel_specs.is_lci). has_lci arrives with *_slide_has_lci.sql,
+// so it is read on its own and tolerantly: before that migration the LCI
+// check is skipped, never a 400.
+const lci7 = await (async () => {
+  try {
+    const [sl, bl] = await Promise.all([
+      rows('slide_specs?select=product_id,has_lci'),
+      rows('barrel_specs?select=product_id,is_lci'),
+    ]);
+    return { slide: new Map(sl.map((r) => [r.product_id, r.has_lci])), barrel: new Map(bl.map((r) => [r.product_id, r.is_lci])) };
+  } catch { console.log('check-fitment-data: slide has_lci not readable yet — guard 7 skips the LCI check'); return null; }
+})();
 const THREADED = new Set(['threaded', 'threaded-and-ported']);
 const PORTED   = new Set(['ported', 'threaded-and-ported']);
 let fits7 = 0;
@@ -164,6 +178,9 @@ for (const p of fitsPairs) {
   }
   if (PORTED.has(b.barrel_type) && s.ported_barrel_ok === false) {
     fail(pair + ": 'fits' but the slide's maker says ported barrels must not be used");
+  }
+  if (lci7 && lci7.slide.get(p.slide_product_id) === true && lci7.barrel.get(p.barrel_product_id) !== true) {
+    fail(pair + ": 'fits' but the slide has a loaded chamber indicator lever and the barrel has no LCI cut");
   }
   if ((b.bore_profile || 'standard') !== (s.bore_profile || 'standard')) {
     fail(pair + ": 'fits' across mismatched bore profiles (" +

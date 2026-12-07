@@ -119,6 +119,10 @@ const SPEC_TABLES = {
     PORT_STYLE,
     ['integrated_comp', 'Integrated Compensator', YESNO],
     ['threaded_barrel_ok', 'Fits Threaded Barrel', YESNO],
+    // Filled by fetchSpecs' tolerant side read, not the main select (the
+    // column comes with *_slide_has_lci.sql). The LCI lever, not the
+    // barrel's witness cut: a slide with one needs a barrel with the cut.
+    ['has_lci', 'Loaded Chamber Indicator', YESNO, { sideRead: true }],
     // required_spring_weight is no longer a spec row: the Recoil spring
     // section states the requirement in words and lists the catalog's
     // springs under it (Alex, 2026-11-17). The COLUMN stays — guard 6 in
@@ -354,11 +358,23 @@ async function fetchSpecs(category, productId) {
   const table = SPEC_TABLES[category];
   if (!table) return { rows: [], raw: null };
   const [tableName, fields] = table;
-  const cols = Array.from(new Set(fields.map((f) => f[0]))).join(',') +
+  const cols = Array.from(new Set(fields.filter((f) => !(f[3] && f[3].sideRead)).map((f) => f[0]))).join(',') +
     (category === 'barrel' ? ',' + BARREL_LOCKS_EMBED : '');
   const rows = await pgGet(tableName + '?product_id=eq.' + productId + '&select=' + encodeURIComponent(cols) + '&limit=1');
   const row = Array.isArray(rows) && rows.length ? rows[0] : null;
   if (!row) return { rows: [], raw: null };
+  // A slide's loaded chamber indicator (slide_specs.has_lci, Alex
+  // 2026-12-07) rides its own tolerant read, never the main select: the
+  // column arrives with *_slide_has_lci.sql, and a named missing column
+  // fails the whole query. Before that migration (or on any failure) the
+  // row is simply absent.
+  if (category === 'slide') {
+    try {
+      const x = await pgGet('slide_specs?product_id=eq.' + productId + '&select=has_lci&limit=1');
+      const h = Array.isArray(x) && x.length ? x[0].has_lci : null;
+      if (h === true || h === false) row.has_lci = h;
+    } catch (_) { /* row stays without has_lci */ }
+  }
   return {
     raw: row,
     rows: fields

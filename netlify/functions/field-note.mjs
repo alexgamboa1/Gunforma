@@ -248,19 +248,26 @@ function priceBlockHtml(block, products, ctx) {
 // sets live there, never per article.
 async function fetchSpecRows(blocks, products) {
   const byTable = new Map();   // table -> { cols: [..select fragments..], ids: Set }
-  const want = (category, o) => {
+  const want = (category, o, extra) => {
     const cat = GUIDE_SPECS[category];
     if (!cat || !o) return;
     let t = byTable.get(cat.table);
     // A column is its name, unless it declares its own select fragment (a
     // lookup such as optic footprint) — aliased to the key, so the row
     // reads the same either way.
-    if (!t) byTable.set(cat.table, (t = { cols: Object.entries(cat.cols).map(([k, m]) => m.select || k), ids: new Set() }));
+    // A column marked `onRequest` (one a migration adds, e.g. slide has_lci)
+    // is selected only when a compare block on this page names it, so a
+    // page that doesn't use it never asks for a column that may not exist.
+    if (!t) byTable.set(cat.table, (t = { cols: Object.entries(cat.cols).filter(([, m]) => !m.onRequest).map(([k, m]) => m.select || k), ids: new Set() }));
     t.ids.add(o.id);
+    for (const c of (extra || [])) {
+      const m = cat.cols[c];
+      if (m && m.onRequest && t.cols.indexOf(m.select || c) === -1) t.cols.push(m.select || c);
+    }
   };
   for (const b of blocks) {
     if (b.kind === 'rank') { const o = products.get(b.slug); if (o) want(o.category, o); }
-    if (b.kind === 'compare') for (const s of b.slugs) want(b.category, products.get(s));
+    if (b.kind === 'compare') for (const s of b.slugs) want(b.category, products.get(s), b.cols);
   }
   const specs = new Map();
   for (const [table, t] of byTable) {

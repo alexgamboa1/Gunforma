@@ -2455,6 +2455,9 @@ function detailSpecRows(p) {
     push('Slide length',     p.slide_specs.slide_length_in,  { suffix: '"' });
     push('Integrated comp',  p.slide_specs.integrated_comp);
     push('Lightening cuts',  p.slide_specs.lightening_cuts);
+    // slide_specs(*) carries has_lci once *_slide_has_lci.sql applies;
+    // before that it is undefined and push() skips it.
+    push('Loaded chamber indicator', p.slide_specs.has_lci);
     push('Serrations',       p.slide_specs.serrations);
     push('Weight (oz)',      p.slide_specs.weight_oz);
   }
