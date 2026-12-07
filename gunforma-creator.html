@@ -108,6 +108,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .btn-submit:disabled { background: #d9e6f2; color: #6a97be; cursor: not-allowed; }
 .btn-google { width: 100%; font-size: 13px; font-weight: 700; background: #fff; color: #1a1a1a; border: 0.5px solid #d5d5d5; padding: 13px 16px; border-radius: 6px; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .btn-google:hover { background: #fafaf8; }
+.btn-secondary { width: 100%; font-size: 13px; font-weight: 700; background: #fff; color: #1d6fb8; border: 1px solid #c9d9ea; padding: 13px 16px; border-radius: 6px; cursor: pointer; font-family: inherit; margin-top: 10px; }
+.btn-secondary:hover { background: #f2f7fc; }
+.signed-in-q { font-size: 14px; color: #1a1a1a; line-height: 1.5; background: #f4f3ee; border: 0.5px solid #e5e2d8; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
+.signed-in-q strong { font-weight: 700; }
+.signed-in-q.admin { background: #fdf3e7; border-color: #f0d3ad; color: #7a4a12; margin-bottom: 0; }
 .btn-decline { width: 100%; font-size: 12px; font-weight: 600; background: none; color: #888; border: none; padding: 12px; cursor: pointer; font-family: inherit; margin-top: 6px; }
 .btn-decline:hover { color: #e25c3a; text-decoration: underline; }
 
@@ -258,6 +263,8 @@ var PREVIEW = null;        // the creator_invite_preview payload
 var SESSION_EMAIL = null;  // set when a session exists
 var SESSION_UID = null;
 var OWN_USERNAME = null;   // the signed-in account's current username, which is theirs to keep
+var OWN_IS_ADMIN = false;  // an admin never claims a creator invite
+var OWN_KNOWN = false;     // true once get_my_profile() answered for the session
 
 // The username the claim will write. Pre-filled with the invite handle;
 // the creator may change it. USERNAME_OK is true only once the check below
@@ -309,12 +316,21 @@ function dropTokenFromAddressBar() { try { history.replaceState({}, '', window.l
       SESSION_UID = s.data.session.user.id || null;
     }
   } catch (e) { /* anonymous is fine */ }
-  // A name the account already has is theirs, so it reads "Available" to them.
+  // Who the signed-in account is decides the screen (renderPreview): an admin
+  // never claims; an account with a username claims under it, never renamed;
+  // only an account with no username yet picks one. get_my_profile(), because
+  // role is not readable from profiles. If it cannot be read, OWN_KNOWN stays
+  // false and the page says so rather than guess — creator-claim enforces
+  // the same three rules either way.
   if (SESSION_UID) {
     try {
-      var own = await sb.from('profiles').select('username').eq('id', SESSION_UID).maybeSingle();
-      OWN_USERNAME = (own && own.data && own.data.username) || null;
-    } catch (e) { /* the server decides at claim time */ }
+      var own = await sb.rpc('get_my_profile').maybeSingle();
+      if (own && !own.error) {
+        OWN_KNOWN = true;
+        OWN_USERNAME = (own.data && own.data.username) || null;
+        OWN_IS_ADMIN = !!(own.data && own.data.role === 'admin');
+      }
+    } catch (e) { /* OWN_KNOWN stays false */ }
   }
 
   // A failure to REACH the function is not a verdict on the link. The dead
@@ -346,9 +362,19 @@ function dropTokenFromAddressBar() { try { history.replaceState({}, '', window.l
 // ============================================================
 // RENDER — the preview: their page, exactly as it would look
 // ============================================================
+// The three signed-in cases (2026-12-06). creator-claim holds the same rules.
+function keepsOwnName() { return !!(SESSION_EMAIL && OWN_KNOWN && !OWN_IS_ADMIN && OWN_USERNAME); }
+// Only these see the username field: signed out, or an account with no name yet.
+function picksName() { return !SESSION_EMAIL || (OWN_KNOWN && !OWN_IS_ADMIN && !OWN_USERNAME); }
+function adminBlockHtml() {
+  return '<div class="signed-in-q admin" id="signed-in-q">You\'re signed in as an admin. Open this link in a private window to test.</div>';
+}
+
 function renderPreview() {
   var p = PREVIEW;
-  CHOSEN = URL_USERNAME || p.handle;
+  // An account that already has a username claims under it: that is the
+  // name on the page, never the handle or a name from the URL.
+  CHOSEN = keepsOwnName() ? OWN_USERNAME : (URL_USERNAME || p.handle);
   document.getElementById('hero-eyebrow').textContent = 'Only you can see this';
   document.getElementById('hero-title').textContent = '@' + CHOSEN + ' — this page is yours if you want it';
   document.getElementById('hero-sub').textContent = 'We put your builds on Gunforma so people can see every part without asking. Nothing is public yet — it goes live only if you claim it.';
@@ -386,10 +412,44 @@ function renderPreview() {
       '<div class="un-preview" id="un-preview"></div>' +
     '</div>';
 
+  var agreementHtml =
+      '<div class="checkbox-row">' +
+        '<input type="checkbox" id="consent" onchange="refreshClaimState()"/>' +
+        '<label for="consent">' + 'I\'m 18 or older and agree to the <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="builder-agreement.html" target="_blank" rel="noopener">Builder Agreement</a>' + '</label>' +
+      '</div>' +
+      '<div class="checkbox-row">' +
+        '<input type="checkbox" id="marketing"/>' +
+        '<label for="marketing">Email me new builds and part deals.</label>' +
+      '</div>';
+  var differentAccountHtml = '<button class="btn-secondary" id="switch-btn" onclick="switchAccount()">Use a different account</button>';
+
   var authHtml;
-  if (SESSION_EMAIL) {
-    // Signed in (Google, or an existing account): the name, the one
-    // agreement, the button. The invite is the one in the URL — nothing
+  if (SESSION_EMAIL && OWN_IS_ADMIN) {
+    // An admin is never the creator (2026-12-06: an admin opening a link
+    // signed in renamed the admin account to the handle). No claim button;
+    // creator-claim refuses it too (admin_cannot_claim).
+    authHtml = adminBlockHtml();
+  } else if (SESSION_EMAIL && !OWN_KNOWN) {
+    // The account could not be read: say so rather than guess which screen.
+    authHtml =
+      '<div class="signed-in-q" id="signed-in-q">You\'re signed in, but we couldn\'t check your account just now.</div>' +
+      '<button class="btn-submit" onclick="window.location.reload()">Try again</button>' +
+      differentAccountHtml;
+  } else if (keepsOwnName()) {
+    // An account that already has a username claims under it, unchanged.
+    // No username field: there is nothing to choose.
+    USERNAME_OK = true;
+    authHtml =
+      '<div class="signed-in-q" id="signed-in-q">You\'re signed in as <strong>@' + escH(OWN_USERNAME) + '</strong>. Claim these builds with this account?</div>' +
+      agreementHtml +
+      '<div class="server-err" id="server-err" role="alert"></div>' +
+      '<button class="btn-submit" id="claim-btn" onclick="handleClaim()" disabled>' +
+        '<div class="spinner" id="spinner"></div><span id="claim-btn-text">Claim with @' + escH(OWN_USERNAME) + '</span>' +
+      '</button>' +
+      differentAccountHtml;
+  } else if (SESSION_EMAIL) {
+    // Signed in with no username yet (a new Google account): the name, the
+    // one agreement, the button. The invite is the one in the URL — nothing
     // else is ever shown here (#313).
     authHtml = usernameHtml +
       '<div class="signed-in-as">Claiming as <strong>' + escH(SESSION_EMAIL) + '</strong> — <button onclick="switchAccount()">not you?</button></div>' +
@@ -471,7 +531,7 @@ function renderPreview() {
     authHtml +
     '<button class="btn-decline" onclick="askDecline()">Not interested — delete this page</button>';
   EMAIL_MODE = 'signup';
-  onUsernameInput(true);
+  if (picksName()) onUsernameInput(true);
   if (!SESSION_EMAIL) window.renderCaptcha();
 }
 
@@ -567,7 +627,8 @@ async function handleClaim() {
   // The handle as given needs no username: the claim's default. Anything
   // else is sent and checked again on the server.
   var body = { action: 'claim', token: TOKEN, agreement_version: AGREEMENT_VERSION };
-  if (CHOSEN !== PREVIEW.handle) body.username = CHOSEN;
+  // An account that already has a username never sends one: the claim keeps it.
+  if (!keepsOwnName() && CHOSEN !== PREVIEW.handle) body.username = CHOSEN;
   // Sent only when ticked: an unticked box never takes back a yes the
   // account gave somewhere else.
   if (document.getElementById('marketing') && document.getElementById('marketing').checked) body.marketing_consent = true;
@@ -580,7 +641,8 @@ async function handleClaim() {
   if (res.error) {
     var code = '';
     try { var b = await res.error.context.json(); code = (b && b.error) || ''; } catch (e) { /* ignore */ }
-    sp.classList.remove('show'); tx.textContent = 'Claim my build'; refreshClaimState();
+    sp.classList.remove('show'); tx.textContent = keepsOwnName() ? 'Claim with @' + OWN_USERNAME : 'Claim my build'; refreshClaimState();
+    if (code === 'admin_cannot_claim') return showAdminBlock();
     if (code === 'not_signed_in')   { showError('Your sign-in expired. Sign in again and retry.'); return; }
     if (code === 'already_claimed') return showAlreadyClaimed();
     if (code === 'expired')         return showExpired();
@@ -620,10 +682,19 @@ async function signInWithGoogle() {
   if (res && res.error) showError(res.error.message);
 }
 
+// "Use a different account": sign out and come back to the SAME link, the
+// token alone — never a name from the account that just left.
 async function switchAccount() {
-  keepInAddressBar();
-  await sb.auth.signOut();
+  try { history.replaceState({}, '', '/gunforma-creator.html?t=' + encodeURIComponent(TOKEN)); } catch (e) { /* ignore */ }
+  try { await sb.auth.signOut(); } catch (e) { /* reload anyway */ }
   window.location.reload();
+}
+
+// The server refused an admin (a role the page could not see): the admin
+// screen, drawn the same way as when the page knew.
+function showAdminBlock() {
+  OWN_IS_ADMIN = true;
+  renderPreview();
 }
 
 // ============================================================

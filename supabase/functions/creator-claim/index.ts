@@ -33,6 +33,11 @@
 //             (public.claim_creator_invite). The JWT in the Authorization
 //             header is whose account it lands in — the token says WHICH
 //             page, the JWT says WHO.
+//             An ADMIN never claims (admin_cannot_claim, 403, nothing
+//             written). An account that ALREADY HAS a username keeps it: the
+//             claim runs under that name and a username in the body is
+//             ignored — a claim never renames an account. Only an account
+//             with no username yet takes the chosen name or the handle.
 //
 //   signup_and_claim  { token, email, password, captcha_token,
 //                       agreement_version, username?, marketing_consent? }   (no JWT: signed out)
@@ -92,7 +97,7 @@ function json(req: Request, body: unknown, status = 200): Response {
 // Error code → HTTP status, so the page can switch on either.
 const ERROR_STATUS: Record<string, number> = {
   invalid: 404, expired: 410, already_claimed: 409, declined: 410,
-  handle_taken: 409, builds_changed: 409, no_profile: 409,
+  handle_taken: 409, builds_changed: 409, no_profile: 409, admin_cannot_claim: 403,
   username_taken: 409, username_invalid: 400,
   email_exists: 409, email_invalid: 400, password_short: 400, captcha_failed: 400,
   rate_limited: 429, signup_failed: 502, unavailable: 503, terms_required: 400,
@@ -231,11 +236,28 @@ Deno.serve(async (req) => {
   const agreementVersion = String(body.agreement_version || '').trim();
   if (!agreementVersion) return json(req, { error: 'invalid' }, 400);
 
+  // WHO is claiming decides what happens to their name (2026-12-06, after an
+  // admin opened a creator link signed in and the claim renamed the admin
+  // account to the creator's handle):
+  //   - an admin never claims: admin_cannot_claim, before anything is written;
+  //   - an account that already has a username claims under THAT name, and
+  //     a username in the body is ignored — the claim never renames anyone;
+  //   - only an account with no username yet gets the chosen name (or the
+  //     invite's handle).
+  // A profile that cannot be read is a refusal, never a guess: guessing
+  // "no username" is exactly the rename this exists to stop.
+  const { data: me, error: meErr } = await supabase
+    .from('profiles').select('username, role').eq('id', userId).maybeSingle();
+  if (meErr) return json(req, { error: 'server_error' }, 500);
+  if (me && me.role === 'admin') return json(req, { error: 'admin_cannot_claim' }, 403);
+  const ownUsername = me && typeof me.username === 'string' ? me.username.trim() : '';
+
   // username is optional: absent or blank claims under the invite's handle,
   // exactly as before. Sent only when given, so a claim without one calls
-  // the database with the same three arguments it always did.
-  const username = String(body.username ?? '').trim();
-  if (username && !USERNAME_RE.test(username)) return json(req, { error: 'username_invalid' }, 400);
+  // the database with the same three arguments it always did. An account
+  // that has a name sends that name, which the database writes back unchanged.
+  const username = ownUsername || String(body.username ?? '').trim();
+  if (!ownUsername && username && !USERNAME_RE.test(username)) return json(req, { error: 'username_invalid' }, 400);
 
   const claimed = await supabase.rpc('claim_creator_invite', {
     p_token_hash:        tokenHash,

@@ -184,3 +184,30 @@ In order (CLAUDE.md: code first, then migration):
    to the invite page; without this the OAuth round trip falls back to the
    site URL and the creator has to reopen their link). Note it in
    `claude/operations.md` alongside the other allowlisted redirect URLs.
+
+## Opening a claim link while signed in (2026-12-06)
+
+An admin opened a creator's claim link while signed in, claimed it, and the
+claim renamed the admin account to the creator's handle and handed it the
+test build. Since then, three rules hold on the page AND in creator-claim's
+`claim` action (the server is the guard; the page only words it):
+
+- **An account that already has a username keeps it.** The page asks "You're
+  signed in as @<name>. Claim these builds with this account?" with "Claim
+  with @<name>" and "Use a different account" (signs out, back to the same
+  `?t=` link alone). The claim sends no username, and the function sends the
+  account's own name to `claim_creator_invite`, which writes it back
+  unchanged — a username in the body is ignored. The invite's handle stays
+  reserved for that account, as for any claimer who chose another name.
+- **An admin never claims.** "You're signed in as an admin. Open this link in
+  a private window to test." and no claim button; the function answers
+  `admin_cannot_claim` (403) before any write. Test as a creator in a
+  private window.
+- **Only an account with no username yet** (a new Google account) gets the
+  username field.
+
+The page reads who is signed in through `get_my_profile()` (role is not
+readable from `profiles`); if that read fails it says so rather than guess,
+and the function refuses a claim whose profile it cannot read. Pinned by
+`scripts/creator-claim-signed-in.test.mjs` and
+`scripts/signup-functions.test.mjs`.

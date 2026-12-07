@@ -8,7 +8,8 @@
 // Pins:
 //   - the Username field sits above the sign-in and the claim, pre-filled
 //     with the invite handle, which reads Available without a lookup (it is
-//     held FOR them); the name the signed-in account already has does too
+//     held FOR them). An account that already HAS a name never sees this
+//     field (scripts/creator-claim-signed-in.test.mjs)
 //   - the live preview "Your page will be gunforma.com/u/<name>", the hero
 //     title, the card's handle and the note box follow what they type; the
 //     button says "Claim my build" whatever the name
@@ -80,13 +81,6 @@ test('the rules: invalid, taken by a profile (any case), held by an invite, free
   assert.equal(p.ctx.USERNAME_OK, true);
   await type(p, 'Test_Builder_A');
   assert.equal(status(p), 'Available ✓', 'their own handle in another case');
-});
-
-test('the account\'s current username is theirs', async () => {
-  const p = loadPage({ session: SIGNED_IN, ownUsername: 'test_builder_x', profiles: ['test_builder_x'] });
-  await settle();
-  await type(p, 'test_builder_x');
-  assert.equal(status(p), 'Available ✓');
 });
 
 test('Claim needs consent AND an available name', async () => {

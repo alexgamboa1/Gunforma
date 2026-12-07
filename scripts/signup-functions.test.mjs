@@ -59,16 +59,18 @@ function reset(over = {}) {
     rate: {},
     signUps: [], resends: [], deletes: [], updates: [],
     claimAnswer: null,          // { error: '...' } to fail the claim
+    claims: [],                 // every claim_creator_invite call's arguments
+    profileReadFails: false,    // a profiles read answers with an error
     completionInsertFails: false,
     nextId: 1,
     ...over,
   };
 }
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
-function addUser(email, { confirmed = false, username = null, createdAgo = 864e5 } = {}) {
+function addUser(email, { confirmed = false, username = null, createdAgo = 864e5, role = 'user' } = {}) {
   const id = 'u-' + (w.nextId++);
   w.users[id] = { id, email, email_confirmed_at: confirmed ? ago(1000) : null, created_at: ago(createdAgo), identities: [{}] };
-  w.profiles.push({ id, username, marketing_consent: false });
+  w.profiles.push({ id, username, role, marketing_consent: false });
   return id;
 }
 
@@ -95,6 +97,7 @@ function from(table) {
       rows().push({ id: 'c-' + (w.nextId++), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 7 * 864e5).toISOString(), ...q.row });
       return { data: null, error: null };
     }
+    if (table === 'profiles' && q.op === 'select' && w.profileReadFails) return { data: null, error: { message: 'fake read failure' } };
     const hit = rows().filter((r) => q.filters.every((f) => f(r)));
     if (q.op === 'update') { hit.forEach((r) => Object.assign(r, q.row)); return { data: null, error: null }; }
     return { data: q.single ? (hit[0] ? { ...hit[0] } : null) : hit.map((r) => ({ ...r })), error: null };
@@ -109,6 +112,7 @@ async function rpc(fn, args) {
   }
   if (fn === 'username_is_held') return { data: w.held.includes(String(args.p_username).toLowerCase()), error: null };
   if (fn === 'claim_creator_invite') {
+    w.claims.push({ ...args });
     if (w.claimAnswer) return { data: w.claimAnswer, error: null };
     if (args.p_token_hash !== w.invite.token_hash) return { data: { error: 'invalid' }, error: null };
     const prof = w.profiles.find((p) => p.id === args.p_user_id);
@@ -254,6 +258,71 @@ test('signed-in claim: a ticked opt-in sets marketing_consent once the claim sta
   w.jwts = { 'jwt-builder': me3 };
   r = await creatorClaim({ action: 'claim', token: RAW, agreement_version: '2026-11-01', marketing_consent: true }, undefined, 'jwt-builder');
   assert.equal(w.profiles.find((p) => p.id === me3).marketing_consent, false, 'a failed claim recorded a yes');
+});
+
+// ── claim, signed in: never rename, never an admin (2026-12-06) ─────────────
+
+const signedInClaim = (over = {}) => ({ action: 'claim', token: RAW, agreement_version: '2026-11-01', ...over });
+
+test('signed-in claim by an account that HAS a username: claimed under it, never renamed — a username in the body is ignored', async () => {
+  reset();
+  const me = addUser('builder.b@example.com', { confirmed: true, username: 'test_builder_b' });
+  w.jwts = { 'jwt-builder': me };
+  const r = await creatorClaim(signedInClaim({ username: 'test_builder_c' }), undefined, 'jwt-builder');
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(w.claims.length, 1);
+  assert.equal(w.claims[0].p_username, 'test_builder_b', 'the claim was asked to write another name');
+  assert.equal(w.profiles.find((p) => p.id === me).username, 'test_builder_b', 'the account was renamed');
+  assert.equal(r.json.username, 'test_builder_b');
+
+  // With no username in the body at all: still their own, never the handle.
+  reset();
+  const me2 = addUser('builder.b@example.com', { confirmed: true, username: 'test_builder_b' });
+  w.jwts = { 'jwt-builder': me2 };
+  await creatorClaim(signedInClaim(), undefined, 'jwt-builder');
+  assert.equal(w.claims[0].p_username, 'test_builder_b');
+  assert.equal(w.profiles.find((p) => p.id === me2).username, 'test_builder_b', 'renamed to the invite handle');
+});
+
+test('signed-in claim by an account with NO username yet: the chosen name, or the handle', async () => {
+  reset();
+  const me = addUser('builder.c@example.com', { confirmed: true });
+  w.jwts = { 'jwt-builder': me };
+  await creatorClaim(signedInClaim({ username: 'test_builder_c' }), undefined, 'jwt-builder');
+  assert.equal(w.profiles.find((p) => p.id === me).username, 'test_builder_c');
+
+  reset();
+  const me2 = addUser('builder.c@example.com', { confirmed: true });
+  w.jwts = { 'jwt-builder': me2 };
+  await creatorClaim(signedInClaim(), undefined, 'jwt-builder');
+  assert.equal('p_username' in w.claims[0], false, 'the default claim changed shape');
+  assert.equal(w.profiles.find((p) => p.id === me2).username, HANDLE);
+});
+
+test('an admin can never claim: admin_cannot_claim, nothing written', async () => {
+  reset();
+  const admin = addUser('admin.test@example.com', { confirmed: true, username: 'test_admin', role: 'admin' });
+  w.jwts = { 'jwt-admin': admin };
+  for (const body of [signedInClaim(), signedInClaim({ username: 'test_builder_c', marketing_consent: true })]) {
+    const r = await creatorClaim(body, undefined, 'jwt-admin');
+    assert.equal(r.status, 403);
+    assert.equal(r.json.error, 'admin_cannot_claim');
+  }
+  assert.equal(w.claims.length, 0, 'the claim ran for an admin');
+  assert.equal(w.invite.status, 'invited');
+  const prof = w.profiles.find((p) => p.id === admin);
+  assert.deepEqual([prof.username, prof.role, prof.marketing_consent], ['test_admin', 'admin', false]);
+});
+
+test('a profile that cannot be read is a refusal, never a guess', async () => {
+  reset();
+  const me = addUser('builder.b@example.com', { confirmed: true, username: 'test_builder_b' });
+  w.jwts = { 'jwt-builder': me };
+  w.profileReadFails = true;
+  const r = await creatorClaim(signedInClaim(), undefined, 'jwt-builder');
+  assert.equal(r.status, 500);
+  assert.equal(w.claims.length, 0, 'claimed without knowing whose name it would write');
+  assert.equal(w.invite.status, 'invited');
 });
 
 test('a chosen username is claimed under that name', async () => {
