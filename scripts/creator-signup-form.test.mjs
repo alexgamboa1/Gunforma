@@ -198,5 +198,12 @@ test('show password: the shared eye toggle switches the field between hidden and
     const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /function togglePasswordVisibility/, f + ' holds its own copy of the toggle');
     assert.match(src, /<script src="js\/password-toggle\.js"><\/script>/, f + ' does not load js/password-toggle.js');
+    // One tap target everywhere: 44x44, flush right, centred on the field,
+    // and the input padded clear of it.
+    const rule = (src.match(/\.field-toggle-visibility \{[^}]*\}/) || [''])[0];
+    for (const decl of ['top: 50%', 'right: 0', 'transform: translateY(-50%)', 'width: 44px', 'height: 44px', 'padding: 0']) {
+      assert.ok(rule.includes(decl + ';'), f + ': the eye button is missing "' + decl + '"');
+    }
+    assert.match(src, /\.field-input-wrap \.field-input \{ padding-right: 48px;/, f + ': the password input is not padded clear of the 44px button');
   }
 });
