@@ -121,6 +121,7 @@
       ported: false,
       integrated: integrated,
       threadedOk: integrated ? false : true,
+      // guns has no has_lci column yet; this reads it once CA/MA models are added (their factory slides carry the lever). Until then it is always null, which is never a refusal.
       hasLci: gun.has_lci === true ? true : gun.has_lci === false ? false : null,
       portStyle: null,
       productId: null,
