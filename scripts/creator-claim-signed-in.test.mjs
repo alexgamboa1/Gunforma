@@ -24,7 +24,7 @@
 // real inline script (scripts/_creator-page-harness.mjs). Fake people only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, settle, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
+import { loadPage, settle, optInRe, HANDLE, SIGNED_IN } from './_creator-page-harness.mjs';
 
 const claims = (p) => p.invokes.filter((i) => i[0] === 'creator-claim' && i[1].action === 'claim');
 const card = (p) => p.els.card.innerHTML;
@@ -38,6 +38,7 @@ test('an account with a username: asked, never offered a new name, and the claim
   assert.match(html, /<button class="btn-secondary" id="switch-btn" onclick="switchAccount\(\)">Use a different account<\/button>/);
   assert.doesNotMatch(html, /id="un-input"/, 'a username field was offered to an account that has one');
   assert.ok(html.indexOf('id="claim-btn"') < html.indexOf('id="switch-btn"'), 'the two buttons are out of order');
+  assert.match(html, optInRe('marketing'), 'the opt-in lost its original words, its link, or is ticked');
   // Their page is under their own name, not the handle.
   assert.equal(html.match(/id="note-username">([^<]*)/)[1], 'test_builder_b');
   assert.match(p.els['hero-title'].textContent, /^@test_builder_b — /);

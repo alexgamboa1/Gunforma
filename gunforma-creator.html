@@ -163,6 +163,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .field-err { font-size: 12px; color: #c2462a; line-height: 1.5; margin-top: 4px; display: none; }
 .field-err.show { display: block; }
 .field-err a, .field-err button { color: #1d6fb8; font-weight: 600; background: none; border: none; font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
+.field-input-wrap { position: relative; margin-bottom: 14px; }
+.field-input-wrap .field-input { padding-right: 48px; margin-bottom: 0; }
+/* The eye: the sign-in and sign-up pages' button and js/password-toggle.js,
+   with a 44px tap target here, centred on the 41px field (it overhangs
+   1.5px each side, invisibly) and well clear of the hint below. */
+.field-toggle-visibility { position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 44px; height: 44px; background: none; border: none; padding: 0; cursor: pointer; color: #999; display: flex; align-items: center; justify-content: center; }
+.field-toggle-visibility:hover { color: #555; }
+.field-toggle-visibility svg { width: 18px; height: 18px; }
 .pw-rule { font-size: 12px; color: #888; margin-top: 4px; }
 .pw-rule.met { color: #22a06b; }
 .server-err { font-size: 12px; color: #9b1c1c; background: #fde8e2; border: 0.5px solid #f9c4b6; border-radius: 6px; padding: 9px 12px; margin: 0 0 10px; line-height: 1.5; display: none; }
@@ -207,6 +215,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 <script src="js/site-url.js"></script>
 <script src="js/display-name.js"></script>
+<script src="js/password-toggle.js"></script>
 <script>
 // Read before js/supabase-client.js consumes the hash: type=signup means this
 // load is the confirmation email's return (see init's already_claimed).
@@ -419,7 +428,7 @@ function renderPreview() {
       '</div>' +
       '<div class="checkbox-row">' +
         '<input type="checkbox" id="marketing"/>' +
-        '<label for="marketing">Email me new builds and part deals.</label>' +
+        '<label for="marketing">I\'d like to receive emails from Gunforma about new builds, parts releases, community highlights, and product recommendations. You can unsubscribe at any time. <a href="privacy-policy.html">Privacy Policy</a></label>' +
       '</div>';
   var differentAccountHtml = '<button class="btn-secondary" id="switch-btn" onclick="switchAccount()">Use a different account</button>';
 
@@ -459,7 +468,7 @@ function renderPreview() {
       '</div>' +
       '<div class="checkbox-row">' +
         '<input type="checkbox" id="marketing"/>' +
-        '<label for="marketing">Email me new builds and part deals.</label>' +
+        '<label for="marketing">I\'d like to receive emails from Gunforma about new builds, parts releases, community highlights, and product recommendations. You can unsubscribe at any time. <a href="privacy-policy.html">Privacy Policy</a></label>' +
       '</div>' +
       '<div class="server-err" id="server-err" role="alert"></div>' +
       '<button class="btn-submit" id="claim-btn" onclick="handleClaim()" disabled>' +
@@ -488,7 +497,10 @@ function renderPreview() {
         '</div>' +
         '<div class="su-field">' +
           '<label class="field-label" for="su-password">Password</label>' +
-          '<input class="field-input" id="su-password" type="password" autocomplete="new-password" oninput="onPasswordInput()"/>' +
+          '<div class="field-input-wrap">' +
+            '<input class="field-input" id="su-password" type="password" autocomplete="new-password" oninput="onPasswordInput()"/>' +
+            '<button type="button" class="field-toggle-visibility" id="su-password-toggle" onclick="togglePasswordVisibility(\'su-password\', this)" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
+          '</div>' +
           '<div class="pw-rule" id="pw-rule">At least 8 characters</div>' +
           '<div class="field-err" id="err-password" role="alert"></div>' +
         '</div>' +
@@ -501,7 +513,7 @@ function renderPreview() {
           // The marketing opt-in: optional, never ticked for them.
           '<div class="checkbox-row" style="margin:10px 0 0;">' +
             '<input type="checkbox" id="su-marketing"/>' +
-            '<label for="su-marketing">Email me new builds and part deals.</label>' +
+            '<label for="su-marketing">I\'d like to receive emails from Gunforma about new builds, parts releases, community highlights, and product recommendations. You can unsubscribe at any time. <a href="privacy-policy.html">Privacy Policy</a></label>' +
           '</div>' +
         '</div>' +
         '<div class="su-field">' +

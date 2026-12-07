@@ -8,8 +8,9 @@
 // with js/safe-next.js) and holds it to:
 //   - the field order, "At least 8 characters" always shown (green once met),
 //     and none of the removed fields (confirm password, the strength meter);
-//     the marketing opt-in back as a second box, "Email me new builds and
-//     part deals.", UNTICKED, sent as marketing_consent (false unless ticked)
+//     the marketing opt-in back as a second box, in its original words with
+//     the Privacy Policy link (OPT_IN_TEXT in the harness), UNTICKED, sent as
+//     marketing_consent (false unless ticked)
 //   - every error under its own field, never a page banner; a form with one
 //     sends nothing
 //   - the browser never signs up by itself: one account-signup call, with
@@ -25,7 +26,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPage, settle } from './_creator-page-harness.mjs';
+import { loadPage, settle, optInRe, el } from './_creator-page-harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'gunforma-signup.html'), 'utf8');
@@ -53,7 +54,7 @@ test('the form, in order, with one password rule and one checkbox', () => {
   assert.match(SRC, /id="pw-rule">At least 8 characters</);
   assert.match(SRC, /I'm 18 or older and agree to the <a href="terms-of-service\.html"[^>]*>Terms of Service<\/a> and <a href="builder-agreement\.html"[^>]*>Builder Agreement<\/a>/);
   assert.equal((SRC.match(/type="checkbox"/g) || []).length, 2, 'the agreement and the opt-in');
-  assert.match(SRC, /<input type="checkbox" id="marketing" \/>\s*<label for="marketing">Email me new builds and part deals\.<\/label>/, 'the opt-in, unticked');
+  assert.match(SRC, optInRe('marketing'), 'the opt-in, word for word with its Privacy Policy link, unticked');
   assert.ok(SRC.indexOf('id="legal"') < SRC.indexOf('id="marketing"') && SRC.indexOf('id="marketing"') < SRC.indexOf('id="ts-signup"'), 'the opt-in sits under the agreement');
   assert.doesNotMatch(SRC, /confirm-password|strength-fill|global-error|gf_pending_confirm|sb\.auth\.signUp/);
 });
@@ -163,4 +164,18 @@ test('success: "Registration complete", Home, and Resend / Fix it with the secre
   await p.ctx.resendEmail();
   assert.match(p.els['done-status'].textContent, /asked a few times already/);
   assert.equal(JSON.stringify(p.storage).includes('fake-completion-secret'), false, 'the secret was stored');
+});
+
+test('show password: the eye toggle switches the field between hidden and shown', async () => {
+  assert.match(SRC, /<input class="field-input" type="password" id="password"[^>]*\/>\s*<button type="button" class="field-toggle-visibility" onclick="togglePasswordVisibility\('password', this\)" aria-label="Show password">/);
+  const p = open({ modules: ['js/safe-next.js', 'js/password-toggle.js'] });
+  await settle();
+  p.els.password.type = 'password';   // as the markup above declares it
+  const btn = el('pw-toggle', { 'aria-label': 'Show password' });
+  p.ctx.togglePasswordVisibility('password', btn);
+  assert.equal(p.els.password.type, 'text');
+  assert.equal(btn.getAttribute('aria-label'), 'Hide password');
+  p.ctx.togglePasswordVisibility('password', btn);
+  assert.equal(p.els.password.type, 'password');
+  assert.equal(btn.getAttribute('aria-label'), 'Show password');
 });

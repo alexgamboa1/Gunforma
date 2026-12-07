@@ -234,7 +234,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
         <!-- The marketing opt-in: optional, never ticked for them. -->
         <div class="checkbox-row" style="margin:10px 0 0;">
           <input type="checkbox" id="marketing" />
-          <label for="marketing">Email me new builds and part deals.</label>
+          <label for="marketing">I'd like to receive emails from Gunforma about new builds, parts releases, community highlights, and product recommendations. You can unsubscribe at any time. <a href="privacy-policy.html">Privacy Policy</a></label>
         </div>
       </div>
 
@@ -271,6 +271,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 
 <script src="js/supabase-client.js"></script>
 <script src="js/site-url.js"></script>
+<script src="js/password-toggle.js"></script>
 <script src="js/safe-next.js"></script>
 <script src="js/nav.js"></script>
 <script>
@@ -327,18 +328,6 @@ async function handleGoogleSignIn() {
     options: { redirectTo: siteBaseUrl() + window.SafeNext.withNext('/gunforma-signin.html', NEXT) },
   });
   if (res && res.error) showError(res.error.message);
-}
-
-// Toggle a password input between masked and visible. Swaps the eye icon and
-// the aria-label so screen readers stay in sync with what's on screen.
-function togglePasswordVisibility(inputId, btn) {
-  var input = document.getElementById(inputId);
-  var isHidden = input.type === 'password';
-  input.type = isHidden ? 'text' : 'password';
-  btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-  btn.innerHTML = isHidden
-    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>';
 }
 
 // ============================================================
