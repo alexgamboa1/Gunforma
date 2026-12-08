@@ -1933,9 +1933,14 @@ part** below. Both share one copy of the variant logic.
   - A slide or barrel length the platform has not registered in
     `platform_part_lengths` is refused with a readable sentence, not the
     class trigger's raw error.
-  - **P320 has no registered lengths yet.** The `slide_length_valid` and
-    `barrel_length_valid` CHECKs allow only 3.1/3.7/4.3, so registering them
-    takes both changes.
+  - **P320 lengths are half registered.** `platform_part_lengths` has 3.6
+    (`p320-36in`) and 3.9 (`p320-39in`) for slides and barrels since
+    `20261208180000_p320_compact_carry_classes.sql`, with `fit_tier` NULL
+    (the P320 keeps `FrameFit`), but the `slide_length_valid` and
+    `barrel_length_valid` CHECKs still allow only 3.1/3.7/4.3. So a P320
+    slide or barrel product is still refused until those CHECKs widen. 4.6
+    (the XCarry Legion's threaded barrel) and 4.7 / 5.0 are not registered:
+    barrel products are filed at the slide's length.
 - **Retailer links are optional:** zero, one or several per variant. A
   missing link shows in `optional_blank` as "retailer link" and never blocks
   approval.
