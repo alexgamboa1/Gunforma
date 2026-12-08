@@ -92,4 +92,22 @@ filter; a `frame_housing_fit` table to replace `MAKER_STATES_FUSE_FIT`;
 copying maker photos into our own storage; the admin edit-a-part /
 retire-a-variant page; the profile's Favorite parts Remove folded into
 `js/favorites.js`; `restricted_states` on the catalog panel and build
-page; P320's unregistered slide/barrel lengths.
+page; P320 slide/barrel products (3.6 and 3.9 are registered, the
+`slide_length_valid` / `barrel_length_valid` CHECKs not widened yet).
+
+## P320 models (2026-12-08 class batches)
+
+- **P320 AXG Legion** (`p320-axg-legion`) is untouched: still `p320-carry`,
+  3.9, 21+1, Alloy, no optic-cut row. Needs Alex's answers on which class,
+  and which cut (SIG sells plain optic-ready, ROMEO X PRO and SIG-LOC PRO
+  versions; AXG slides are the RX/Pro dovetail family, not `sig-pro`).
+- **Full Size, XFull, M17, XFive Legion, XFive Legion DH3** have NULL
+  slide lengths and no optic-cut rows.
+- **Manual safety as a fit rule**: the M18 needs a manual-safety grip
+  module. Note only until grip modules go in.
+- **Open SKU questions from Alex's Compact answers**: the MA-compliant,
+  PRO-footprint optic-ready 320C SKU (the Compact has no cut by default),
+  and XCompact 320XC-9-BXR3-RXSL shipping with a SIG-LOC PRO optic. Neither
+  is modelled unless Alex wants SKU-scoped rows.
+- **P320 magazines**: 15/17/21-rd fit is in the class notes;
+  `magazine_housing_fit` rows once P320 magazine products exist.
