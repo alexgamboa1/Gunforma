@@ -131,6 +131,15 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/platform-isolation.sql
 
+      # One platform per part (20261209180000_one_platform_guard.sql): a comp
+      # on two platforms is refused by create_product() and, written straight
+      # to product_platforms, by the deferred trigger; an optic and a light on
+      # two platforms still save.
+      - name: Only optics and lights sit on more than one platform
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/one-platform.sql
+
       # Finish families: the vocabulary seeded (11 families, 33 finishes),
       # a listed finish deriving its family through the real create_product(),
       # a NULL finish saving with a NULL family, an unlisted finish refused in

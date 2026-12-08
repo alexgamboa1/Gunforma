@@ -584,16 +584,26 @@ async function fetchCompSection(product, raw) {
   }
 
   // (b) the springs for this slide length — independent of (a), so the
-  // block degrades to "requirement line + springs" or "comp only" alone
+  // block degrades to "requirement line + springs" or "comp only" alone.
+  // Scoped to the SLIDE'S PLATFORM (2026-12-08, platform isolation):
+  // recoil_spring_specs has no platform column, so a length alone would
+  // offer a P365 spring on a P320 slide the day the two platforms share a
+  // length. The spring must be listed on the slide's platform
+  // (product_platforms, through two !inner embeds). No platform read, no
+  // springs: an unscoped list is the leak, an empty one is not.
   try {
     const sl = raw.slide_length_in != null ? String(parseFloat(raw.slide_length_in)) : null;
-    if (sl) {
+    const platRows = sl ? await pgGet('slide_specs?product_id=eq.' + product.id + '&select=platform_id&limit=1') : [];
+    const platformId = Array.isArray(platRows) && platRows.length ? platRows[0].platform_id : null;
+    if (sl && platformId) {
       const rows = await pgGet('recoil_spring_specs?slide_length_in=eq.' + sl + '&select=' + encodeURIComponent(
         'spring_weight,spring_type,captured,' +
-        'products(id,slug,name,is_discontinued,is_approved,' +
+        'products!inner(id,slug,name,is_discontinued,is_approved,' +
+          'product_platforms!inner(platform_id),' +
           'manufacturers!products_brand_id_fkey(name),' +
           'product_variants!product_variants_product_id_fkey(affiliate_links(street_price,in_stock,last_checked,op_last_matched_by)))'
-      ) + '&products.product_variants.retired_at=is.null&products.product_variants.affiliate_links.retired_at=is.null');
+      ) + '&products.product_platforms.platform_id=eq.' + platformId +
+        '&products.product_variants.retired_at=is.null&products.product_variants.affiliate_links.retired_at=is.null');
       const items = [];
       for (const r of (Array.isArray(rows) ? rows : [])) {
         const p = r.products;

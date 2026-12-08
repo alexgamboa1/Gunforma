@@ -386,6 +386,19 @@ trigger refuses taking a `product_platforms` row out from under one.
 through all of it on every migration PR; guards 8 and 9 in
 `check-fitment-data.mjs` sweep the live rows.
 
+**And a part is on ONE platform, unless it is an optic or a light**
+(`20261209180000_one_platform_guard.sql`): a comp has no platform column,
+so a comp listed on both would match barrels on both. `create_product()`
+refuses a second platform for every other category in words ("a
+compensator belongs to one platform; only optics and lights cross"), and
+`enforce_one_platform()` — a deferred constraint trigger on
+`product_platforms` and on a `products.category` change — holds every
+other writer to it. The add-a-part page still offers several platform
+chips; its Check shows the refusal. `supabase/tests/one-platform.sql`
+pins it. The slide page's recoil springs are scoped the same way: listed
+on the slide's own platform (`slide_specs.platform_id`), never by length
+alone — `recoil_spring_specs` has no platform column.
+
 **Since 2026-11-17 the VIEW is the fit rule** (the follow-up to #251 —
 before it, the view judged length + barrel locks only, and the Bull
 Barrel Set's page served four standard barrels its larger bore cannot
@@ -428,7 +441,7 @@ trap: **the spring follows SLIDE length, not barrel length**. Under it,
 **Recoil spring**: the requirement in words (the `part_classes`
 display name — "3.7in (P365 X, XL, XMacro, AXG)" — slide and spring
 classes by slide length, never barrels), then the catalog's springs for
-that `slide_length_in` as buyable rows ("Compatible springs", never "the
+that `slide_length_in`, listed on the slide's own platform, as buyable rows ("Compatible springs", never "the
 required spring"; factory-first derived from the brand, no slug list;
 zero springs renders the requirement line alone). The "Required Spring
 Weight" spec row is gone from slide pages; the COLUMN stays, guard 6
@@ -1942,7 +1955,9 @@ part** below. Both share one copy of the variant logic.
 
 - **Platform is explicit.** Nothing defaults to P365, and a part with no
   platform is refused.
-  - A slide or barrel belongs to **exactly one** platform. Its spec row's
+  - **Every part but an optic or a light belongs to exactly one
+    platform** (2026-12-08; it was slides and barrels only). A slide's or
+    barrel's spec row's
     platform is that platform, and a `platform` spec key that disagrees is
     refused.
   - A platform that is not live yet is accepted, with a warning.
