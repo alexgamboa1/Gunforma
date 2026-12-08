@@ -64,8 +64,8 @@ const locks = (...brands) => brands.map((b) => ({ slide_specs: { products: { man
 
 // Run the handler. `fitAnswer` is what the view query returns (an array, or
 // a Response for a failure); `specRow` is the page's own spec row (null = none).
-async function render(category, { specRow, fitAnswer = [], compAnswer = null, springsAnswer = [] } = {}) {
-  const seen = { fitUrls: [], specUrls: [] };
+async function render(category, { specRow, fitAnswer = [], compAnswer = null, springsAnswer = [], slidePlatform = 'p365-id' } = {}) {
+  const seen = { fitUrls: [], specUrls: [], springUrls: [] };
   const realFetch = globalThis.fetch;
   const realErr = console.error;
   console.error = () => {};
@@ -80,7 +80,12 @@ async function render(category, { specRow, fitAnswer = [], compAnswer = null, sp
     // The comp-block side read (it alone names bore_profile) and the
     // springs read — both must be routed BEFORE the generic _specs? branch.
     if (u.includes('/recoil_spring_specs?')) {
+      seen.springUrls.push(decodeURIComponent(u));
       return springsAnswer instanceof Response ? springsAnswer : json(springsAnswer);
+    }
+    // The springs' platform scope: the slide's own platform_id.
+    if (u.includes('/slide_specs?') && u.includes('select=platform_id')) {
+      return json(slidePlatform ? [{ platform_id: slidePlatform }] : []);
     }
     if (u.includes('/slide_specs?') && u.includes('bore_profile')) {
       return compAnswer instanceof Response ? compAnswer : json(compAnswer ? [compAnswer] : []);
@@ -371,4 +376,30 @@ test('the comp block names the matched barrel through the spec-table chain', asy
   assert.equal(r.res.headers.get('x-comp-label'), 'rendered');
   assert.ok(r.html.includes('Designed for the Norsso N365XL 3.7&quot; C Port Barrel.'),
     'the matched barrel is named from the nested spec-table embed');
+});
+
+test('springs are scoped to the slide\'s platform — a length alone is not enough', async () => {
+  const r = await render('slide', {
+    specRow: { threaded_barrel_ok: true, barrel_length_in: '3.7', slide_length_in: '3.7' },
+    slidePlatform: 'p320-id',
+  });
+  assert.equal(r.springUrls.length, 1, 'one springs read');
+  const u = r.springUrls[0];
+  assert.ok(u.includes('slide_length_in=eq.3.7'), 'still by slide length');
+  assert.ok(u.includes('products.product_platforms.platform_id=eq.p320-id'), 'filtered to the slide\'s platform');
+  assert.ok(u.includes('products!inner(') && u.includes('product_platforms!inner(platform_id)'),
+    'both embeds are !inner, so a spring on another platform drops out instead of arriving with products: null');
+});
+
+test('no platform for the slide means no springs read at all, never an unscoped list', async () => {
+  const r = await render('slide', {
+    specRow: { threaded_barrel_ok: true, barrel_length_in: '3.7', slide_length_in: '3.7' },
+    slidePlatform: null,
+    springsAnswer: [{ spring_type: null, spring_weight: 'x', captured: true,
+      products: { id: 'z', slug: 'leak', name: 'Leak', is_approved: true, is_discontinued: false,
+        manufacturers: { name: 'Leak Co' }, product_variants: [] } }],
+  });
+  assert.equal(r.springUrls.length, 0, 'the springs read is skipped');
+  assert.ok(!r.html.includes('Compatible springs'), 'no list rendered');
+  assert.ok(!r.html.includes('leak'), 'nothing from an unscoped read');
 });
