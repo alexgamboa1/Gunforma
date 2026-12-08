@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-fitment-data — the six slide/barrel data invariants, asserted
+// check-fitment-data — the slide/barrel/platform data invariants, asserted
 // against the LIVE database (2026-11-16, the slide comp/porting cleanup).
 //
 // WHY IT IS NOT A BUILD CHECK: these are facts about production rows, and
@@ -29,6 +29,17 @@
 //      thread-refusing slide and 4 standard barrels 'fits' on the bull
 //      set). The bore columns are read tolerantly so the run between the
 //      code deploy and the migration fails on the DATA, never on a 400.
+//   8. P365 and P320 parts never match (2026-12-08, platform isolation):
+//      no row of v_slide_frame_fit, v_barrel_slide_fit or
+//      v_comp_barrel_fit pairs two products that share no platform in
+//      product_platforms. The views drop such pairs by construction
+//      (20261209120000_platform_isolation.sql); this is the second witness.
+//   9. every spec sheet sits on a platform its product is listed for: a
+//      slide's or barrel's platform_id, and a grip module's housing class
+//      platform, are in the product's product_platforms. Triggers refuse a
+//      bad write; this catches a class or listing changed some other way.
+//      housing_classes.platform_id arrives with that migration and is read
+//      tolerantly: before it, the grip half is skipped, never a 400.
 //
 // A NULL slide/barrel length is reported as its own failure here — the
 // CHECK constraints deliberately pass it (an unrecorded length is
@@ -106,10 +117,15 @@ for (const l of locks) {
 // "Fits on" grids read "Fit not confirmed" — and the 1:1 sets below only
 // catch a NULL while a non-NULL sibling shares the length. A NULL length
 // already fails on its own above, so only measured slides are judged
-// here. When a platform without tiers (P320 keeps FrameFit) registers
-// slide lengths, scope this by platform_part_lengths.fit_tier.
+// here. Scoped by platform_part_lengths.fit_tier (2026-12-08): the P320
+// registers 3.6 and 3.9 with NO tier (it keeps FrameFit), so a P320
+// slide's NULL fit_tier is correct, not a finding.
+const tieredLengths = new Set(
+  (await rows('platform_part_lengths?part_kind=eq.slide&fit_tier=not.is.null&select=platform_id,length_in'))
+    .map((r) => r.platform_id + '|' + Number(r.length_in)));
+if (tieredLengths.size === 0) fail('platform_part_lengths returned no tiered slide lengths — the read itself is wrong');
 for (const s of slides) {
-  if (s.slide_length_in != null && s.fit_tier == null) {
+  if (s.slide_length_in != null && s.fit_tier == null && tieredLengths.has(s.platform_id + '|' + Number(s.slide_length_in))) {
     fail('slide ' + slug(s.product_id) + ' (' + s.slide_length_in + 'in, class ' + s.slide_class + '): fit_tier is NULL — set_part_class() derives it from platform_part_lengths since the derive-fit-tier migration');
   }
 }
@@ -188,10 +204,72 @@ for (const p of fitsPairs) {
   }
 }
 
-console.log('check-fitment-data: ' + slides.length + ' slides, ' + locks.length + ' barrel locks, ' + groups.size + ' platform+length groups, ' + fits7 + " 'fits' pairs checked");
+// Guards 8 and 9 — platform isolation.
+// PostgREST pages at 1000 rows and v_slide_frame_fit alone has ~2,900, so
+// the views are read in ordered pages until a short one comes back.
+async function allRows(path, order) {
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const page = await rows(path + '&order=' + order + '&limit=1000&offset=' + off);
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}
+const [pp, sff, bsf, cbf, frames9, barrels9] = await Promise.all([
+  allRows('product_platforms?select=product_id,platform_id', 'product_id,platform_id'),
+  allRows('v_slide_frame_fit?select=slide_product_id,frame_product_id', 'slide_product_id,frame_product_id'),
+  allRows('v_barrel_slide_fit?select=barrel_product_id,slide_product_id', 'barrel_product_id,slide_product_id'),
+  allRows('v_comp_barrel_fit?select=comp_product_id,barrel_product_id', 'comp_product_id,barrel_product_id'),
+  rows('frame_specs?select=product_id,housing_class'),
+  rows('barrel_specs?select=product_id,platform_id'),
+]);
+const platformsOf = new Map();
+for (const r of pp) {
+  if (!platformsOf.has(r.product_id)) platformsOf.set(r.product_id, new Set());
+  platformsOf.get(r.product_id).add(r.platform_id);
+}
+const sharePlatform = (a, b) => {
+  const pa = platformsOf.get(a), pb = platformsOf.get(b);
+  return !!(pa && pb && [...pa].some((x) => pb.has(x)));
+};
+if (pp.length === 0) fail('product_platforms returned zero rows — the read itself is wrong');
+if (sff.length === 0 || bsf.length === 0 || cbf.length === 0) fail('a fit view returned zero rows — the read itself is wrong');
+let pairs8 = 0;
+for (const [view, list, a, b] of [
+  ['v_slide_frame_fit',  sff, 'slide_product_id',  'frame_product_id'],
+  ['v_barrel_slide_fit', bsf, 'barrel_product_id', 'slide_product_id'],
+  ['v_comp_barrel_fit',  cbf, 'comp_product_id',   'barrel_product_id'],
+]) {
+  for (const r of list) {
+    pairs8++;
+    if (!sharePlatform(r[a], r[b])) {
+      fail(view + ': ' + slug(r[a]) + ' -> ' + slug(r[b]) + ' share no platform — P365 and P320 parts never match');
+    }
+  }
+}
+const listedOn = (id, platform) => !!(platformsOf.get(id) && platformsOf.get(id).has(platform));
+for (const s of slides) {
+  if (!listedOn(s.product_id, s.platform_id)) fail('slide ' + slug(s.product_id) + ': its platform_id is not among its product_platforms');
+}
+for (const b of barrels9) {
+  if (!listedOn(b.product_id, b.platform_id)) fail('barrel ' + slug(b.product_id) + ': its platform_id is not among its product_platforms');
+}
+const classPlatform = await (async () => {
+  try { return new Map((await rows('housing_classes?select=housing_class,platform_id')).map((h) => [h.housing_class, h.platform_id])); }
+  catch { console.log('check-fitment-data: housing_classes.platform_id not readable yet — guard 9 skips grip modules'); return null; }
+})();
+if (classPlatform) {
+  for (const f of frames9) {
+    const plat = classPlatform.get(f.housing_class);
+    if (!plat) fail('grip module ' + f.product_id + ': housing class ' + f.housing_class + ' has no platform');
+    else if (!listedOn(f.product_id, plat)) fail('grip module ' + f.product_id + ' (class ' + f.housing_class + '): not listed on its class\'s platform');
+  }
+}
+
+console.log('check-fitment-data: ' + slides.length + ' slides, ' + locks.length + ' barrel locks, ' + groups.size + ' platform+length groups, ' + fits7 + " 'fits' pairs checked, " + pairs8 + ' fit-view pairs platform-checked');
 if (failures.length) {
   console.error('\ncheck-fitment-data: ' + failures.length + ' failure(s):');
   for (const f of failures) console.error('  - ' + f);
   process.exit(1);
 }
-console.log('check-fitment-data: all seven invariants hold');
+console.log('check-fitment-data: all nine invariants hold');

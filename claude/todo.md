@@ -92,8 +92,7 @@ filter; a `frame_housing_fit` table to replace `MAKER_STATES_FUSE_FIT`;
 copying maker photos into our own storage; the admin edit-a-part /
 retire-a-variant page; the profile's Favorite parts Remove folded into
 `js/favorites.js`; `restricted_states` on the catalog panel and build
-page; P320 slide/barrel products (3.6 and 3.9 are registered, the
-`slide_length_valid` / `barrel_length_valid` CHECKs not widened yet).
+page.
 
 ## P320 models (2026-12-08 class batches)
 
@@ -111,3 +110,53 @@ page; P320 slide/barrel products (3.6 and 3.9 are registered, the
   is modelled unless Alex wants SKU-scoped rows.
 - **P320 magazines**: 15/17/21-rd fit is in the class notes;
   `magazine_housing_fit` rows once P320 magazine products exist.
+
+## Next PR: optics and lights reach a P320 gun (prompt, 2026-12-08)
+
+**Order:** after platform isolation (`20261209120000_platform_isolation.sql`)
+and the AXG Legion delete; **before the P320 platform goes live**
+(`platforms.is_live`). Nothing is visible to readers until then, which is
+the only reason it is not a bug today.
+
+**Rule (Alex, 2026-12-08):** P365 and P320 parts never combine. Only
+optics (by optic cut → footprint) and lights (by rail) cross platforms.
+Every optic and light in the catalog has exactly one `product_platforms`
+row, `p365`, and that stays: some lights fit only the P365's proprietary
+rail, so do NOT bulk-add P320 rows to lights or optics. A light reaches a
+P320 gun only through `light_compatibility` (28 lights x 5 live P320 guns,
+`rail_type='1913'`, `confirmed=false`); an optic reaches one through the
+gun's `gun_optic_cuts` -> `optic_cut_footprints` -> `optic_specs.footprint_id`
+(and `optic_adapter_footprints` for a plate).
+
+**Audit (2026-12-08, read only):**
+
+| surface | picks optics/lights by | P320 result |
+|---|---|---|
+| Gun hubs, fit guides (`gun-hub.mjs`, `guide-page.mjs`) | optic cut chain | correct, but `GUN_HUBS` declares P365 guns only |
+| `js/armory-fit.js`, `js/build-fit-line.js` (verdicts) | optic cut chain for a stock slide | correct; no light verdict at all |
+| Field Notes `::fit` (`field-note.mjs`) | the fit views | correct |
+| Product page, light (`product-page.mjs` "similar"/fit) | `light_compatibility.gun_id` | correct |
+| **Armory** (`gunforma-armory.html`) | `productsForPlatform()` = `product_platforms` includes the platform; `?add=` refuses "That's not a P320 part" | **no optics, no lights for a P320 build** |
+| **Parts catalog** (`gunforma-parts-catalog.html`) | platform filter = `product_platforms`; `subModelCompat()` returns true for optics and lights without judging them | **no optics or lights under P320; unjudged under a P320 model** |
+| Product page, discontinued "Similar parts" | `product_platforms` | P365 only (acceptable: same-platform replacements) |
+
+**Build:**
+1. Armory: for `optic` and `light`, candidates are not `product_platforms`
+   but "fits a gun on this platform": an optic whose footprint (or an
+   adapter plate's) is direct/plate-mountable on the chosen gun's cuts (the
+   stock slide), or on the picked slide's cut once slides carry one; a
+   light with a `light_compatibility` row for the chosen gun (or, with no
+   gun chosen, for any gun on the platform). `?add=` admits an optic/light
+   by the same test. Every other category keeps `product_platforms`.
+2. Catalog: the platform filter admits an optic/light by the same test,
+   and `subModelCompat()` judges optics and lights against the selected
+   model instead of returning true.
+3. One shared JS rule for "optic/light fits this gun" used by both pages
+   (and `js/armory-fit.js`), not a copy per page; a parity/verdict test
+   beside `armory-fit.test.mjs`.
+4. Prove it with the P320 platform toggled live on a deploy preview only
+   (never production): P320 XCarry shows the 28 1913 lights and the SIG
+   PRO optics (DeltaPoint Pro, ROMEO1PRO direct; others by plate), a P365
+   proprietary-rail-only light does not appear, and every P365 page's
+   optic/light lists are unchanged (counts before/after).
+
