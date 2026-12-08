@@ -96,10 +96,9 @@ page.
 
 ## P320 models (2026-12-08 class batches)
 
-- **P320 AXG Legion** (`p320-axg-legion`) is untouched: still `p320-carry`,
-  3.9, 21+1, Alloy, no optic-cut row. Needs Alex's answers on which class,
-  and which cut (SIG sells plain optic-ready, ROMEO X PRO and SIG-LOC PRO
-  versions; AXG slides are the RX/Pro dovetail family, not `sig-pro`).
+- **P320 AXG Legion** row deleted (`20261209190000_delete_p320_axg_legion.sql`,
+  Alex 2026-12-08): it was seeded, not confirmed. Re-add only from Alex's
+  confirmed class and cut.
 - **Full Size, XFull, M17, XFive Legion, XFive Legion DH3** have NULL
   slide lengths and no optic-cut rows.
 - **Manual safety as a fit rule**: the M18 needs a manual-safety grip
