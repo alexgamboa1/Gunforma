@@ -226,7 +226,25 @@ const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 const CATEGORY_SINGULAR = Object.fromEntries(window.CATEGORY_KEYS.map(function (k) { return [k, window.categorySingular(k)]; }));
 // A slide or barrel belongs to exactly one platform (create_product refuses
 // several); its length must be registered in platform_part_lengths.
-const ONE_PLATFORM = { slide: true, barrel: true };
+// Every part but an optic or a light belongs to exactly one platform:
+// create_product() refuses two, and so does the deferred trigger on
+// product_platforms (20261209180000_one_platform_guard.sql). So the platform
+// chips are single-select unless the category is one of these, and before a
+// category is chosen (most categories are one-platform; choosing Optic or
+// Light then lets more be ticked).
+const CROSS_PLATFORM = { optic: true, light: true };
+// Slides and barrels also need a length registered for their platform.
+const HAS_LENGTH = { slide: true, barrel: true };
+function crossesPlatforms(cat) { return CROSS_PLATFORM[cat] === true; }
+// One platform tick or untick, as a new Set. Single-select replaces the choice;
+// an optic or light adds to it. Unticking always just removes.
+function togglePlatform(chosen, id, checked, cat) {
+  const next = new Set(chosen);
+  if (!checked) { next.delete(id); return next; }
+  if (!crossesPlatforms(cat)) next.clear();
+  next.add(id);
+  return next;
+}
 
 const BOOL_FIELDS = {
   frame: ['has_rail', 'thumb_rest', 'has_beaver_tail', 'thumb_stippling', 'includes_hardware', 'undercut_trigger_guard'],
@@ -738,9 +756,13 @@ function renderBuildBanner() {
 }
 
 function renderWhat() {
+  // Radios when one platform is the rule. Checkboxes when the category crosses,
+  // and also when a switch away from Optic/Light left several ticked, so the
+  // admin can untick down to one (nothing is dropped for them).
+  const asRadio = !crossesPlatforms(S.category) && S.platforms.size <= 1;
   const plats = (L.platforms || []).map(function (p) {
     const on = S.platforms.has(p.id);
-    return '<label class="chip' + (on ? ' on' : '') + '"><input type="checkbox" data-platform="' + esc(p.id) + '"' + (on ? ' checked' : '') + '> ' +
+    return '<label class="chip' + (on ? ' on' : '') + '"><input type="' + (asRadio ? 'radio" name="platform' : 'checkbox') + '" data-platform="' + esc(p.id) + '"' + (on ? ' checked' : '') + '> ' +
       esc(p.name) + (p.is_live ? '' : ' <span class="tag">not live yet</span>') + '</label>';
   }).join('');
   const allowed = S.build && S.build.categories.length > 1 ? S.build.categories : null;
@@ -751,7 +773,8 @@ function renderWhat() {
   $('sec-what').innerHTML =
     '<div class="card-head"><div class="card-title"><span class="card-step">1</span>What is this part, and what does it fit?</div></div>' +
     '<div class="field"><div class="field-label">Platforms<span class="req">*</span></div><div class="chips">' + plats + '</div>' +
-      '<div class="field-note">Nothing is pre-selected. A slide or barrel fits exactly one platform; every other part may fit several.</div></div>' +
+      '<div class="field-note">Nothing is pre-selected. Every part belongs to one platform, except optics and lights, which may fit several' +
+        (crossesPlatforms(S.category) ? ': tick each one it fits.' : '. Choose Optic or Light below to tick more than one.') + '</div></div>' +
     '<div class="field"><div class="field-label">Category<span class="req">*</span></div>' +
       '<select class="field-select" data-category' + (noPlat ? ' disabled' : '') + '><option value="">' + (noPlat ? 'Choose a platform first' : 'Choose a category') + '</option>' + cats + '</select>' +
       (S.category === 'other' ? '<div class="field-note">Only for parts that fit no other category.</div>' : '') + '</div>';
@@ -766,10 +789,10 @@ function bodyBlocker() {
   }
   if (S.build && !S.build.categories.length) return { msg: 'This build part has no catalog category, so it cannot be added here.' };
   if (S.platforms.size === 0 || !S.category) return { msg: 'Choose the platform(s) and the category. Nothing else renders until both are chosen.', quiet: true };
-  if (ONE_PLATFORM[S.category] && S.platforms.size !== 1) {
-    return { msg: 'A ' + CATEGORY_SINGULAR[S.category].toLowerCase() + ' belongs to exactly one platform; ' + S.platforms.size + ' are chosen. Untick all but one.' };
+  if (!crossesPlatforms(S.category) && S.platforms.size !== 1) {
+    return { msg: 'A ' + CATEGORY_SINGULAR[S.category].toLowerCase() + ' belongs to exactly one platform; only optics and lights cross. ' + S.platforms.size + ' are chosen. Untick all but one.' };
   }
-  if (ONE_PLATFORM[S.category]) {
+  if (HAS_LENGTH[S.category]) {
     const p = chosenPlatforms()[0];
     if (!lengthsFor(S.category).length) {
       return { msg: p.name + ' ' + S.category + ' lengths are not registered yet. Add them to platform_part_lengths before adding a ' + S.category + ' for it.', bad: true };
@@ -1914,7 +1937,7 @@ function onInput(e) {
   const t = e.target;
   if (S.saved) return;
   if (t.dataset.platform != null) {
-    if (t.checked) S.platforms.add(t.dataset.platform); else S.platforms.delete(t.dataset.platform);
+    S.platforms = togglePlatform(S.platforms, t.dataset.platform, t.checked, S.category);
     // answers that only meant something on the old platform choice go
     rulesFor(S.category).forEach(function (r) {
       const fk = fieldKind(r.field);

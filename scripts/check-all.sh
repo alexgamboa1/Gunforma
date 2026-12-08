@@ -131,6 +131,7 @@ check "photo-change alarm"       scripts/check-photo-changes.test.mjs
 check "buy button contrast (AA)" scripts/check-buy-button-contrast.mjs
 check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
 check "no real builder in the repo" scripts/check-real-builders.mjs
+check "add-a-part: one platform"   scripts/admin-part-platforms.test.mjs
 
 # ── files that look like checks but deliberately are not build checks ──────
 # Each needs a reason. Anything discovered below that is in neither this list
