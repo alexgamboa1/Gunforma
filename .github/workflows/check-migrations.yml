@@ -119,6 +119,18 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/comp-barrel-fit.sql
 
+      # Platform isolation: P365 and P320 parts never match. Real P320 parts
+      # (a 3.9in slide and 1/2x28 barrel, an XCarry grip, a comp) beside P365
+      # ones: same-platform pairs keep their verdicts, cross-platform pairs
+      # produce no row in any of the three fit views, a grip filed in the
+      # other platform's class is refused in words, a product_platforms row
+      # cannot be removed from under its spec sheet, and an unregistered
+      # P320 length is still refused now that the length CHECKs are gone.
+      - name: P365 and P320 parts never match each other
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/platform-isolation.sql
+
       # Finish families: the vocabulary seeded (11 families, 33 finishes),
       # a listed finish deriving its family through the real create_product(),
       # a NULL finish saving with a NULL family, an unlisted finish refused in

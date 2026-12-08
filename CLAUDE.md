@@ -370,6 +370,22 @@ never a gun name (Alex, 2026-11-17) — grouped Ported / Threaded / Flush
 fits"** on a barrel page, from `v_barrel_slide_fit` where
 `fit_status = 'fits'`.
 
+**P365 and P320 parts never match** (Alex, 2026-12-08;
+`20261209120000_platform_isolation.sql`). `v_slide_frame_fit`,
+`v_barrel_slide_fit` and `v_comp_barrel_fit` produce **no row at all**
+for a cross-platform pair — not a "doesn't fit" row — so nothing
+downstream can show one: slide and barrel by their own `platform_id`, a
+grip by its housing class's `housing_classes.platform_id`, a comp by its
+`product_platforms`. Only optics (cut → footprint) and lights (rail)
+cross platforms, and `v_optic_slide_variant_fit` / `v_frame_light_fit`
+stay cross-platform on purpose. `enforce_spec_platform()` refuses, in
+words, a slide/barrel/grip spec sheet on a platform its product is not
+listed for (a P365 grip in a `p320-*` class), and a deferred constraint
+trigger refuses taking a `product_platforms` row out from under one.
+`supabase/tests/platform-isolation.sql` drives real P320 and P365 parts
+through all of it on every migration PR; guards 8 and 9 in
+`check-fitment-data.mjs` sweep the live rows.
+
 **Since 2026-11-17 the VIEW is the fit rule** (the follow-up to #251 —
 before it, the view judged length + barrel locks only, and the Bull
 Barrel Set's page served four standard barrels its larger bore cannot
@@ -1933,14 +1949,15 @@ part** below. Both share one copy of the variant logic.
   - A slide or barrel length the platform has not registered in
     `platform_part_lengths` is refused with a readable sentence, not the
     class trigger's raw error.
-  - **P320 lengths are half registered.** `platform_part_lengths` has 3.6
-    (`p320-36in`) and 3.9 (`p320-39in`) for slides and barrels since
-    `20261208180000_p320_compact_carry_classes.sql`, with `fit_tier` NULL
-    (the P320 keeps `FrameFit`), but the `slide_length_valid` and
-    `barrel_length_valid` CHECKs still allow only 3.1/3.7/4.3. So a P320
-    slide or barrel product is still refused until those CHECKs widen. 4.6
-    (the XCarry Legion's threaded barrel) and 4.7 / 5.0 are not registered:
-    barrel products are filed at the slide's length.
+  - **The length registry is the only length rule.** The old
+    `slide_length_valid` / `barrel_length_valid` CHECKs (3.1/3.7/4.3 only)
+    were dropped by `20261209120000_platform_isolation.sql`;
+    `set_part_class()` refuses any length the part's platform has not
+    registered in `platform_part_lengths`. The P320 registers 3.6
+    (`p320-36in`) and 3.9 (`p320-39in`), slides and barrels, with
+    `fit_tier` NULL (the P320 keeps `FrameFit`). 4.6 (the XCarry Legion's
+    threaded barrel) and 4.7 / 5.0 are not registered: barrel products are
+    filed at the slide's length.
 - **Retailer links are optional:** zero, one or several per variant. A
   missing link shows in `optional_blank` as "retailer link" and never blocks
   approval.
@@ -2456,7 +2473,7 @@ rows exist now: `comp_style` required (a strict three-value dropdown on the
 page, `COMP_STYLE_CHOICES`) and `ported_barrel_ok` optional with the
 not-stated convention (`NOT_STATED_FIELDS`, like `threaded_barrel_ok`).
 A slide sheet missing comp_style is refused in words by `create_product()`'s
-existing NOT-NULL-without-default sweep — no function change was needed. All seven invariants — those
+existing NOT-NULL-without-default sweep — no function change was needed. All nine invariants — those
 three plus: every ported slide has a barrel lock or `barrel_included`,
 every `barrel_slide_requirements` row has a `source`,
 (platform, slide_length_in) is 1:1 with `slide_class` / `fit_tier` /
@@ -2466,10 +2483,13 @@ slide** (guard 6, 2026-11-18): `set_part_class()` derives it from
 derive-fit-tier migration, because add-part used to save slides with the
 class derived and the tier NULL, and their "Fits on" grids read "Fit not
 confirmed" (the four Norsso bull sets). A registered length whose row
-carries no tier derives NULL on purpose — P320 keeps FrameFit — and no
+carries no tier derives NULL on purpose — P320 keeps FrameFit, and guard 6
+judges only lengths whose `platform_part_lengths` row has a tier — and no
 `v_barrel_slide_fit` pair is `fits`
 against the slide's own thread/ported refusals or across mismatched bore
-profiles (guard 7, 2026-11-17) — run against the live database in
+profiles (guard 7, 2026-11-17), and the platform-isolation pair (guards 8
+and 9, 2026-12-08: no fit-view row across platforms, every spec sheet on a
+platform its product is listed for) — run against the live database in
 `scripts/check-fitment-data.mjs` (check-routes.yml; under
 `NOT_BUILD_CHECKS` because the build cannot see the database), which also
 fails a NULL length so it cannot hide. And one rule-row wrinkle:
