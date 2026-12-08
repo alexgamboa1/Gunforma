@@ -50,6 +50,65 @@ begin
     '{"caliber":"9mm","comes_with_barrel":false,"mounting_type":"Set-Screw","port_design":"Top Port Only","requires_threaded_barrel":true,"thread_pitch":"1/2x28"}'::jsonb);
 end $$;
 
+-- ---- The length spec's four proofs (claude/prompts/p320-length-checks.md),
+-- for slides AND barrels, each on its own: P365 unchanged, P320 opened,
+-- the registry still guards, lengths are per platform. barrel_specs has no
+-- fit_tier column, so the tier half is asserted on slides only.
+do $$
+declare
+  v_var constant jsonb := '[{"color":"Black","msrp":100,"image_url":"https://example.com/pi.jpg","is_default":true}]';
+  v_slide constant jsonb := '{"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"has_lci":false,"required_spring_weight":"x","threaded_barrel_ok":true}';
+  v_barrel constant jsonb := '{"barrel_type":"standard","caliber":"9mm","is_lci":false}';
+  r record;
+  v_class text; v_tier text;
+begin
+  -- 1. P365 3.7 saves -> xl, fit_tier xmacro
+  perform public.create_product(('{"brand":"Platiso","name":"PI LP1 Slide","category":"slide","platforms":["p365"],"url":"https://example.com/lp1s","slug":"pi-lp1-slide"}')::jsonb, v_var,
+    v_slide || '{"slide_length_in":3.7,"barrel_length_in":3.7}');
+  perform public.create_product(('{"brand":"Platiso","name":"PI LP1 Barrel","category":"barrel","platforms":["p365"],"url":"https://example.com/lp1b","slug":"pi-lp1-barrel"}')::jsonb, v_var,
+    v_barrel || '{"barrel_length_in":3.7}');
+  select s.slide_class, s.fit_tier into v_class, v_tier from public.slide_specs s join public.products p on p.id = s.product_id where p.slug = 'pi-lp1-slide';
+  if v_class is distinct from 'xl' or v_tier is distinct from 'xmacro' then
+    raise exception 'proof 1 slide: P365 3.7 got class % tier %, want xl / xmacro', v_class, v_tier;
+  end if;
+  if (select b.barrel_class from public.barrel_specs b join public.products p on p.id = b.product_id where p.slug = 'pi-lp1-barrel') is distinct from 'xl' then
+    raise exception 'proof 1 barrel: P365 3.7 barrel did not take class xl';
+  end if;
+  raise notice 'proof 1: P365 3.7 slide -> xl/xmacro, barrel -> xl';
+
+  -- 2. P320 3.9 saves -> p320-39in, fit_tier NULL (the fixtures above)
+  select s.slide_class, s.fit_tier into v_class, v_tier from public.slide_specs s join public.products p on p.id = s.product_id where p.slug = 'pi-p320-slide';
+  if v_class is distinct from 'p320-39in' or v_tier is not null then
+    raise exception 'proof 2 slide: P320 3.9 got class % tier %, want p320-39in / NULL', v_class, v_tier;
+  end if;
+  if (select b.barrel_class from public.barrel_specs b join public.products p on p.id = b.product_id where p.slug = 'pi-p320-barrel') is distinct from 'p320-39in' then
+    raise exception 'proof 2 barrel: P320 3.9 barrel did not take class p320-39in';
+  end if;
+  raise notice 'proof 2: P320 3.9 slide -> p320-39in/NULL, barrel -> p320-39in';
+
+  -- 3. P320 4.7 refused, 4. P365 3.9 refused — slide and barrel each
+  for r in select * from (values
+      ('3 slide',  'slide',  'p320', 4.7, '%no SIG P320 slide is registered at 4.7%'),
+      ('3 barrel', 'barrel', 'p320', 4.7, '%no SIG P320 barrel is registered at 4.7%'),
+      ('4 slide',  'slide',  'p365', 3.9, '%no SIG P365 slide is registered at 3.9%'),
+      ('4 barrel', 'barrel', 'p365', 3.9, '%no SIG P365 barrel is registered at 3.9%')
+    ) t(proof, cat, plat, len, msg)
+  loop
+    begin
+      perform public.create_product(
+        jsonb_build_object('brand','Platiso','name','PI Proof '||r.proof,'category',r.cat,'platforms',jsonb_build_array(r.plat),
+                           'url','https://example.com/proof','slug','pi-proof-'||replace(r.proof,' ','-')),
+        v_var,
+        case r.cat when 'slide' then v_slide || jsonb_build_object('slide_length_in',r.len,'barrel_length_in',r.len)
+                   else v_barrel || jsonb_build_object('barrel_length_in',r.len) end);
+      raise exception 'proof %: a % % % in was saved', r.proof, r.plat, r.cat, r.len;
+    exception when others then
+      if sqlerrm not like r.msg then raise; end if;
+      raise notice 'proof %: refused — %', r.proof, sqlerrm;
+    end;
+  end loop;
+end $$;
+
 do $$
 declare
   want record;
