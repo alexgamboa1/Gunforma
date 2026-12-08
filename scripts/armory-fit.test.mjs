@@ -95,6 +95,29 @@ test('barrel ↔ slide: matched ported barrel fits, the maker’s lock binds, th
     'a slide kit brings its own barrel');
 });
 
+test('LCI: a slide with the loaded chamber indicator lever takes only a barrel with the LCI cut', () => {
+  const fit = { fit_tier: 'xmacro', comp_style: 'none' };
+  const lever = AF.slideRef({ id: 'ca', brand: 'Sig Sauer' }, { barrel_length_in: '3.7', has_lci: true }, fit);
+  const noLever = AF.slideRef({ id: 'n', brand: 'Norsso' }, { barrel_length_in: '3.7', has_lci: false }, fit);
+  const unrecorded = AF.slideRef({ id: 'u', brand: 'X' }, { barrel_length_in: '3.7' }, fit);
+  const cut = { barrel_length_in: '3.7', barrel_type: 'standard', is_lci: true };
+  const plain = { barrel_length_in: '3.7', barrel_type: 'standard', is_lci: false };
+
+  const refused = AF.barrelVerdict({ spec: plain, locks: null }, base({ slide: lever }));
+  assert.equal(refused.key, 'wont_fit', 'no LCI cut in a slide with the lever');
+  assert.match(refused.reason, /loaded chamber indicator lever/);
+  assert.equal(AF.barrelVerdict({ spec: cut, locks: null }, base({ slide: lever })).key, 'flush', 'the LCI barrel fits the lever slide');
+  assert.equal(AF.barrelVerdict({ spec: plain, locks: null }, base({ slide: noLever })).key, 'flush', 'no lever: any barrel');
+  assert.equal(AF.barrelVerdict({ spec: cut, locks: null }, base({ slide: noLever })).key, 'flush', 'an LCI barrel in a plain slide is fine');
+  assert.equal(AF.barrelVerdict({ spec: plain, locks: null }, base({ slide: unrecorded })).key, 'flush', 'unrecorded is never a refusal');
+
+  // The same rule from the slide side, with the barrel already picked.
+  const sv = AF.slideVerdict(lever, base({ barrel: { spec: plain } }));
+  assert.equal(sv.key, 'wont_fit');
+  assert.match(sv.reason, /your barrel has no LCI cut/);
+  assert.notEqual(AF.slideVerdict(noLever, base({ barrel: { spec: plain } })).key, 'wont_fit');
+});
+
 test('the two sets that ship their own barrel close the barrel question (the includes_barrel bug)', () => {
   // These two shipped with barrel_included = true but the old
   // includes_barrel = false, so the Armory offered them a barrel picker

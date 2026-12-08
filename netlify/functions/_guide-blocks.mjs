@@ -93,6 +93,10 @@ export const GUIDE_SPECS = {
       lightening_cuts:    { label: 'Lightening Cuts', fmt: YESNO },
       threaded_barrel_ok: { label: 'Fits Threaded Barrel', fmt: YESNO },
       integrated_comp:    { label: 'Integrated Compensator', fmt: YESNO },
+      // The slide's LCI lever (Alex, 2026-12-07) — not the barrel's witness
+      // cut. onRequest: selected only by a compare block that names it
+      // (field-note.mjs fetchSpecRows), since *_slide_has_lci.sql adds it.
+      has_lci:            { label: 'LCI', fmt: YESNO, onRequest: true },
       // The slide's port, named like the barrel column: the maker's word,
       // then Gunforma's geometry. NULL (no port) reads "—" in a compare.
       port_style: { label: 'Port Style',

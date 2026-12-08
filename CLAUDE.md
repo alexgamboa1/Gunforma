@@ -379,7 +379,15 @@ BARREL length; a locked barrel's slide is one of its
 (`standard` | `bull` — Norsso bull-barrel slides take Norsso bull barrels
 only, mechanism-based, no locks needed); and the slide's maker does not
 refuse the type — `threaded-not-allowed` / `ported-not-allowed` when
-`threaded_barrel_ok` / `ported_barrel_ok` is FALSE. NULL stays allowed
+`threaded_barrel_ok` / `ported_barrel_ok` is FALSE; and, last in
+precedence since 2026-12-07, `lci-barrel-required` when the slide has a
+loaded chamber indicator lever (`slide_specs.has_lci` TRUE, the CA/MA
+style) and the barrel has no LCI cut (`barrel_specs.is_lci` not TRUE).
+Two different facts, labelled differently on purpose: the slide's is the
+lever ("LCI" in Field Notes compares, "Loaded Chamber Indicator" on the
+slide page), the barrel's is the witness cut ("LCI Cut-Out"). Every slide
+read FALSE when the column landed (Alex's review of all 55); the Armory
+(`armory-fit.js` and the pickers) and guard 7 apply the same rule. NULL stays allowed
 ("not stated"), flagged in the `fits` verdict, never confirmed. **The
 asymmetry is deliberate — do not "fix" it**: a ported barrel in a slide
 without matching ports is dangerous; a plain barrel in a ported slide is

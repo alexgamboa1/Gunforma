@@ -73,6 +73,11 @@
   }
 
   var num = function (x) { return x == null ? null : Number(x); };
+  // A slide with a loaded chamber indicator lever (the CA/MA P365 slides)
+  // needs a barrel with the LCI cut: without it the barrel won't go into
+  // battery until the lever is removed. Same wording as v_barrel_slide_fit.
+  var LCI_REASON_BARREL = 'This slide has a loaded chamber indicator lever, and this barrel has no LCI cut. It won’t go into battery until the lever is removed.';
+  var LCI_REASON_SLIDE = 'This slide has a loaded chamber indicator lever, and your barrel has no LCI cut. It won’t go into battery until the lever is removed.';
   var isThreadedType = function (t) { return t === 'threaded' || t === 'threaded-and-ported'; };
 
   // ── slide references ──────────────────────────────────────────────────────
@@ -89,6 +94,9 @@
       ported: spec.port_style != null,
       integrated: spec.integrated_comp === true,
       threadedOk: spec.threaded_barrel_ok === true ? true : spec.threaded_barrel_ok === false ? false : null,
+      // The slide's loaded chamber indicator lever (slide_specs.has_lci):
+      // true means a barrel without the LCI cut won't go into battery.
+      hasLci: spec.has_lci === true ? true : spec.has_lci === false ? false : null,
       portStyle: spec.port_style || null,
       productId: product ? product.id : null,
       brand: product ? product.brand : null,
@@ -113,6 +121,8 @@
       ported: false,
       integrated: integrated,
       threadedOk: integrated ? false : true,
+      // guns has no has_lci column yet; this reads it once CA/MA models are added (their factory slides carry the lever). Until then it is always null, which is never a refusal.
+      hasLci: gun.has_lci === true ? true : gun.has_lci === false ? false : null,
       portStyle: null,
       productId: null,
       brand: 'Sig Sauer',
@@ -146,6 +156,9 @@
       }
       if (isThreadedType(bs.barrel_type) && ref.threadedOk === false) {
         return v('wont_fit', null, 'This slide can’t take your threaded barrel.');
+      }
+      if (ref.hasLci === true && bs.is_lci !== true) {
+        return v('wont_fit', null, LCI_REASON_SLIDE);
       }
     }
     if (!ctx.tierMode) return v('na');
@@ -198,6 +211,9 @@
     }
     if (isThreadedType(spec.barrel_type) && s.threadedOk === false) {
       return v('wont_fit', null, 'This slide can’t take a threaded barrel.');
+    }
+    if (s.hasLci === true && spec.is_lci !== true) {
+      return v('wont_fit', null, LCI_REASON_BARREL);
     }
     // Rule 3 in reverse: a picked add-on comp asks the barrel for its thread.
     var c = ctx.comp ? ctx.comp.spec : null;

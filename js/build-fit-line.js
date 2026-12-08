@@ -63,7 +63,7 @@
         : Promise.resolve({ data: [], error: null }),
       inList(sb.from('slide_specs').select('product_id, slide_length_in, barrel_length_in, integrated_comp, threaded_barrel_ok, port_style, fit_tier, comp_style, barrel_included'), 'product_id', specIds('slide')),
       inList(sb.from('frame_specs').select('product_id, housing_class, fit_tier'), 'product_id', specIds('frame')),
-      inList(sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, port_style'), 'product_id', specIds('barrel')),
+      inList(sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, port_style, is_lci'), 'product_id', specIds('barrel')),
       inList(sb.from('compensator_specs').select('product_id, mounting_type, requires_threaded_barrel, thread_pitch, comes_with_barrel, barrel_length_in, fit_result'), 'product_id', specIds('compensator')),
       // The picked grip's maker decides whether the magazine question is a
       // SIG class or "ask the grip maker"; the picked parts' names never
@@ -77,6 +77,15 @@
 
     var gun = (r[0].data || [])[0] || null;
     var SS = byProduct(r[1].data), FS = byProduct(r[2].data), BS = byProduct(r[3].data), CS = byProduct(r[4].data);
+    // slide_specs.has_lci (the LCI lever) arrives with *_slide_has_lci.sql:
+    // its own tolerant read, merged in when it answers, so the main reads
+    // never name a column that may not exist yet.
+    try {
+      if (specIds('slide').length) {
+        var lr = await sb.from('slide_specs').select('product_id, has_lci').in('product_id', specIds('slide'));
+        if (lr && !lr.error) (lr.data || []).forEach(function (row) { if (SS[row.product_id]) SS[row.product_id].has_lci = row.has_lci; });
+      }
+    } catch (e) { /* no LCI facts: the verdicts simply don't consider it */ }
     var gripBrand = r[5].data && r[5].data[0] && r[5].data[0].brands ? r[5].data[0].brands.name : null;
 
     var fcu = draft.gunMode === 'fcu' || (!gun && draft.gunMode !== 'model');

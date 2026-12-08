@@ -81,6 +81,21 @@ begin
     '{"slides":["fv-ported-slide"]}'::jsonb);
 end $$;
 
+-- The LCI lever (slide_specs.has_lci, 2026-12-07): a California-style
+-- slide with the lever, and a barrel with the LCI cut. has_lci goes in
+-- through create_product() like any spec column.
+do $$
+begin
+  perform public.create_product(
+    '{"brand":"Fitview","name":"FV LCI Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-lci-slide","slug":"fv-lci-slide"}'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/10.jpg","is_default":true}]'::jsonb,
+    '{"slide_length_in":3.1,"barrel_length_in":3.1,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365 Recoil Spring Assembly","has_lci":true}'::jsonb);
+  perform public.create_product(
+    '{"brand":"Fitview","name":"FV LCI Barrel 31","category":"barrel","platforms":["p365"],"url":"https://example.com/fv-lci-31","slug":"fv-lci-31"}'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/11.jpg","is_default":true}]'::jsonb,
+    '{"barrel_length_in":3.1,"barrel_type":"standard","caliber":"9mm","is_lci":true}'::jsonb);
+end $$;
+
 -- fit_tier is derived by set_part_class() from platform_part_lengths
 -- (2026-11-18): a slide created through the function carries its tier from
 -- the moment it exists. NULL is exactly what the four Norsso bull sets
@@ -125,7 +140,14 @@ begin
       ('fv-locked-37', 'fv-bull-slide',   'blocked',              'Maker specifies this barrel for other slides only. Do not build.'),
       ('fv-thr-31',    'fv-ported-slide', 'length-mismatch',      'Barrel length does not match the slide.'),
       -- a locked ported barrel on its own slide, prt TRUE: fits
-      ('fv-locked-37', 'fv-ported-slide', 'fits',                 null)
+      ('fv-locked-37', 'fv-ported-slide', 'fits',                 null),
+      -- the LCI lever: no cut, no fit — and it outranks the threaded
+      -- not-stated fall-through; the cut barrel fits; a plain slide takes
+      -- the LCI barrel too
+      ('fv-std-31',    'fv-lci-slide',    'lci-barrel-required',  'This slide has a loaded chamber indicator lever, and this barrel has no LCI cut. It won''t go into battery until the lever is removed.'),
+      ('fv-thr-31',    'fv-lci-slide',    'lci-barrel-required',  null),
+      ('fv-lci-31',    'fv-lci-slide',    'fits',                 'Compatible.'),
+      ('fv-lci-31',    'fv-open-slide',   'fits',                 'Compatible.')
     ) as t(barrel_slug, slide_slug, status, verdict)
   loop
     select f.fit_status, f.verdict into got
