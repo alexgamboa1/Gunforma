@@ -14,7 +14,11 @@
 --    the add-a-part form asks Yes / No on every new slide (rule below).
 --
 -- 2. spec_field_rules (slide, has_lci): required, "Loaded chamber indicator
---    (LCI)". The seed carries the same row for fresh databases.
+--    (LCI)". Inserted here on every database, fresh ones included, with
+--    ON CONFLICT DO NOTHING — the comp_style / ported_barrel_ok pattern
+--    (20261118070000). seed.sql does NOT carry it: on a fresh database the
+--    seed loads after this row exists, and a second copy is a primary-key
+--    violation (the first check-migrations run on #318 failed exactly so).
 --
 -- 3. Data: every slide in the catalog -> false. Alex reviewed the 55 slides
 --    on 2026-12-07 ("P365 Slides LCI Review.xlsx") and set all of them to
@@ -31,32 +35,26 @@
 --    fit_status = 'fits' only, so a new non-fits status is simply not
 --    listed. Columns are unchanged, so CREATE OR REPLACE keeps the grants.
 --
--- Fresh database: spec_field_rules comes from seed.sql after migrations and
--- there are no slides, so blocks 2 and 3 are NOTICEs. Blocks 1 and 4 run
--- everywhere.
+-- Fresh database: there are no slides, so block 3 is a NOTICE. Blocks 1, 2
+-- and 4 run everywhere.
 
 -- ── 1) the column ─────────────────────────────────────────────────────────
 alter table public.slide_specs add column if not exists has_lci boolean;
 comment on column public.slide_specs.has_lci is
   'Mechanical loaded chamber indicator (the CA/MA lever) in the slide. true = has the lever, so the barrel needs an LCI cut (barrel_specs.is_lci); false = no lever; NULL = not recorded.';
 
--- ── 2) the rule row, 3) the data ──────────────────────────────────────────
+-- ── 2) the rule row ───────────────────────────────────────────────────────
+insert into public.spec_field_rules (category, field, requirement, label, sort_order)
+values ('slide', 'has_lci', 'required', 'Loaded chamber indicator (LCI)', 117)
+on conflict (category, field) do nothing;
+
+-- ── 3) the data ───────────────────────────────────────────────────────────
 do $$
 declare
-  n_rules  integer;
   n_slides integer;
   n_set    integer;
   n_null   integer;
 begin
-  select count(*) into n_rules from public.spec_field_rules;
-  if n_rules = 0 then
-    raise notice 'spec_field_rules is empty (fresh database): seed.sql carries the slide has_lci rule';
-  else
-    insert into public.spec_field_rules (category, field, requirement, only_when_field, only_when_values, label, sort_order)
-    select 'slide', 'has_lci', 'required', null, null, 'Loaded chamber indicator (LCI)', 117
-     where not exists (select 1 from public.spec_field_rules where category = 'slide' and field = 'has_lci');
-  end if;
-
   select count(*) into n_slides from public.slide_specs;
   if n_slides = 0 then
     raise notice 'slide_specs is empty (fresh database): no slide LCI data to set';
