@@ -572,6 +572,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <script src="js/armory-builds.js"></script>
 <script src="js/favorites.js"></script>
 <script src="js/frame-fit.js"></script>
+<script src="js/site-url.js"></script>
 <script src="js/slide-fit.js"></script>
 <script src="js/comp-label.js"></script>
 <script src="js/armory-fit.js"></script>
@@ -691,6 +692,22 @@ var XSPEC = { optic: {}, light: {}, sight: {}, magazine: {}, magwell: {}, basepa
 // and both reads tolerate its absence (house rule: code deploys first).
 var STOCK_PARTS = {};               // gun id -> { category: product_id } (gun_stock_parts)
 var BLURBS = {};                    // gun id -> guns.armory_blurb
+var LIGHT_ROWS = [];                // light_compatibility rows (P320 light fit)
+var HOUSING = {};                   // housing_class -> { min, name } (P320 slide-on-grip)
+// The P320 models the Armory offers — the five worked with Alex 2026-12-10
+// (claude/p320-model-matrix-2026-12-10.md). The other seeded P320 rows
+// (Full Size, XFull, M17, the X-Five Legions) are not worked yet and stay
+// out of the model step. One list, here; add a slug when a model is worked.
+var P320_MODELS = 'p320-compact p320-xcompact p320-m18 p320-xcarry p320-xcarry-legion'.split(' ');
+// Which platforms have a model step ("What are you starting with?").
+function fcuName() { return (STATE.platform && STATE.platform.slug === 'p320' ? 'P320' : 'P365') + ' FCU'; }
+function hasModelStep(plat) { return !!plat && (plat.slug === 'p365' || plat.slug === 'p320'); }
+// The P320 tile opens off the apex only (deploy previews, branch deploys,
+// netlify dev) — js/site-url.js's isApexHost(), the browser copy of the
+// Field Notes drafts gate. TO OPEN THE P320 TO EVERYONE, make this return
+// true. Shared /l/ links to P320 builds open for anyone: the gate is the
+// tile, not the builds.
+function p320Open() { return typeof window.isApexHost === 'function' ? !window.isApexHost() : false; }
 
 // The 2026-10-29 fitment model's columns, read in queries of their OWN so a
 // database that predates the migration fails these four reads and nothing
@@ -729,10 +746,14 @@ function nounOne(cat) {
 function nounMany(cat) { return window.categoryPlural(cat).toLowerCase(); }
 // The model cards' order — the ship doc's, family by family; a gun the list
 // doesn't name sorts after these, alphabetically.
-var MODEL_ORDER = 'p365 p365-x p365-xl p365-xl-rose-comp p365-xmacro p365-xmacro-comp p365-axg p365-xf-dh3 p365-xf-dh3-axg p365-fuse p365-fuse-comp'.split(' ');
+var MODEL_ORDER = 'p365 p365-x p365-xl p365-xl-rose-comp p365-xmacro p365-xmacro-comp p365-axg p365-xf-dh3 p365-xf-dh3-axg p365-fuse p365-fuse-comp'.split(' ')
+  .concat(P320_MODELS);   // the P320 step's order is its one list
 // Grip sizes in words, by frame_specs/guns housing class — never inches for
 // a grip (Alex, 2026-10-30).
 var GRIP_SIZE = { p365: 'P365', p365xl: 'X / XL', xmacro: 'XMacro', 'xmacro-sub': 'XMacro Sub', fuse: 'FUSE length', 'fuse-xl': 'FUSE length' };
+// The P365's short names above; any other class (the P320's) reads
+// housing_classes.display_name ("P320 Compact").
+function gripSizeName(hc) { return hc ? GRIP_SIZE[hc] || (HOUSING[hc] && HOUSING[hc].name) || hc : ''; }
 
 // The pickers' "Show discontinued parts" toggle — off by default, and not
 // part of a build's identity, so "Start a new build" leaves it alone.
@@ -906,7 +927,7 @@ async function loadAll() {
         'id, slug, name, category, is_approved, is_discontinued, restricted_states,' +
         'brands:manufacturers(id, name),' +
         'product_platforms(platform_id),' +
-        'product_variants!product_variants_product_id_fkey(id, variant_label, color, finish, msrp, is_default, primary_image_url, retired_at)'
+        'product_variants!product_variants_product_id_fkey(id, variant_label, color, finish, msrp, is_default, primary_image_url, retired_at, optic_cut)'
       )
       // Discontinued parts load too: a guide that holds one opens with it
       // (picksFromSnapshot), and the pickers offer them behind the "Show
@@ -915,7 +936,7 @@ async function loadAll() {
     sb.from('slide_specs').select('product_id, slide_length_in, barrel_length_in, integrated_comp, threaded_barrel_ok, port_style'),
     sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, requires_slide_text, port_style, is_lci'),
     sb.from('compensator_specs').select('product_id, mounting_type, requires_threaded_barrel, thread_pitch, comes_with_barrel, barrel_length_in'),
-    sb.from('frame_specs').select('product_id, housing_class'),
+    sb.from('frame_specs').select('product_id, housing_class, grip_rail_type'),
     sb.from('barrel_slide_requirements').select('barrel_product_id, slide_product_id, compatibility_note'),
     sb.from('magwell_frame_requirements').select('magwell_product_id, frame_product_id, compatibility_note'),
   ];
@@ -1001,6 +1022,12 @@ async function loadFitData() {
     }],
     ['footprints', 'id, common_name', function (rows) {
       rows.forEach(function (f) { FOOTPRINT_NAME[f.id] = f.common_name || null; });
+    }],
+    // P320 only (armory-fit's lightVerdict / slide-on-grip rule); a failed
+    // read leaves those verdicts with no data — no tag, never a guess.
+    ['light_compatibility', 'light_product_id, gun_id, rail_type', function (rows) { LIGHT_ROWS = rows; }],
+    ['housing_classes', 'housing_class, display_name, min_slide_length_in', function (rows) {
+      rows.forEach(function (h) { HOUSING[h.housing_class] = { min: h.min_slide_length_in == null ? null : Number(h.min_slide_length_in), name: h.display_name || null }; });
     }],
     ['optic_specs', 'product_id, footprint_id, optic_type, reticle, enclosed_emitter', null],
     ['light_specs', 'product_id, lumens_max, candela_max, has_laser, rechargeable', null],
@@ -1205,8 +1232,10 @@ function gunWithTiers() {
 function slideRefFor() {
   var slide = pickedProduct('slide');
   if (slide) {
+    var pv = STATE.picks.slide && STATE.picks.slide.variantId;
+    var variant = pv ? slide.variants.find(function (x) { return x.id === pv; }) || null : null;
     return window.ArmoryFit.slideRef(slide, SPEC.slide[slide.id] || null,
-      FIT.supported === true ? (FIT.slide[slide.id] || null) : null);
+      FIT.supported === true ? (FIT.slide[slide.id] || null) : null, variant);
   }
   var g = gunWithTiers();
   return g ? window.ArmoryFit.stockSlideRef(g, GUN_CUTS[g.id] || null) : null;
@@ -1241,6 +1270,9 @@ function buildCtx() {
       cutFootprints: OPTIC_CUT_FOOTPRINTS,
       footprintName: function (id) { return FOOTPRINT_NAME[id] || null; },
     },
+    platform: STATE.platform ? STATE.platform.slug : null,
+    housing: HOUSING,
+    lights: window.ArmoryFit.lightIndex(LIGHT_ROWS, STATE.gunMode === 'model' && STATE.gun ? STATE.gun.id : null),
   };
   ctx.gripHC = window.ArmoryFit.gripHousingClass(ctx);
   return ctx;
@@ -1250,7 +1282,7 @@ function buildCtx() {
 function verdictFor(cat, p, ctx) {
   ctx = ctx || buildCtx();
   var AF = window.ArmoryFit;
-  if (cat === 'frame') return AF.gripVerdict(FIT.supported === true ? (FIT.frame[p.id] || { fit_tier: null }) : { fit_tier: null }, ctx);
+  if (cat === 'frame') return AF.gripVerdict(FIT.supported === true ? (FIT.frame[p.id] || { fit_tier: null }) : { fit_tier: null }, ctx, SPEC.frame[p.id] || null);
   if (cat === 'slide') return AF.slideVerdict(AF.slideRef(p, SPEC.slide[p.id] || null, FIT.supported === true ? (FIT.slide[p.id] || null) : null), ctx);
   if (cat === 'barrel') return AF.barrelVerdict({ spec: SPEC.barrel[p.id] || {}, locks: BARREL_LOCKS[p.id] || null }, ctx);
   if (cat === 'compensator') return AF.compVerdict({ spec: SPEC.compensator[p.id] || {} }, ctx);
@@ -1258,6 +1290,7 @@ function verdictFor(cat, p, ctx) {
   if (cat === 'magwell') return AF.magwellVerdict(MAGWELL_FITS[p.id] || null, ctx);
   if (cat === 'recoil_spring') return AF.springVerdict(XSPEC.recoil_spring[p.id] || null, ctx);
   if (cat === 'optic') return AF.opticVerdict({ footprintId: (XSPEC.optic[p.id] || {}).footprint_id || null }, ctx);
+  if (cat === 'light') return AF.lightVerdict(p.id, ctx);   // na off the P320
   return AF.verdict('na');
 }
 // The slide/grip pair's tag — the Save gate (needs_comp holds Save until a
@@ -1277,7 +1310,21 @@ function fitTagHtml(tag) {
 
 function productsForPlatform() {
   if (!STATE.platform) return [];
-  return PRODUCTS.filter(function (p) { return p.platform_ids.indexOf(STATE.platform.id) !== -1; });
+  var plat = STATE.platform;
+  return PRODUCTS.filter(function (p) { return inPlatform(p, plat); });
+}
+// A part belongs to a build's pistol when it is tagged for it. One
+// exemption: on the P320, optics and lights are offered whatever their
+// platform tags and judged by cut and rail instead (armory-fit's P320
+// rules). Every other P320 category, and the whole P365, keep the filter.
+function inPlatform(p, plat) {
+  if (p.platform_ids.indexOf(plat.id) !== -1) return true;
+  return plat.slug === 'p320' && (p.category === 'optic' || p.category === 'light');
+}
+// Lights are a no-fit category on the P365 and a judged one on the P320.
+function noFitCat(cat) {
+  if (cat === 'light' && STATE.platform && STATE.platform.slug === 'p320') return false;
+  return !!NO_FIT_CATS[cat];
 }
 
 // The compensator category has three states: open, filtered, or hidden with a
@@ -1369,8 +1416,14 @@ function availableFor(cat) {
     // The 2026-10-29 fitment model: on the P365 the model PREFILLS, never
     // filters — every grip is listed, tagged by slide-fit tier, and a
     // wont_fit option is shown disabled with its reason (slotHtml). Rule 6's
-    // housing-class filter stays for the P320, and for a database that
-    // predates the fit-tier migration.
+    // housing-class filter (FrameFit) stays for a database that predates the
+    // fit-tier migration. The P320 (rev 6, Alex 12-10) offers any P320 grip
+    // the build's slide fits — judged in js/armory-fit.js, so /l/ reads the
+    // same rule — not only the gun's own size.
+    if (STATE.platform && STATE.platform.slug === 'p320') {
+      var gctx = buildCtx();
+      return all.filter(function (f) { return window.ArmoryFit.gripOffered(SPEC.frame[f.id] || null, gctx); });
+    }
     if (tierMode()) return all;
     if (!STATE.gun) return all;                                                                    // Rule 6: no model, no filter
     var platformGuns = GUNS.filter(function (g) { return g.platform_id === STATE.platform.id; });
@@ -1452,11 +1505,11 @@ function viewFromHash() {
   if (h === 'start') return { name: 'start' };
   return { name: 'build' };
 }
-// "What are you starting with?" is answered. Only the P365 has the model
-// step; any other platform goes straight to the build list.
+// "What are you starting with?" is answered. The P365 and the P320 have the
+// model step; any other platform goes straight to the build list.
 function gunChosen() {
   if (!STATE.platform) return false;
-  if (STATE.platform.slug !== 'p365') return true;
+  if (!hasModelStep(STATE.platform)) return true;
   return STATE.gunMode === 'model' || STATE.gunMode === 'fcu';
 }
 function renderBuildPanel() {
@@ -1500,6 +1553,13 @@ function renderStart() {
         '<span class="meta">' + models + ' factory models, or start from just the FCU</span>' +
         '<span class="foot"><span>' + count + ' parts</span><b>Next ›</b></span></button>';
     }
+    if (p.slug === 'p320' && p320Open()) {
+      var n320 = GUNS.filter(function (g) { return g.platform_id === p.id && P320_MODELS.indexOf(g.slug) !== -1; }).length;
+      return '<button type="button" class="tile" data-plat="' + escAttr(p.id) + '">' +
+        '<span class="use">SIG Sauer</span><span class="t">P320</span>' +
+        '<span class="meta">' + n320 + ' factory models, or start from just the FCU</span>' +
+        '<span class="foot"><span>' + count + ' parts</span><b>Next ›</b></span></button>';
+    }
     // The P320 card stays visible: parts are being added this month.
     return '<button type="button" class="tile" disabled>' +
       '<span class="use">SIG Sauer</span><span class="t">' + esc(p.name.replace(/^SIG\s*/i, '')) + '</span>' +
@@ -1509,7 +1569,7 @@ function renderStart() {
   el.innerHTML =
     '<nav class="crumbs">Armory</nav>' +
     (hasBuild
-      ? '<div class="resume-bar"><span>Your <b>' + esc(STATE.gunMode === 'fcu' ? 'P365 FCU' : (STATE.gun ? 'SIG ' + STATE.gun.name : (STATE.platform ? STATE.platform.name : ''))) +
+      ? '<div class="resume-bar"><span>Your <b>' + esc(STATE.gunMode === 'fcu' ? fcuName() : (STATE.gun ? 'SIG ' + STATE.gun.name : (STATE.platform ? STATE.platform.name : ''))) +
         '</b> build is in progress · ' + Object.keys(STATE.picks).length + ' parts</span><a class="slot-choose" href="#build">Continue build</a></div>'
       : '') +
     '<div class="sec-h2">Pick your pistol</div>' +
@@ -1543,7 +1603,7 @@ function choosePlatform(id) {
     SAVED_SIG = null;
   }
   STATE.platform = next;
-  try { location.hash = next.slug === 'p365' ? 'model' : 'build'; } catch (e) {}
+  try { location.hash = hasModelStep(next) ? 'model' : 'build'; } catch (e) {}
   renderAll();
 }
 
@@ -1552,7 +1612,7 @@ function choosePlatform(id) {
 // the row's own columns; the blurb is guns.armory_blurb (absent before the
 // migration: facts line only). Next is disabled until one is picked.
 function gunFacts(g) {
-  var hc = GRIP_SIZE[g.housing_class] || g.housing_class || '';
+  var hc = gripSizeName(g.housing_class);
   return [
     g.oem_capacity ? g.oem_capacity + ' rounds' : '',
     g.slide_length_in != null ? Number(g.slide_length_in) + '" slide' : '',
@@ -1564,7 +1624,10 @@ function gunFacts(g) {
 }
 function platformModels() {
   if (!STATE.platform) return [];
-  var models = GUNS.filter(function (g) { return g.platform_id === STATE.platform.id; });
+  var plat = STATE.platform;
+  var models = GUNS.filter(function (g) {
+    return g.platform_id === plat.id && (plat.slug !== 'p320' || P320_MODELS.indexOf(g.slug) !== -1);
+  });
   return models.slice().sort(function (a, b) {
     var ia = MODEL_ORDER.indexOf(a.slug), ib = MODEL_ORDER.indexOf(b.slug);
     if (ia === -1 && ib === -1) return a.name.localeCompare(b.name);
@@ -1810,7 +1873,7 @@ function slotRowHtml(cat, ctx) {
   var noGrip = (cat === 'magazine' && !ctx.gripHC) ||
                (cat === 'magwell' && !ctx.grip && !ctx.stockGripProduct && (!ctx.gun || ctx.fcu));
   var countText = !n ? 'None in the catalog fit your build yet.'
-    : NO_FIT_CATS[cat] ? n + ' to pick from'
+    : noFitCat(cat) ? n + ' to pick from'
     : noGrip ? n + ' to pick from — pick a grip to check fit'
     : n + ' fit';
   html += head + '</div>';
@@ -2090,7 +2153,7 @@ function renderStartBar() {
     '<div class="sb-gun">' + esc(g ? 'SIG ' + g.name : (STATE.gunMode === 'fcu' ? 'FCU only' : (STATE.platform ? STATE.platform.name : ''))) + '</div>' +
     '<div class="sb-facts">' + esc(g ? gunFacts(g) : 'Nothing is stock. Every part is yours to pick — start with the grip module: it sets the length every slide and comp is checked against.') + '</div>' +
     '</div><div class="sb-actions">' +
-    (STATE.platform && STATE.platform.slug === 'p365' ? '<a class="sb-btn" href="#model">Change</a>' : '') +
+    (hasModelStep(STATE.platform) ? '<a class="sb-btn" href="#model">Change</a>' : '') +
     '<button type="button" class="sb-btn" id="btn-restart">Start new build</button></div></div>' +
     (STATE.startedFrom ? '<div style="font-size:11.5px;color:#888;margin-top:8px;">Started from <b>' + esc(STATE.startedFrom) + '</b>. Swap any part to make it yours.</div>' : '');
   document.getElementById('btn-restart').onclick = startNewBuild;
@@ -2124,7 +2187,7 @@ var DEF = {
              ['Loaded chamber indicator', 'lci', function (p) { var t = (SPEC.slide[p.id] || {}).has_lci; return t === true ? 'Has LCI lever' : t === false ? 'No LCI' : 'Not stated'; }]],
   },
   frame: {
-    cols: [['Size', function (p) { var hc = (SPEC.frame[p.id] || {}).housing_class; return GRIP_SIZE[hc] || '—'; }],
+    cols: [['Size', function (p) { var hc = (SPEC.frame[p.id] || {}).housing_class; return gripSizeName(hc) || '—'; }],
            ['Covers slide', function (p) { var t = FIT.supported === true ? (FIT.frame[p.id] || {}).fit_tier : null; return t ? window.SlideFit.TIER_LABEL[t] : 'Not confirmed'; }]],
     facets: [['Size', 'size', function (p) { var hc = (SPEC.frame[p.id] || {}).housing_class; return GRIP_SIZE[hc] || 'Unknown'; }]],
   },
@@ -2306,7 +2369,7 @@ function renderCatPage(cat) {
   };
   var fitsCount = all.length - nofit.length;
   var facetsHtml =
-    (NO_FIT_CATS[cat] ? '' :
+    (noFitCat(cat) ? '' :
       '<div class="facet"><h4>Fit with your build</h4><label><input type="checkbox" id="only-fit"' + (showAll ? '' : ' checked') + '> Only parts that fit<span class="c">' + fitsCount + '</span></label></div>') +
     def.facets.map(function (f) { return facetBlock(f[0], f[1], f[2], base.filter(function (x) { return pass(x, f[1]); })); }).join('') +
     '<div class="facet"><h4>Max price · <span id="pv">' + money(F.max) + '</span></h4><input type="range" id="price-range" min="0" max="' + maxPrice + '" step="5" value="' + F.max + '" aria-label="Maximum price"></div>' +
@@ -2336,9 +2399,13 @@ function renderCatPage(cat) {
     ctxBits.push(ctx.slide.stock && ctx.gun ? 'your stock <b>' + esc(ctx.gun.name) + '</b> slide’s optic cut' : 'your slide');
   }
   var ctxLine = '';
-  if (NO_FIT_CATS[cat]) {
+  var p320Note = cat === 'optic' ? window.ArmoryFit.opticNote(ctx)
+    : cat === 'light' ? window.ArmoryFit.lightNote(ctx) : null;
+  if (noFitCat(cat)) {
     ctxLine = def.note ? '<div class="ctx-line"><b>Heads up.</b> ' + esc(def.note) + '</div>' : '';
-  } else if (cat === 'optic' && ctx.slide && !ctx.slide.stock) {
+  } else if (p320Note && p320Note.text) {
+    ctxLine = '<div class="ctx-line">' + esc(p320Note.text) + '</div>';
+  } else if (cat === 'optic' && ctx.slide && !ctx.slide.stock && (!window.ArmoryFit.isP320(ctx) || (p320Note && p320Note.kind === 'data-gap'))) {
     ctxLine = '<div class="ctx-line"><b>Data gap.</b> Aftermarket slides don’t carry their optic cut in the data yet, so fit to your slide isn’t checked. Filter by footprint for now.</div>';
   } else if (ctxBits.length) {
     ctxLine = '<div class="ctx-line">Checking against ' + ctxBits.join(' · ') + '.' +
@@ -2554,7 +2621,7 @@ function buildRows() {
 function renderSidebar() {
   var rows = buildRows();
   document.getElementById('s-platform').textContent =
-    STATE.gunMode === 'fcu' ? 'P365 FCU only'
+    STATE.gunMode === 'fcu' ? fcuName() + ' only'
     : STATE.gun ? 'SIG ' + STATE.gun.name
     : (STATE.platform ? STATE.platform.name : '—');
   document.getElementById('s-parts').textContent = rows.length;
@@ -2745,7 +2812,7 @@ async function shareExportInfo() {
     rows: window.ArmoryShare.exportRows({ parts_snapshot: partsSnapshot(rows) }, gun, 'low'),
     shareId: STATE.shareId,
     title: (STATE.title || '').trim() || defaultBuildName(),
-    gunName: gun ? 'SIG ' + gun.name : 'SIG P365 FCU',
+    gunName: gun ? 'SIG ' + gun.name : 'SIG ' + fcuName(),
   };
 }
 
@@ -2923,6 +2990,7 @@ function draftSnapshot() {
   if (!STATE.platform) return null;
   return {
     platformId: STATE.platform.id,
+    platformSlug: STATE.platform.slug,   // js/build-fit-line.js: P320 builds get no line yet
     gunId: STATE.gun ? STATE.gun.id : null,
     gunMode: STATE.gunMode,
     picks: STATE.picks,
@@ -3065,7 +3133,7 @@ function picksFromSnapshot(snapshot, platformId) {
     if (!part) return;
     var label = displayProductName({ brand: part.brand || '', name: part.name || '' });
     var p = part.refId ? PRODUCTS_BY_ID[part.refId] : null;
-    if (!p || p.platform_ids.indexOf(platformId) === -1) {
+    if (!p || !PLATFORMS_BY_ID[platformId] || !inPlatform(p, PLATFORMS_BY_ID[platformId])) {
       dropped.push({ name: label, why: 'not in the catalog for this pistol' });
       return;
     }

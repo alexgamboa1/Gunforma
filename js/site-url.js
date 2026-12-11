@@ -45,5 +45,16 @@
     return PRODUCTION_ORIGIN;
   }
 
+  // isApexHost() — the browser copy of isApex() in
+  // netlify/functions/field-note.mjs (the Field Notes drafts gate): true on
+  // gunforma.com and nowhere else, so deploy previews, branch deploys and
+  // netlify dev are "off the apex". KEEP THE TWO IN STEP. www.gunforma.com
+  // never serves a page (it 301s to the apex, measured 2026-12-10), so it
+  // needs no case of its own here either.
+  function isApexHost() {
+    return global.location.hostname === 'gunforma.com';
+  }
+
   global.siteBaseUrl = siteBaseUrl;
+  global.isApexHost = isApexHost;
 })(window);

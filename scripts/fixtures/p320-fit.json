@@ -1,0 +1,611 @@
+{
+ "_source": "Production rows read 2026-12-10 (read-only), for scripts/armory-fit-p320.test.mjs. gun_optic_cuts is as AFTER 20261210200000_p320_optic_cut_fixes.sql (the Compact's 'none' is 'sig-pro'; the pre-migration 'none' is tested separately). Lights: every light either has a 1913 light_compatibility row for all five P320 guns or has no P320 row at all (as read); p320=1 marks the former.",
+ "guns": [
+  {
+   "id": "562010bc-179d-4a99-ba24-bf4a6eb9d61c",
+   "slug": "p320-compact",
+   "name": "P320 Compact",
+   "housing_class": "p320-compact",
+   "slide_length_in": 3.9,
+   "barrel_length_in": 3.9,
+   "platform": "p320"
+  },
+  {
+   "id": "553d01ae-89aa-4b78-8144-413821693cbe",
+   "slug": "p320-xcompact",
+   "name": "P320 XCompact",
+   "housing_class": "p320-xcompact",
+   "slide_length_in": 3.6,
+   "barrel_length_in": 3.6,
+   "platform": "p320"
+  },
+  {
+   "id": "b69083db-3bf8-41b3-9c3d-1b827d52cd02",
+   "slug": "p320-m18",
+   "name": "P320 M18 (Carry)",
+   "housing_class": "p320-carry",
+   "slide_length_in": 3.9,
+   "barrel_length_in": 3.9,
+   "platform": "p320"
+  },
+  {
+   "id": "8260a00e-408a-4f74-a52c-e29157d94323",
+   "slug": "p320-xcarry",
+   "name": "P320 XCarry",
+   "housing_class": "p320-xcarry",
+   "slide_length_in": 3.9,
+   "barrel_length_in": 3.9,
+   "platform": "p320"
+  },
+  {
+   "id": "29a74d6a-7758-4324-9578-d8c1b2e72c5a",
+   "slug": "p320-xcarry-legion",
+   "name": "P320 XCarry Legion",
+   "housing_class": "p320-xcarry",
+   "slide_length_in": 3.9,
+   "barrel_length_in": 3.9,
+   "platform": "p320"
+  }
+ ],
+ "gun_optic_cuts": [
+  {
+   "gun_id": "562010bc-179d-4a99-ba24-bf4a6eb9d61c",
+   "optic_cut": "sig-pro",
+   "applies_to": "default"
+  },
+  {
+   "gun_id": "553d01ae-89aa-4b78-8144-413821693cbe",
+   "optic_cut": "sig-pro",
+   "applies_to": "default"
+  },
+  {
+   "gun_id": "b69083db-3bf8-41b3-9c3d-1b827d52cd02",
+   "optic_cut": "sig-pro",
+   "applies_to": "default"
+  },
+  {
+   "gun_id": "8260a00e-408a-4f74-a52c-e29157d94323",
+   "optic_cut": "sig-pro",
+   "applies_to": "default"
+  },
+  {
+   "gun_id": "29a74d6a-7758-4324-9578-d8c1b2e72c5a",
+   "optic_cut": "sig-pro",
+   "applies_to": "default"
+  }
+ ],
+ "optic_cut_footprints": [
+  {
+   "optic_cut": "rmr",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "rmsc",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "rmsc",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "sig-loc-compact",
+   "footprint_id": "39408f6e-790e-4fbf-9f5b-417669c956d8",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "sig-loc-compact",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "sig-loc-compact",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "sig-pro",
+   "footprint_id": "39988bd0-2de9-48ca-83c9-20b20eb037fa",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "sig-pro",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61",
+   "fit": "direct"
+  }
+ ],
+ "housing_classes": [
+  {
+   "housing_class": "p320-carry",
+   "display_name": "P320 Carry",
+   "min_slide_length_in": 3.9
+  },
+  {
+   "housing_class": "p320-compact",
+   "display_name": "P320 Compact",
+   "min_slide_length_in": 3.9
+  },
+  {
+   "housing_class": "p320-full",
+   "display_name": "P320 Full Size",
+   "min_slide_length_in": 4.7
+  },
+  {
+   "housing_class": "p320-xcarry",
+   "display_name": "P320 XCarry",
+   "min_slide_length_in": 3.9
+  },
+  {
+   "housing_class": "p320-xcompact",
+   "display_name": "P320 XCompact",
+   "min_slide_length_in": 3.6
+  },
+  {
+   "housing_class": "p320-xfive",
+   "display_name": "P320 X-Five",
+   "min_slide_length_in": 5
+  }
+ ],
+ "optics": [
+  {
+   "id": "7455e0f8-b900-4bd4-94eb-e9b08dee9f5b",
+   "slug": "aimpoint-acro-p2",
+   "footprint_id": "b9fa0fd7-9b80-4e0c-9365-dd33313f3437"
+  },
+  {
+   "id": "c941c7b8-3598-4604-a690-2afade8f16c6",
+   "slug": "eotech-eflx",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "a77cf4cd-be21-442f-b4d7-204b83ada095",
+   "slug": "eotech-eflx-ce",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "e74a19db-915f-4d75-954b-f9f34446aca6",
+   "slug": "holosun-407c-x3",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "9772a62f-0251-43ec-9d41-52b7c531cf29",
+   "slug": "holosun-407comp",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "b510c062-e80d-4a12-a839-19a904392c8a",
+   "slug": "holosun-407k-x2",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3"
+  },
+  {
+   "id": "3d9e7751-7298-413a-8050-f67becc11b33",
+   "slug": "holosun-507-promax",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "2e1dfa1b-2705-4b1b-824f-92d775fa015d",
+   "slug": "holosun-507c-x2",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "72289c20-68a1-4b12-956b-ac91270cfb25",
+   "slug": "holosun-507c-x3",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "4e5aebeb-2700-413b-a50c-14f230c18255",
+   "slug": "holosun-507comp",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "58565b4c-2f76-42b1-bed0-04898e1c0e30",
+   "slug": "holosun-507k-x2",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3"
+  },
+  {
+   "id": "b8857fa8-8fbf-49da-a14f-4d198f1c9c79",
+   "slug": "holosun-508t-x2",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "243b8580-2971-4cef-81e5-784d03cf8361",
+   "slug": "holosun-eps",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3"
+  },
+  {
+   "id": "361a34ea-6685-4945-89fd-e1404587f4e6",
+   "slug": "holosun-eps-carry",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3"
+  },
+  {
+   "id": "fdc94146-b902-40cc-a440-c46f9c9b8b41",
+   "slug": "holosun-eps-core",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "fd761168-6428-4f5a-8c93-7958852dbada",
+   "slug": "holosun-scs-carry-gr",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3"
+  },
+  {
+   "id": "7b8e50bd-c1cb-464d-bddd-c5bbbdaf9402",
+   "slug": "leupold-deltapoint-pro",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "d1434349-f8e7-4c7b-9667-c1ccecd7e7d8",
+   "slug": "osight-3moa",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "318827cf-6ab0-4bc2-ae39-0abbce7a4f73",
+   "slug": "osight-c",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "096ae502-b82d-44b4-8ae0-e80ecf13df6d",
+   "slug": "osight-k",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "3e186e54-680a-41b9-8ca3-33b9623c85ba",
+   "slug": "osight-s",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "dff9de54-1d28-460a-9b68-e3d7e88eaab7",
+   "slug": "osight-se-dpp",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "ed587816-ff6a-4b51-a7f2-e4599423b04b",
+   "slug": "osight-se-mos",
+   "footprint_id": "c1b27d63-186a-4287-8ccc-66af0fff47c2"
+  },
+  {
+   "id": "98b48889-618e-4873-96a9-560c503bbe78",
+   "slug": "osight-se-rmsc",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "5795c40a-97b8-4a6a-9880-9ef4190685b9",
+   "slug": "osight-x",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "f515dea5-dd90-49ea-b744-6d10d2d49f2d",
+   "slug": "osight-xe-amrs",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "8af07888-0fe8-4431-abdb-6e2e365dc2e5",
+   "slug": "osight-xr",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97"
+  },
+  {
+   "id": "ddb1d87f-91fc-4252-895a-96887830c753",
+   "slug": "sig-sauer-romeo-m17",
+   "footprint_id": "171cca76-7668-4f1b-942c-bdd72d564fde"
+  },
+  {
+   "id": "bbd821b0-3d34-4f3c-a1f2-94f7a32a2e33",
+   "slug": "sig-sauer-romeo-mdc",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "e3f069d2-801b-4f28-8338-313a02b076ff",
+   "slug": "sig-sauer-romeo-rs-compact",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "50735fba-fb41-434e-97be-52e26d6becb6",
+   "slug": "sig-sauer-romeo-rs-pro",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "0450e013-ff52-414a-b92d-d9e20e4697c6",
+   "slug": "sig-sauer-romeo-x-compact",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "83e0b4f3-fdca-41ba-9b31-99ea482c083e",
+   "slug": "sig-sauer-romeo-x-enclosed-compact",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "39162b13-7814-460b-b154-b1558d06771d",
+   "slug": "sig-sauer-romeo-x-enclosed-pro",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "cb10c35e-55d5-43d3-9011-b22d95ed0658",
+   "slug": "sig-sauer-romeo-x-pro",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "8223d652-134d-466d-b5ed-50a1813e2583",
+   "slug": "sig-sauer-romeo-x-sigloc-compact",
+   "footprint_id": "39408f6e-790e-4fbf-9f5b-417669c956d8"
+  },
+  {
+   "id": "74ec796a-b9da-465d-9696-0431aae48bc9",
+   "slug": "sig-sauer-romeo-x-sigloc-pro",
+   "footprint_id": "3f568b00-5d3a-45ea-ae59-1197f5d97395"
+  },
+  {
+   "id": "4f2b1642-c191-43f0-ba10-3ce637e5c626",
+   "slug": "sig-sauer-romeo1pro",
+   "footprint_id": "39988bd0-2de9-48ca-83c9-20b20eb037fa"
+  },
+  {
+   "id": "c94e8c5f-cbd7-4df9-ae6d-9be20f6fe599",
+   "slug": "sig-sauer-romeo2",
+   "footprint_id": "39988bd0-2de9-48ca-83c9-20b20eb037fa"
+  },
+  {
+   "id": "18448203-f706-42d0-afa2-17ea68b47331",
+   "slug": "sig-sauer-romeo2-large-shroud",
+   "footprint_id": "39988bd0-2de9-48ca-83c9-20b20eb037fa"
+  },
+  {
+   "id": "c2d7467a-fc7f-4986-8a7a-c45dd627f677",
+   "slug": "sig-sauer-romeo3pro",
+   "footprint_id": "39988bd0-2de9-48ca-83c9-20b20eb037fa"
+  },
+  {
+   "id": "85ffcf29-fa0a-4aa2-94fb-7e51dc6311e5",
+   "slug": "vortex-defender-ccw",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "86963873-14f1-4371-8f6c-f9ce80fb1e42",
+   "slug": "vortex-defender-ccw-enclosed",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028"
+  },
+  {
+   "id": "fc1c0149-f79d-485c-adcd-0fc56e0e3083",
+   "slug": "vortex-defender-st",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "c01ac8d0-fd70-4265-a5f8-fbeb80ee7e75",
+   "slug": "vortex-defender-st-enclosed",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "4a140a68-b95f-4fb4-ae4c-d5420861d7de",
+   "slug": "vortex-defender-xl",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  },
+  {
+   "id": "0b4b3152-f0f2-4c19-ba45-9f861944bde1",
+   "slug": "vortex-venom-enclosed",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61"
+  }
+ ],
+ "lights": [
+  {
+   "id": "75ed3285-393c-5ac2-93c2-d34e98ec55b7",
+   "slug": "holosun-p-id",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "81e07141-17c5-52dc-acde-718e41256699",
+   "slug": "holosun-p-id-dual",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "a8228b9c-25d9-5cf4-9772-ba244ced1e53",
+   "slug": "holosun-p-id-hc",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "f6a9d6cd-02a4-589a-b54e-a2a480abf896",
+   "slug": "holosun-p-id-k",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "c91b0a12-2e2a-5f9e-bd95-7372346fadfd",
+   "slug": "holosun-p-id-k-plus",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "ed441875-4efd-5c06-8e58-cd5fac296680",
+   "slug": "holosun-p-id-plus",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "d35124c2-1969-5bb2-9c9d-c31647796852",
+   "slug": "olight-baldr-mini",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "9a64a5ae-9645-544a-ba26-f37f58a87bc4",
+   "slug": "olight-baldr-pro-r",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "dc4abf91-b1dc-5298-abf5-9541c75bf352",
+   "slug": "olight-baldr-s",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "c6f97bbe-a124-5be6-af6d-b9c278dd2de6",
+   "slug": "olight-pl-3r-valkyrie",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "a0ddd1a9-a6b9-5fd5-8123-c11b42cb295e",
+   "slug": "olight-pl-mini-2-valkyrie",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "d351775e-fff3-5210-b893-dc19d2dd5ccf",
+   "slug": "olight-pl-mini-3-valkyrie",
+   "discontinued": true,
+   "p320": true
+  },
+  {
+   "id": "b2e4a0bd-3e0e-5618-ba83-fca4eff3b58d",
+   "slug": "olight-pl-pro-valkyrie",
+   "discontinued": true,
+   "p320": true
+  },
+  {
+   "id": "bf0aa758-1429-5708-8c75-56d56e73dbf5",
+   "slug": "olight-pl-turbo-valkyrie",
+   "discontinued": true,
+   "p320": true
+  },
+  {
+   "id": "f1dfc137-22bf-5357-b630-e5b134b992bf",
+   "slug": "olight-pl-x-dual-beam",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "8f49d2a0-85d0-4b09-a3f3-63b4e063f1e8",
+   "slug": "olight-pl-x-gl",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "0a6f12de-3250-5d98-bf98-2fbf079731c0",
+   "slug": "sig-sauer-foxtrot1x",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "5890239d-9709-535e-9712-315970b84289",
+   "slug": "sig-sauer-foxtrot2r",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "7c65ae17-4f6f-53c4-8b4b-b49fb71549c2",
+   "slug": "streamlight-tlr-1-hl",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "c618c8b6-6041-5a0c-8ff4-269635fe37fa",
+   "slug": "streamlight-tlr-1-hl-x",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "e50e2858-4911-552c-92b0-a77588ec2993",
+   "slug": "streamlight-tlr-1-hl-x-usb",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "f36b0b98-8ba8-5cea-be0a-168df781fe60",
+   "slug": "streamlight-tlr-1-hp",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "d31134b7-45c3-5f25-94f1-dd9107f7eb6d",
+   "slug": "streamlight-tlr-1-hp-x",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "d5f2f6c5-6c1d-5d8a-9699-8e9959ab62a0",
+   "slug": "streamlight-tlr-7-hl-x",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "b3cf0a1d-39a8-57b5-be84-55eaea697211",
+   "slug": "surefire-x300t-a-turbo",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "02783170-45c7-5039-b97a-8b2262b66682",
+   "slug": "surefire-x300u-a",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "a06e0360-fe29-52eb-99ff-17622269b1b7",
+   "slug": "surefire-x300u-b",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "8aef49cd-440f-5079-861b-0f5aa95816c5",
+   "slug": "surefire-xc3",
+   "discontinued": false,
+   "p320": true
+  },
+  {
+   "id": "9f2c0a3d-20af-590b-b770-a4c78d2d63f5",
+   "slug": "streamlight-tlr-7-hl-x-sub-usb",
+   "discontinued": false,
+   "p320": false
+  },
+  {
+   "id": "cedea2f5-1ec1-5c6a-ac9d-bab7a801ebe0",
+   "slug": "streamlight-tlr-7-sub",
+   "discontinued": true,
+   "p320": false
+  },
+  {
+   "id": "6a05a272-7951-5a85-8bbb-fca284b94483",
+   "slug": "streamlight-tlr-7-x",
+   "discontinued": false,
+   "p320": false
+  },
+  {
+   "id": "58b22276-216c-5935-b08f-1b4c6838a095",
+   "slug": "streamlight-tlr-7-x-contour-remote",
+   "discontinued": false,
+   "p320": false
+  },
+  {
+   "id": "ecb505bd-4d7c-5590-8c80-d9912a105811",
+   "slug": "streamlight-tlr-7-x-sub-usb",
+   "discontinued": false,
+   "p320": false
+  },
+  {
+   "id": "8f49b7ca-de6c-56b4-8c3d-dd1e2acfc3f9",
+   "slug": "surefire-xc3-sub",
+   "discontinued": false,
+   "p320": false
+  }
+ ],
+ "pro_pocket_optics": [
+  "sig-sauer-romeo1pro",
+  "sig-sauer-romeo2",
+  "sig-sauer-romeo2-large-shroud",
+  "sig-sauer-romeo3pro",
+  "eotech-eflx",
+  "eotech-eflx-ce",
+  "leupold-deltapoint-pro",
+  "osight-se-dpp",
+  "sig-sauer-romeo-rs-pro",
+  "sig-sauer-romeo-x-enclosed-pro",
+  "sig-sauer-romeo-x-pro",
+  "vortex-defender-st",
+  "vortex-defender-st-enclosed",
+  "vortex-defender-xl",
+  "vortex-venom-enclosed"
+ ]
+}

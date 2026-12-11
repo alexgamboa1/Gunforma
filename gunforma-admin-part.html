@@ -340,7 +340,10 @@ const OPTION_COLS = {
     { key: 'clamp', label: 'Clamp' }, { key: 'clamp_rail_type', label: 'Clamp rail type', lookup: 'rail_types' },
     { key: 'clamp_style', label: 'Clamp style' }, { key: 'battery_type', label: 'Battery' },
     { key: 'mount_system', label: 'Mount' }, { key: 'bundle', label: 'Bundle' }],
-  slide: [{ key: 'optic_cut', label: 'Optic cut' }],
+  // A strict dropdown from optic_cuts (display_name (value), 'none' included):
+  // product_variants.optic_cut has an FK to it, so a typo used to be refused
+  // only at Check, after the whole form was filled.
+  slide: [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts' }],
   frame: [{ key: 'manual_safety_variant', label: 'Manual safety', bool: true }, { key: 'handedness', label: 'Handedness' }],
   mag_release: [{ key: 'handedness', label: 'Handedness' }],   // left / right versions exist; ambidextrous = leave blank
 };
@@ -519,6 +522,7 @@ async function loadLookups() {
     q('spec_field_rules', 'category,field,requirement,only_when_field,only_when_values,label,sort_order'),
     q('products', 'id,slug,name,category,brand_id,material', 'name'),
     q('product_platforms', 'product_id,platform_id'),
+    q('optic_cuts', 'optic_cut,display_name', 'optic_cut'),
   ]);
   const bad = results.find(function (r) { return r.error; });
   if (bad) throw new Error(bad.error.message);
@@ -527,7 +531,7 @@ async function loadLookups() {
     platforms: d[0], lengths: d[1], guns: d[2], housing: d[3], partners: d[4], manufacturers: d[5],
     materials: d[6], colors: d[7], footprints: d[8], port_styles: d[9], rail_types: d[10],
     grip_rail_types: d[11], basepad_types: d[12], mag_types: d[13], calibers: d[14], rules: d[15],
-    products: d[16], productPlatforms: d[17],
+    products: d[16], productPlatforms: d[17], optic_cuts: d[18],
   });
   SUGGEST['product.material'] = suggestValues(L.products, 'material', 'id');
 }
@@ -563,6 +567,11 @@ async function loadSuggestions(cat) {
         ['reticle', 'reticle_color', 'bundle', 'clamp', 'clamp_style', 'battery_type', 'mount_system', 'optic_cut', 'handedness']
           .forEach(function (k) { SUGGEST['variant.' + k] = suggestValues(res.data, k, 'product_id'); });
       }));
+  }
+  if (cat === 'slide') {
+    jobs.push(sb.from('slide_specs').select('platform_id,slide_length_in,required_spring_weight').then(function (res) {
+      L.springRows = res.error ? null : (res.data || []);
+    }));
   }
   if (cat === 'light') {
     jobs.push(sb.from('light_compatibility').select('light_product_id,key_or_adapter').then(function (res) {
@@ -1047,8 +1056,76 @@ function lookupOptions(lookup) {
   if (SIGHT_CHOICES[lookup]) return SIGHT_CHOICES[lookup];
   if (MAG_CHOICES[lookup]) return MAG_CHOICES[lookup];
   if (lookup.indexOf('len:') === 0) return lengthsFor(lookup.slice(4)).map(function (n) { return [String(n), n + ' in']; });
-  const KEY = { grip_rail_types: 'grip_rail_type', port_styles: 'port_style', calibers: 'caliber', basepad_types: 'basepad_type', mag_types: 'mag_type', rail_types: 'rail_type' }[lookup];
+  const KEY = { grip_rail_types: 'grip_rail_type', port_styles: 'port_style', calibers: 'caliber', basepad_types: 'basepad_type', mag_types: 'mag_type', rail_types: 'rail_type', optic_cuts: 'optic_cut' }[lookup];
   return (L[lookup] || []).map(function (r) { return [r[KEY], r.display_name ? r.display_name + ' (' + r[KEY] + ')' : r[KEY]]; });
+}
+// ---- recoil-spring label (slide_specs.required_spring_weight) ----
+// A consistency key, not display text (the product page names the spring by
+// part_classes.display_name): guard 6 in scripts/check-fitment-data.mjs fails
+// when two slides of one (platform, slide length) carry different strings.
+// So the label is never typed freehand once a length has one:
+//   - slides already exist for this platform + length -> their label, read-only;
+//   - none yet -> this platform's default for the length (SIG's own part name),
+//     editable, and every later slide of that length locks to what is saved;
+//   - otherwise free text, with no suggestions (another platform's labels
+//     are never offered).
+// Only platforms with no slides yet need a default here. P365's labels come
+// from its existing rows, never from this table.
+const SPRING_DEFAULTS = {
+  p320: {
+    '3.6': 'P320 XCompact/Subcompact Recoil Spring Assembly',   // SIG RSA-320SC-9-357-40
+    '3.9': 'P320C/CA/M18 Recoil Spring Assembly',               // SIG KIT-320C-9-RECOIL-SPRING
+  },
+};
+function springLabelFor(platform, slideLen, rows) {
+  if (!platform || blank(slideLen) || !isFinite(Number(slideLen))) return { mode: 'none' };
+  if (rows == null) return { mode: 'loading' };
+  const len = Number(slideLen);
+  const same = rows.filter(function (r) {
+    return r.platform_id === platform.id && Number(r.slide_length_in) === len && !blank(r.required_spring_weight);
+  });
+  const labels = Array.from(new Set(same.map(function (r) { return String(r.required_spring_weight).trim(); })));
+  if (labels.length === 1) return { mode: 'locked', value: labels[0], count: same.length, len: len };
+  if (labels.length > 1) return { mode: 'conflict', values: labels, len: len };
+  const d = (SPRING_DEFAULTS[platform.slug] || {})[String(len)];
+  return d ? { mode: 'default', value: d, len: len } : { mode: 'free', len: len };
+}
+// Keeps S.specs.required_spring_weight in step with the platform and slide
+// length: a locked label is always the stored one; a default is filled each
+// time the platform or length changes (an edit stands until then); a change
+// with nothing to derive clears the old value.
+function syncSpringLabel() {
+  const p = chosenPlatforms()[0] || null;
+  const d = springLabelFor(p, S.specs.slide_length_in, L.springRows);
+  if (d.mode === 'loading') return d;
+  const key = (p ? p.id : '') + '|' + (blank(S.specs.slide_length_in) ? '' : Number(S.specs.slide_length_in));
+  if (d.mode === 'locked') S.specs.required_spring_weight = d.value;
+  else if (key !== S.springKey) {
+    if (d.mode === 'default') S.specs.required_spring_weight = d.value;
+    else delete S.specs.required_spring_weight;
+  }
+  S.springKey = key;
+  return d;
+}
+function springFieldHtml() {
+  const plat = chosenPlatforms()[0] || null;
+  const d = springLabelFor(plat, S.specs.slide_length_in, L.springRows);
+  const val = S.specs.required_spring_weight == null ? '' : S.specs.required_spring_weight;
+  const what = d.len != null && plat ? esc(plat.name) + ' ' + d.len + 'in slides' : '';
+  if (d.mode === 'locked') {
+    return input('readonly data-spring="locked"', d.value) +
+      '<div class="field-note">From the ' + d.count + ' ' + what + ' already in the catalog. Every slide of one platform and length carries one label.</div>';
+  }
+  const ctl = input('data-spec="required_spring_weight" autocomplete="off"', val);
+  if (d.mode === 'default') {
+    return ctl + '<div class="field-note">SIG\'s part name for ' + what + '. No ' + what + ' are in the catalog yet; every later one will be locked to the label this slide saves with.</div>';
+  }
+  if (d.mode === 'conflict') {
+    return ctl + '<div class="field-note">' + what + ' in the catalog disagree (' + d.values.map(esc).join(' / ') + '). Use one of them; the fitment check fails until they match.</div>';
+  }
+  if (d.mode === 'none') return ctl + '<div class="field-note">Choose the platform and slide length first: the label follows them.</div>';
+  if (d.mode === 'loading') return ctl + '<div class="field-note">Reading the labels already in use…</div>';
+  return ctl + '<div class="field-note">No ' + what + ' are in the catalog yet. Every later one will be locked to the label this slide saves with.</div>';
 }
 function specFieldHtml(r) {
   const fk = fieldKind(r.field);
@@ -1056,6 +1133,9 @@ function specFieldHtml(r) {
   const label = '<div class="field-label">' + esc(r.label) + (req ? '<span class="req">*</span>' : '') + '</div>';
   const val = S.specs[r.field] == null ? '' : S.specs[r.field];
   let ctl;
+  if (S.category === 'slide' && r.field === 'required_spring_weight') {
+    return '<div class="field">' + label + springFieldHtml() + '</div>';
+  }
   if (fk.kind === 'derived') {
     if (fk.what === 'platform') {
       const p = chosenPlatforms()[0];
@@ -1085,6 +1165,7 @@ function specFieldHtml(r) {
 function renderSpec() {
   const el = $('sec-spec');
   if (!el) return;
+  if (S.category === 'slide') syncSpringLabel();
   const rules = rulesFor(S.category);
   const head = '<div class="card-head"><div class="card-title"><span class="card-step">3</span>Spec sheet</div><div class="card-hint">* needed for approval</div></div>';
   if (!rules.length) { el.innerHTML = head + '<div class="field-note">' + (S.category === 'other' ? 'An Other Part has no spec sheet: its part type, under Product, says what it is.' : 'A ' + esc(CATEGORY_SINGULAR[S.category].toLowerCase()) + ' has no spec sheet.') + '</div>'; return; }
@@ -1964,7 +2045,8 @@ function onInput(e) {
   if (t.dataset.spec) {
     S.specs[t.dataset.spec] = t.value;
     const isCondition = rulesFor(S.category).some(function (r) { return r.only_when_field === t.dataset.spec; });
-    if (isCondition) renderSpec();
+    // the slide length decides the recoil-spring label (syncSpringLabel)
+    if (isCondition || (S.category === 'slide' && t.dataset.spec === 'slide_length_in')) renderSpec();
     afterChange(); return;
   }
   if (t.dataset.fit) {
