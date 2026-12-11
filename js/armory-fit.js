@@ -445,6 +445,18 @@
       : 'Your ' + (h.name || hc) + ' grip module needs a ' + Number(h.min) + '" slide or longer, and this slide is ' + Number(slideLen) + '".');
   }
 
+  // §3e, rev 6 (Alex 12-10): which P320 grip modules the build offers —
+  // any the build's slide fits, not only the gun's own size. The slide is
+  // the picked one, else the stock one (ctx.slide either way); an FCU build
+  // with no slide offers every grip. It IS gripVerdict's rule, asked as a
+  // yes/no, so the list and the tags cannot disagree: offered unless the
+  // verdict is wont_fit (an unknown class or length is offered, unjudged).
+  // Off the P320 it offers everything: the P365's own grip filter decides.
+  function gripOffered(gripSpec, ctx) {
+    if (!isP320(ctx)) return true;
+    return gripVerdict(null, ctx, gripSpec || null).key !== 'wont_fit';
+  }
+
   // Which cut the build's optic sits on, in the rule's order: a picked
   // slide's variant cut; else the gun's gun_optic_cuts rows; else (FCU, no
   // slide) nothing to judge.
@@ -543,6 +555,7 @@
     springVerdict: springVerdict,
     opticVerdict: opticVerdict,
     isP320: isP320,
+    gripOffered: gripOffered,
     opticNote: opticNote,
     lightIndex: lightIndex,
     lightVerdict: lightVerdict,

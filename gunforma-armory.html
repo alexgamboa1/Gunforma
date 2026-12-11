@@ -1416,8 +1416,14 @@ function availableFor(cat) {
     // The 2026-10-29 fitment model: on the P365 the model PREFILLS, never
     // filters — every grip is listed, tagged by slide-fit tier, and a
     // wont_fit option is shown disabled with its reason (slotHtml). Rule 6's
-    // housing-class filter stays for the P320, and for a database that
-    // predates the fit-tier migration.
+    // housing-class filter (FrameFit) stays for a database that predates the
+    // fit-tier migration. The P320 (rev 6, Alex 12-10) offers any P320 grip
+    // the build's slide fits — judged in js/armory-fit.js, so /l/ reads the
+    // same rule — not only the gun's own size.
+    if (STATE.platform && STATE.platform.slug === 'p320') {
+      var gctx = buildCtx();
+      return all.filter(function (f) { return window.ArmoryFit.gripOffered(SPEC.frame[f.id] || null, gctx); });
+    }
     if (tierMode()) return all;
     if (!STATE.gun) return all;                                                                    // Rule 6: no model, no filter
     var platformGuns = GUNS.filter(function (g) { return g.platform_id === STATE.platform.id; });

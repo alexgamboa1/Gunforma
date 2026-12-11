@@ -90,10 +90,21 @@ function catalog(page) {
     product('p365-slide', 'slide', [P365]), product('p365-grip', 'frame', [P365]),
     product('p320-slide-39', 'slide', [P320], [{ id: 'v-sigpro', optic_cut: 'sig-pro', msrp: 400 }, { id: 'v-none', optic_cut: 'none', msrp: 380 }]),
     product('p320-grip-compact', 'frame', [P320]),
+    product('p320-grip-xcompact', 'frame', [P320]),
+    product('p320-grip-carry', 'frame', [P320]),
+    product('p320-grip-xcarry', 'frame', [P320]),
+    product('p320-slide-36', 'slide', [P320], [{ id: 'v36', optic_cut: 'sig-pro', msrp: 400 }]),
+    product('p365-grip-fuse', 'frame', [P365]),
   ];
   set(`PRODUCTS = PRODUCTS_IN; PRODUCTS_BY_ID = {}; PRODUCTS.forEach(function (p) { PRODUCTS_BY_ID[p.id] = p; });`);
   set(`SPEC.slide['p320-slide-39'] = { product_id: 'p320-slide-39', slide_length_in: 3.9, barrel_length_in: 3.9 };
-       SPEC.frame['p320-grip-compact'] = { product_id: 'p320-grip-compact', housing_class: 'p320-compact', grip_rail_type: 'picatinny' };`);
+       SPEC.frame['p320-grip-compact'] = { product_id: 'p320-grip-compact', housing_class: 'p320-compact', grip_rail_type: 'picatinny' };
+       SPEC.frame['p320-grip-xcompact'] = { product_id: 'p320-grip-xcompact', housing_class: 'p320-xcompact', grip_rail_type: 'picatinny' };
+       SPEC.frame['p320-grip-carry'] = { product_id: 'p320-grip-carry', housing_class: 'p320-carry', grip_rail_type: 'picatinny' };
+       SPEC.frame['p320-grip-xcarry'] = { product_id: 'p320-grip-xcarry', housing_class: 'p320-xcarry', grip_rail_type: 'none' };
+       SPEC.slide['p320-slide-36'] = { product_id: 'p320-slide-36', slide_length_in: 3.6, barrel_length_in: 3.6 };
+       SPEC.frame['p365-grip'] = { product_id: 'p365-grip', housing_class: 'xmacro' };
+       SPEC.frame['p365-grip-fuse'] = { product_id: 'p365-grip-fuse', housing_class: 'fuse' };`);
   ctx.FX_IN = FX;
   set(`FX_IN.optics.forEach(function (o) { XSPEC.optic[o.id] = { product_id: o.id, footprint_id: o.footprint_id }; });
        FX_IN.optic_cut_footprints.forEach(function (m) { (OPTIC_CUT_FOOTPRINTS[m.optic_cut] = OPTIC_CUT_FOOTPRINTS[m.optic_cut] || {})[m.footprint_id] = m.fit; });
@@ -161,10 +172,11 @@ test('the platform filter: P320 builds take any optic and light (judged); every 
   const { pro, rmr, light1913, lightNoRow } = catalog(page);
   page.set(`STATE.platform = PLATFORMS_BY_ID['${P320}'];`);
   const p320 = page.ctx.productsForPlatform().map((p) => p.id).sort();
-  assert.deepEqual(p320, [pro.id, rmr.id, light1913.id, lightNoRow.id, 'p320-slide-39', 'p320-grip-compact'].sort());
+  assert.deepEqual(p320, [pro.id, rmr.id, light1913.id, lightNoRow.id, 'p320-slide-39', 'p320-slide-36',
+    'p320-grip-compact', 'p320-grip-xcompact', 'p320-grip-carry', 'p320-grip-xcarry'].sort());
   page.set(`STATE.platform = PLATFORMS_BY_ID['${P365}'];`);
   const p365 = page.ctx.productsForPlatform().map((p) => p.id).sort();
-  assert.deepEqual(p365, [pro.id, rmr.id, light1913.id, lightNoRow.id, 'p365-slide', 'p365-grip'].sort());
+  assert.deepEqual(p365, [pro.id, rmr.id, light1913.id, lightNoRow.id, 'p365-slide', 'p365-grip', 'p365-grip-fuse'].sort());
   // lights are judged (not a no-fit category) on the P320 only
   page.set(`STATE.platform = PLATFORMS_BY_ID['${P320}'];`);
   assert.equal(page.ctx.noFitCat('light'), false);
@@ -174,6 +186,31 @@ test('the platform filter: P320 builds take any optic and light (judged); every 
   const out = page.ctx.picksFromSnapshot([{ refId: pro.id, brand: 'SIG', name: 'Romeo2' }, { refId: light1913.id, brand: 'SL', name: 'TLR-1' }, { refId: 'p365-slide', brand: 'X', name: 'Slide' }], P320);
   assert.deepEqual(Object.keys(out.picks).sort(), ['light', 'optic']);
   assert.equal(out.dropped.length, 1, 'the P365 slide does not cross');
+});
+
+// ── 3e (rev 6): the grip list, through the page ───────────────────────────
+test('3e: the Armory lists any P320 grip the build’s slide fits; the P365 grip list is unchanged', () => {
+  const page = armory();
+  catalog(page);
+  const grips = () => page.ctx.availableFor('frame').map((p) => p.id).sort();
+  const ALL4 = ['p320-grip-carry', 'p320-grip-compact', 'p320-grip-xcarry', 'p320-grip-xcompact'];
+  const use = (gun, picks) => {
+    page.ctx.GUN_IN = gun ? Object.assign({ platform_id: P320 }, GUN[gun]) : null;
+    page.ctx.PICKS_IN = picks || {};
+    page.set(`STATE.platform = PLATFORMS_BY_ID['${P320}']; STATE.gun = GUN_IN; STATE.gunMode = GUN_IN ? 'model' : 'fcu'; STATE.picks = PICKS_IN;`);
+  };
+  use('p320-xcarry'); assert.deepEqual(grips(), ALL4, '3.9 XCarry: all four classes, not only XCarry');
+  use('p320-compact'); assert.deepEqual(grips(), ALL4, '3.9 Compact');
+  use('p320-xcompact'); assert.deepEqual(grips(), ['p320-grip-xcompact'], '3.6 XCompact: XCompact only');
+  use('p320-xcarry', { slide: { productId: 'p320-slide-36', variantId: 'v36' } });
+  assert.deepEqual(grips(), ['p320-grip-xcompact'], 'a picked 3.6 slide narrows a 3.9 gun');
+  use('p320-xcompact', { slide: { productId: 'p320-slide-39', variantId: 'v-sigpro' } });
+  assert.deepEqual(grips(), ALL4, 'a picked 3.9 slide widens a 3.6 gun');
+  use(null); assert.deepEqual(grips(), ALL4, 'FCU, no slide: every P320 grip');
+  // the P365: its own rule (tier mode lists every grip), never the P320's
+  page.ctx.GUN_IN = P365_GUNS[3];
+  page.set(`STATE.platform = PLATFORMS_BY_ID['${P365}']; STATE.gun = GUN_IN; STATE.gunMode = 'model'; STATE.picks = {}; FIT.supported = true;`);
+  assert.deepEqual(grips(), ['p365-grip', 'p365-grip-fuse'], 'P365 tier mode: every grip listed, tagged');
 });
 
 // ── Armory ↔ /l/ parity, through the real pages ────────────────────────────

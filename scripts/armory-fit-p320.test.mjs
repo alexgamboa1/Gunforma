@@ -103,6 +103,28 @@ test('3e: picking a grip after a slide re-checks the slide (the grip list reads 
   assert.equal(AF.gripVerdict({ fit_tier: null }, ctx({ fcu: true }), { housing_class: 'p320-compact' }).key, 'na');
 });
 
+// ── 3e (rev 6): grip modules offered ──────────────────────────────────────
+const CLASSES = ['p320-xcompact', 'p320-compact', 'p320-carry', 'p320-xcarry'];
+const offered = (c) => CLASSES.filter((hc) => AF.gripOffered({ housing_class: hc, grip_rail_type: 'picatinny' }, c));
+
+test('3e: a P320 build offers any grip its slide fits — 3.9 → all four classes, 3.6 → XCompact only, FCU no slide → all', () => {
+  const want = { 'p320-compact': CLASSES, 'p320-xcompact': ['p320-xcompact'], 'p320-m18': CLASSES, 'p320-xcarry': CLASSES, 'p320-xcarry-legion': CLASSES };
+  for (const g of GUNS) assert.deepEqual(offered(ctx({ gun: g })), want[g], g + ' (stock slide)');
+  // a picked slide's length wins over the stock one, both ways
+  assert.deepEqual(offered(ctx({ gun: 'p320-xcarry', slide: SLIDE(3.6, 'sig-pro') })), ['p320-xcompact']);
+  assert.deepEqual(offered(ctx({ gun: 'p320-xcompact', slide: SLIDE(3.9, 'sig-pro') })), CLASSES);
+  assert.deepEqual(offered(ctx({ fcu: true, slide: SLIDE(3.6) })), ['p320-xcompact']);
+  assert.deepEqual(offered(ctx({ fcu: true })), CLASSES, 'FCU with no slide: every grip');
+  // a grip whose class or spec is unknown is offered, unjudged
+  assert.equal(AF.gripOffered(null, ctx({ gun: 'p320-xcompact' })), true);
+  assert.equal(AF.gripOffered({ housing_class: 'not-a-class' }, ctx({ gun: 'p320-xcompact' })), true);
+  // the list and the tags agree: offered ⇔ not wont_fit
+  for (const g of GUNS) for (const hc of CLASSES) {
+    const c = ctx({ gun: g });
+    assert.equal(AF.gripOffered({ housing_class: hc }, c), AF.gripVerdict(null, c, { housing_class: hc }).key !== 'wont_fit', g + ' / ' + hc);
+  }
+});
+
 // ── 3c: optics ─────────────────────────────────────────────────────────────
 test('3c: every gun build (stock sig-pro cut) fits exactly the 15 PRO-pocket optics, none of the negatives', () => {
   for (const g of GUNS) {
@@ -197,4 +219,7 @@ test('P365: an XMacro build reads exactly as before the P320 rules (literals fro
   assert.deepEqual(pick(AF.slideVerdict(AF.slideRef({ id: 's', brand: 'X' }, { slide_length_in: '3.7', barrel_length_in: '3.7' }, { fit_tier: 'xmacro', comp_style: 'none' }), c)),
     ['flush', 'Flush', '']);
   assert.deepEqual(pick(AF.gripVerdict({ fit_tier: 'fuse' }, c)).slice(0, 2), ['needs_comp', 'Needs comp']);
+  // grips offered: the P320 rule never touches the P365 (its own filter decides)
+  assert.equal(AF.gripOffered({ housing_class: 'fuse' }, c), true);
+  assert.equal(AF.gripOffered({ housing_class: 'p365' }, Object.assign({}, c, { slide: AF.stockSlideRef(Object.assign({}, XMACRO, { slide_length_in: '3.1' })) })), true);
 });
