@@ -48,7 +48,13 @@
 //     comp:      { spec, fitRow } for the picked add-on comp, or null,
 //     optics:    { cutFootprints: { [optic_cut]: { [footprint_id]: 'direct'|'via-plate' } },
 //                  footprintName: fn(footprint_id) -> common name or null }
+//     platform:  the build's platforms.slug ('p365', 'p320'); the P320 rules
+//                below run only for 'p320', and every P365 path is untouched,
+//     housing:   { [housing_class]: { min, name } } from housing_classes —
+//                the P320 slide-on-grip rule (v_slide_frame_fit's),
+//     lights:    lightIndex(light_compatibility rows, gun id) — P320 lights,
 //   }
+//   A grip's spec ({ housing_class, grip_rail_type }) rides on ctx.grip.spec.
 //
 // slideRef — one shape for a picked slide and a stock one, built by the
 // callers through slideRef()/stockSlideRef() here:
@@ -56,6 +62,9 @@
 //     integrated, threadedOk, portStyle, productId, brand, cuts }
 //   cuts: the gun's gun_optic_cuts rows on a STOCK slide; null on a picked
 //   slide (aftermarket slides have no cut in the data yet — the stated gap).
+//   variantCut: the picked slide variant's product_variants.optic_cut, or
+//   null when none is recorded. Read by the P320 optic rule only; the P365
+//   rule keeps the "Data gap" behaviour for every aftermarket slide.
 (function (global) {
   'use strict';
 
@@ -81,7 +90,7 @@
   var isThreadedType = function (t) { return t === 'threaded' || t === 'threaded-and-ported'; };
 
   // ── slide references ──────────────────────────────────────────────────────
-  function slideRef(product, spec, fitRow) {
+  function slideRef(product, spec, fitRow, variant) {
     spec = spec || {};
     fitRow = fitRow || {};
     return {
@@ -101,6 +110,7 @@
       productId: product ? product.id : null,
       brand: product ? product.brand : null,
       cuts: null,
+      variantCut: variant && variant.optic_cut ? String(variant.optic_cut) : null,
     };
   }
 
@@ -133,7 +143,15 @@
   // ── slide ↔ grip (the tier rule — delegated to window.SlideFit) ──────────
   // A grip's verdict against the effective slide, or a slide's against the
   // picked grip (else the gun's own grip tier, the prefill).
-  function gripVerdict(gripFitRow, ctx) {
+  // gripSpec (P320 only): the grip's frame_specs row; undefined means the
+  // gun's own stock grip (the build list's stock row).
+  function gripVerdict(gripFitRow, ctx, gripSpec) {
+    if (isP320(ctx)) {
+      if (!ctx.slide) return v('na');
+      var hc = gripSpec === undefined ? (ctx.gun && !ctx.fcu ? ctx.gun.housing_class : null)
+        : (gripSpec ? gripSpec.housing_class : null);
+      return p320SlideOnGrip(ctx.slide.slideLen, hc, ctx, true);
+    }
     if (!ctx.tierMode) return v('na');
     if (!ctx.slide) return v('unconfirmed', null, 'Pick a slide to check.');
     return global.SlideFit.tag(
@@ -161,6 +179,7 @@
         return v('wont_fit', null, LCI_REASON_SLIDE);
       }
     }
+    if (isP320(ctx)) return p320SlideOnGrip(ref.slideLen, p320GripClass(ctx), ctx, false);
     if (!ctx.tierMode) return v('na');
     var gripTier = ctx.grip && ctx.grip.fitRow ? ctx.grip.fitRow.fit_tier
       : (ctx.gun ? ctx.gun.grip_fit_tier : null);
@@ -366,6 +385,7 @@
   // no cut in the data yet → na (no tag), and the page says so once.
   //   o = { footprintId }.
   function opticVerdict(o, ctx) {
+    if (isP320(ctx)) return p320OpticVerdict(o, ctx);
     var s = ctx.slide;
     if (!ctx.tierMode || !s) return v('na');
     if (!s.stock || !s.cuts || !ctx.optics) return v('na');
@@ -394,6 +414,120 @@
       (fpName || 'this optic’s') + ' footprint.');
   }
 
+  // ── P320 (platform 'p320' only; 2026-12-10 prompt rev 5, §3c–3e) ──────────
+  // P365 never reaches anything below: every caller branches on isP320().
+  var NO_CUT_LINE = 'No optic cut on this slide.';
+  var PICK_SLIDE_LINE = 'Pick a slide to see which optics fit.';
+  var PICK_GRIP_LINE = 'Pick a grip module to see which lights fit.';
+  var NO_RAIL_LINE = 'This grip module has no rail.';
+  function isP320(ctx) { return !!ctx && ctx.platform === 'p320'; }
+
+  // The housing class a P320 slide must cover: the picked grip module's,
+  // else the gun's stock class; an FCU build with no grip has none.
+  function p320GripClass(ctx) {
+    if (ctx.grip) return ctx.grip.spec ? ctx.grip.spec.housing_class || null : null;
+    if (ctx.gun && !ctx.fcu) return ctx.gun.housing_class || null;
+    return null;
+  }
+  // v_slide_frame_fit's rule, over housing_classes as read (never a copy of
+  // its numbers): a slide fits when slide_length_in >= the class's
+  // min_slide_length_in. No class → no verdict; a missing number →
+  // unconfirmed, never a guess.
+  function p320SlideOnGrip(slideLen, hc, ctx, fromGrip) {
+    if (!hc) return v('na');
+    var h = ctx.housing ? ctx.housing[hc] : null;
+    if (!h || h.min == null || slideLen == null) {
+      return v('unconfirmed', null, 'The slide length or the grip module’s size isn’t in the data yet.');
+    }
+    if (Number(slideLen) >= Number(h.min)) return v('flush', 'Fits');
+    return v('wont_fit', null, fromGrip
+      ? 'This grip module needs a ' + Number(h.min) + '" slide or longer, and your slide is ' + Number(slideLen) + '".'
+      : 'Your ' + (h.name || hc) + ' grip module needs a ' + Number(h.min) + '" slide or longer, and this slide is ' + Number(slideLen) + '".');
+  }
+
+  // Which cut the build's optic sits on, in the rule's order: a picked
+  // slide's variant cut; else the gun's gun_optic_cuts rows; else (FCU, no
+  // slide) nothing to judge.
+  //   { state: 'cut', cuts: [...] } | 'no-cut' | 'data-gap' | 'pick-slide' | 'unknown'
+  function p320OpticCut(ctx) {
+    var s = ctx.slide;
+    if (!s) return { state: ctx.fcu || !ctx.gun ? 'pick-slide' : 'unknown' };
+    if (!s.stock) {
+      if (!s.variantCut) return { state: 'data-gap' };
+      if (s.variantCut === 'none') return { state: 'no-cut' };
+      return { state: 'cut', cuts: [s.variantCut] };
+    }
+    if (!s.cuts) return { state: 'unknown' };
+    var real = s.cuts.map(function (c) { return c.optic_cut; }).filter(function (c) { return c && c !== 'none'; });
+    if (real.length) return { state: 'cut', cuts: real };
+    return { state: s.cuts.length ? 'no-cut' : 'unknown' };
+  }
+  function p320OpticVerdict(o, ctx) {
+    var c = p320OpticCut(ctx);
+    if (c.state === 'no-cut') return v('wont_fit', null, NO_CUT_LINE);
+    if (c.state !== 'cut' || !ctx.optics) return v('na');
+    if (!o.footprintId) return v('unconfirmed', null, 'This optic’s footprint isn’t in the data yet.');
+    var best = null;
+    c.cuts.forEach(function (cut) {
+      var fit = (ctx.optics.cutFootprints[cut] || {})[o.footprintId] || null;
+      if (fit === 'direct' || (fit === 'via-plate' && best !== 'direct')) best = fit;
+    });
+    if (best === 'direct') return v('flush', 'Fits your slide’s cut');
+    if (best === 'via-plate') return v('flush', 'Fits with adapter plate');
+    var fpName = ctx.optics.footprintName ? ctx.optics.footprintName(o.footprintId) : null;
+    return v('wont_fit', null, 'Your slide’s ' + c.cuts.join(' / ') + ' cut doesn’t take the ' +
+      (fpName || 'this optic’s') + ' footprint.');
+  }
+  // The part page's one line above the optics, or null. 'data-gap' asks the
+  // page for its existing "Data gap" line (a picked slide with no cut).
+  function opticNote(ctx) {
+    if (!isP320(ctx)) return null;
+    var st = p320OpticCut(ctx).state;
+    if (st === 'pick-slide') return { kind: st, text: PICK_SLIDE_LINE };
+    if (st === 'no-cut') return { kind: st, text: NO_CUT_LINE };
+    if (st === 'data-gap') return { kind: st, text: null };
+    return null;
+  }
+
+  // light_compatibility rows → { rails: { [light]: { [rail_type]: 1 } },
+  // gunLights: { [light]: 1 } for the build's gun }. One entry per light:
+  // a light listed for several guns or rails is still shown once.
+  function lightIndex(rows, gunId) {
+    var out = { rails: {}, gunLights: {} };
+    (rows || []).forEach(function (r) {
+      var id = r.light_product_id;
+      if (!id) return;
+      if (r.rail_type) (out.rails[id] = out.rails[id] || {})[r.rail_type] = 1;
+      if (gunId && r.gun_id === gunId) out.gunLights[id] = 1;
+    });
+    return out;
+  }
+  // §3d, in order: a picked grip's rail; else the gun's own rows; else (FCU)
+  // no verdict. A rail type other than picatinny / none is not judged.
+  function lightVerdict(lightId, ctx) {
+    if (!isP320(ctx) || !ctx.lights) return v('na');
+    if (ctx.grip) {
+      var rail = ctx.grip.spec ? ctx.grip.spec.grip_rail_type : null;
+      if (rail === 'none') return v('wont_fit', null, NO_RAIL_LINE);
+      if (rail !== 'picatinny') return v('na');
+      return ctx.lights.rails[lightId] && ctx.lights.rails[lightId]['1913']
+        ? v('flush', 'Fits') : v('wont_fit', null, 'The maker doesn’t list it for a 1913 (Picatinny) rail.');
+    }
+    if (ctx.gun && !ctx.fcu) {
+      return ctx.lights.gunLights[lightId] ? v('flush', 'Fits')
+        : v('wont_fit', null, 'The maker doesn’t list it for the ' + (ctx.gun.name || 'factory gun') + '.');
+    }
+    return v('na');
+  }
+  function lightNote(ctx) {
+    if (!isP320(ctx)) return null;
+    if (ctx.grip) {
+      return ctx.grip.spec && ctx.grip.spec.grip_rail_type === 'none' ? { kind: 'no-rail', text: NO_RAIL_LINE } : null;
+    }
+    if (!ctx.gun || ctx.fcu) return { kind: 'pick-grip', text: PICK_GRIP_LINE };
+    return null;
+  }
+
   global.ArmoryFit = {
     verdict: v,
     slideRef: slideRef,
@@ -408,5 +542,11 @@
     magwellVerdict: magwellVerdict,
     springVerdict: springVerdict,
     opticVerdict: opticVerdict,
+    isP320: isP320,
+    opticNote: opticNote,
+    lightIndex: lightIndex,
+    lightVerdict: lightVerdict,
+    lightNote: lightNote,
+    LINES: { NO_CUT: NO_CUT_LINE, PICK_SLIDE: PICK_SLIDE_LINE, PICK_GRIP: PICK_GRIP_LINE, NO_RAIL: NO_RAIL_LINE },
   };
 })(typeof window !== 'undefined' ? window : this);

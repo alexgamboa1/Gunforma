@@ -223,6 +223,11 @@
     if (!el || !global.sb || !global.ArmoryFit) return;
     var draft = readBuild();
     if (!draft) return;                        // no build → no line, no reads
+    // A build on any platform but the P365 gets no line yet: its rules are
+    // not this line's, and a P365-shaped verdict on a P320 build is worse
+    // than none. (P320 verdicts here are a later prompt.) A draft with no
+    // slug predates the P320 Armory, so it is a P365 build.
+    if (draft.platformSlug && draft.platformSlug !== 'p365') return;
     var product = { id: el.getAttribute('data-product-id'), category: el.getAttribute('data-category') };
     if (!product.id || !product.category) return;
     var inBuild = pickId(draft, product.category) === product.id;

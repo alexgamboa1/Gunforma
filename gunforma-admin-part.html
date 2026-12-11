@@ -1108,10 +1108,10 @@ function syncSpringLabel() {
   return d;
 }
 function springFieldHtml() {
-  const p = chosenPlatforms()[0] || null;
-  const d = springLabelFor(p, S.specs.slide_length_in, L.springRows);
+  const plat = chosenPlatforms()[0] || null;
+  const d = springLabelFor(plat, S.specs.slide_length_in, L.springRows);
   const val = S.specs.required_spring_weight == null ? '' : S.specs.required_spring_weight;
-  const what = d.len != null && p ? esc(p.name) + ' ' + d.len + 'in slides' : '';
+  const what = d.len != null && plat ? esc(plat.name) + ' ' + d.len + 'in slides' : '';
   if (d.mode === 'locked') {
     return input('readonly data-spring="locked"', d.value) +
       '<div class="field-note">From the ' + d.count + ' ' + what + ' already in the catalog. Every slide of one platform and length carries one label.</div>';

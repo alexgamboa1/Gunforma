@@ -133,6 +133,8 @@ check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
 check "no real builder in the repo" scripts/check-real-builders.mjs
 check "add-a-part: one platform"   scripts/admin-part-platforms.test.mjs
 check "add-a-part: slide cut + spring" scripts/admin-part-slide.test.mjs
+check "P320 fit rules"             scripts/armory-fit-p320.test.mjs
+check "P320 Armory pages"           scripts/armory-p320.test.mjs
 
 # ── files that look like checks but deliberately are not build checks ──────
 # Each needs a reason. Anything discovered below that is in neither this list

@@ -215,7 +215,7 @@
         ? sb.from('guns').select('id, slug, name, housing_class, barrel_length_in, slide_length_in, integrated_comp, grip_fit_tier, slide_fit_tier, slide_comp_style').eq('id', row.gun_id)
         : Promise.resolve({ data: [], error: null }),
       sb.from('slide_specs').select('product_id, slide_length_in, barrel_length_in, integrated_comp, threaded_barrel_ok, port_style, fit_tier, comp_style, barrel_included').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
-      sb.from('frame_specs').select('product_id, housing_class, fit_tier').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
+      sb.from('frame_specs').select('product_id, housing_class, fit_tier, grip_rail_type').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, port_style').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('compensator_specs').select('product_id, mounting_type, requires_threaded_barrel, thread_pitch, comes_with_barrel, barrel_length_in, fit_result').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('barrel_slide_requirements').select('barrel_product_id, slide_product_id').in('barrel_product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
@@ -234,16 +234,48 @@
       locks: {}, magRows: {}, magwellFits: {}, springs: by(r[8].data),
       gripBrand: r[9].data && r[9].data[0] && r[9].data[0].brands ? r[9].data[0].brands.name : null,
       optics: null, opticFootprints: {},
+      platform: null, housing: null, lightRows: [], slideVariant: null,
     };
     (r[5].data || []).forEach(function (x) { (data.locks[x.barrel_product_id] = data.locks[x.barrel_product_id] || []).push({ slide: x.slide_product_id }); });
     (r[6].data || []).forEach(function (x) { (data.magRows[x.magazine_product_id] = data.magRows[x.magazine_product_id] || {})[x.housing_class] = { fit: x.fit, note: x.note || '' }; });
     (r[7].data || []).forEach(function (x) { (data.magwellFits[x.magwell_product_id] = data.magwellFits[x.magwell_product_id] || []).push({ frame: x.frame_product_id, note: x.compatibility_note || '' }); });
 
+    // The build's platform decides which rules judge it: the P320 reads
+    // below run only for a P320 build, so a P365 /l/ page asks for exactly
+    // what it asked for before.
+    if (row.platform_id) {
+      var pl = await sb.from('platforms').select('slug').eq('id', row.platform_id);
+      if (pl.error) return null;
+      data.platform = pl.data && pl.data[0] ? pl.data[0].slug : null;
+    }
+    var p320 = data.platform === 'p320';
     var opticParts = parts.filter(function (p) { return p.category === 'optic'; });
-    if (opticParts.length && data.gun && !byCat.slide) {
+    var lightParts = parts.filter(function (p) { return p.category === 'light'; });
+    if (p320) {
+      var extra = await Promise.all([
+        sb.from('housing_classes').select('housing_class, display_name, min_slide_length_in'),
+        lightParts.length
+          ? sb.from('light_compatibility').select('light_product_id, gun_id, rail_type').in('light_product_id', lightParts.map(function (p) { return p.refId; }))
+          : Promise.resolve({ data: [], error: null }),
+        byCat.slide && byCat.slide.variantId
+          ? sb.from('product_variants').select('id, optic_cut').eq('id', byCat.slide.variantId)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      for (var k = 0; k < extra.length; k++) { if (extra[k].error) return null; }
+      data.housing = {};
+      (extra[0].data || []).forEach(function (h) {
+        data.housing[h.housing_class] = { min: h.min_slide_length_in == null ? null : Number(h.min_slide_length_in), name: h.display_name || null };
+      });
+      data.lightRows = extra[1].data || [];
+      data.slideVariant = (extra[2].data || [])[0] || null;
+    }
+    // The optic chain: a stock slide's cut on either platform, and on the
+    // P320 a picked slide's variant cut too.
+    if (opticParts.length && ((data.gun && !byCat.slide) || (p320 && byCat.slide))) {
       var opt = await Promise.all([
         sb.from('optic_specs').select('product_id, footprint_id').in('product_id', opticParts.map(function (p) { return p.refId; })),
-        sb.from('gun_optic_cuts').select('optic_cut, applies_to, confidence').eq('gun_id', data.gun.id),
+        data.gun ? sb.from('gun_optic_cuts').select('optic_cut, applies_to, confidence').eq('gun_id', data.gun.id)
+          : Promise.resolve({ data: [], error: null }),
         sb.from('optic_cut_footprints').select('optic_cut, footprint_id, fit'),
         sb.from('footprints').select('id, common_name'),
       ]);
@@ -268,12 +300,12 @@
     var slideRef = null;
     if (data.byCat.slide) {
       var srow = data.SS[data.byCat.slide.refId] || {};
-      slideRef = AF.slideRef({ id: data.byCat.slide.refId, brand: data.byCat.slide.brand || null }, srow, srow);
+      slideRef = AF.slideRef({ id: data.byCat.slide.refId, brand: data.byCat.slide.brand || null }, srow, srow, data.slideVariant);
     } else if (data.gun) {
       slideRef = AF.stockSlideRef(data.gun, data.cuts || null);
     }
     var ctx = {
-      tierMode: true,
+      tierMode: data.platform !== 'p320',   // P320 judges by its own rules (armory-fit's isP320 branches)
       gun: data.gun, fcu: fcu && !data.gun,
       slide: slideRef,
       grip: data.byCat.frame ? {
@@ -285,6 +317,9 @@
       barrel: data.byCat.barrel ? { spec: data.BS[data.byCat.barrel.refId] || {}, locks: data.locks[data.byCat.barrel.refId] || null } : null,
       comp: data.byCat.compensator ? { spec: data.CS[data.byCat.compensator.refId] || {}, fitRow: data.CS[data.byCat.compensator.refId] || null } : null,
       optics: data.optics,
+      platform: data.platform,
+      housing: data.housing,
+      lights: AF.lightIndex(data.lightRows, data.gun ? data.gun.id : null),
     };
     ctx.gripHC = AF.gripHousingClass(ctx);
     return ctx;
@@ -293,7 +328,7 @@
   function verdictForPart(p, ctx, data) {
     var AF = global.ArmoryFit;
     var cat = p.category;
-    if (cat === 'frame') return AF.gripVerdict(data.FS[p.refId] || { fit_tier: null }, ctx);
+    if (cat === 'frame') return AF.gripVerdict(data.FS[p.refId] || { fit_tier: null }, ctx, data.FS[p.refId] || null);
     if (cat === 'slide') {
       var row = data.SS[p.refId] || {};
       return AF.slideVerdict(AF.slideRef({ id: p.refId, brand: p.brand || null }, row, row), ctx);
@@ -304,6 +339,7 @@
     if (cat === 'magwell') return AF.magwellVerdict(data.magwellFits[p.refId] || null, ctx);
     if (cat === 'recoil_spring') return AF.springVerdict(data.springs[p.refId] || null, ctx);
     if (cat === 'optic') return AF.opticVerdict({ footprintId: data.opticFootprints[p.refId] || null }, ctx);
+    if (cat === 'light') return AF.lightVerdict(p.refId, ctx);   // na off the P320
     return AF.verdict('na');
   }
 
@@ -599,6 +635,8 @@
 
   global.ArmoryShare = { init: init, exportText: exportText, exportHtml: exportHtml, exportRows: exportRows,
     copyExport: copyExport, CAT_ORDER: CAT_ORDER,
-    shareIdFromPath: shareIdFromPath, tokenFor: tokenFor, TOKENS_KEY: TOKENS_KEY, wireComments: wireComments };
+    shareIdFromPath: shareIdFromPath, tokenFor: tokenFor, TOKENS_KEY: TOKENS_KEY, wireComments: wireComments,
+    // the fit half, for scripts/armory-p320.test.mjs's Armory ↔ /l/ parity check
+    fitData: fitData, fitContext: fitContext, verdictForPart: verdictForPart };
   if (global.document && global.document.getElementById) init();
 })(typeof window !== 'undefined' ? window : this);
