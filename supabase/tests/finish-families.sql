@@ -42,8 +42,8 @@ begin
   -- ── a listed finish derives its family, through create_product() ─────────
   perform public.create_product(
     '{"brand":"Finishtest","name":"Finish Test Slide","category":"slide","platforms":["p365"],"url":"https://example.com/finish-slide","slug":"finish-test-slide"}'::jsonb,
-    '[{"color":"Black","finish":"Satin DLC","msrp":100,"image_url":"https://example.com/f1.jpg","is_default":true},
-      {"color":"Gold","msrp":100,"image_url":"https://example.com/f2.jpg"}]'::jsonb,
+    '[{"color":"Black","finish":"Satin DLC","msrp":100,"image_url":"https://example.com/f1.jpg","is_default":true,"optic_cut":"none"},
+      {"color":"Gold","msrp":100,"image_url":"https://example.com/f2.jpg","optic_cut":"rmr"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb);
 
   select v.finish_family into fam
@@ -65,7 +65,7 @@ begin
   begin
     perform public.create_product(
       '{"brand":"Finishtest","name":"Finish Test Slide Two","category":"slide","platforms":["p365"],"url":"https://example.com/finish-slide-2","slug":"finish-test-slide-two"}'::jsonb,
-      '[{"color":"Black","finish":"Moon Dust","msrp":100,"image_url":"https://example.com/f3.jpg","is_default":true}]'::jsonb,
+      '[{"color":"Black","finish":"Moon Dust","msrp":100,"image_url":"https://example.com/f3.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
       '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb);
   exception when others then
     msg := sqlerrm;

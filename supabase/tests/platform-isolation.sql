@@ -22,12 +22,14 @@ begin;
 do $$
 declare
   v_var constant jsonb := '[{"color":"Black","msrp":100,"image_url":"https://example.com/pi.jpg","is_default":true}]';
+  -- a slide variant names its cut (20261213120000_slide_optic_cut_required.sql)
+  v_var_slide constant jsonb := '[{"color":"Black","msrp":100,"image_url":"https://example.com/pi.jpg","is_default":true,"optic_cut":"none"}]';
 begin
   perform public.create_product(
     '{"brand":"Platiso","name":"PI P365 Grip","category":"frame","platforms":["p365"],"url":"https://example.com/pi-p365-grip","slug":"pi-p365-grip"}'::jsonb, v_var,
     '{"housing_class":"xmacro","has_rail":true,"grip_rail_type":"picatinny","grip_texture":"Standard"}'::jsonb);
   perform public.create_product(
-    '{"brand":"Platiso","name":"PI P365 Slide","category":"slide","platforms":["p365"],"url":"https://example.com/pi-p365-slide","slug":"pi-p365-slide"}'::jsonb, v_var,
+    '{"brand":"Platiso","name":"PI P365 Slide","category":"slide","platforms":["p365"],"url":"https://example.com/pi-p365-slide","slug":"pi-p365-slide"}'::jsonb, v_var_slide,
     '{"slide_length_in":4.3,"barrel_length_in":4.3,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"has_lci":false,"required_spring_weight":"P365 FUSE Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb);
   perform public.create_product(
     '{"brand":"Platiso","name":"PI P365 Barrel","category":"barrel","platforms":["p365"],"url":"https://example.com/pi-p365-barrel","slug":"pi-p365-barrel"}'::jsonb, v_var,
@@ -40,7 +42,7 @@ begin
     '{"brand":"Platiso","name":"PI P320 Grip","category":"frame","platforms":["p320"],"url":"https://example.com/pi-p320-grip","slug":"pi-p320-grip"}'::jsonb, v_var,
     '{"housing_class":"p320-xcarry","has_rail":true,"grip_rail_type":"picatinny","grip_texture":"Standard"}'::jsonb);
   perform public.create_product(
-    '{"brand":"Platiso","name":"PI P320 Slide","category":"slide","platforms":["p320"],"url":"https://example.com/pi-p320-slide","slug":"pi-p320-slide"}'::jsonb, v_var,
+    '{"brand":"Platiso","name":"PI P320 Slide","category":"slide","platforms":["p320"],"url":"https://example.com/pi-p320-slide","slug":"pi-p320-slide"}'::jsonb, v_var_slide,
     '{"slide_length_in":3.9,"barrel_length_in":3.9,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"has_lci":false,"required_spring_weight":"P320 Carry Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb);
   perform public.create_product(
     '{"brand":"Platiso","name":"PI P320 Barrel","category":"barrel","platforms":["p320"],"url":"https://example.com/pi-p320-barrel","slug":"pi-p320-barrel"}'::jsonb, v_var,
@@ -57,13 +59,15 @@ end $$;
 do $$
 declare
   v_var constant jsonb := '[{"color":"Black","msrp":100,"image_url":"https://example.com/pi.jpg","is_default":true}]';
+  -- a slide variant names its cut (20261213120000_slide_optic_cut_required.sql)
+  v_var_slide constant jsonb := '[{"color":"Black","msrp":100,"image_url":"https://example.com/pi.jpg","is_default":true,"optic_cut":"none"}]';
   v_slide constant jsonb := '{"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"has_lci":false,"required_spring_weight":"x","threaded_barrel_ok":true}';
   v_barrel constant jsonb := '{"barrel_type":"standard","caliber":"9mm","is_lci":false}';
   r record;
   v_class text; v_tier text;
 begin
   -- 1. P365 3.7 saves -> xl, fit_tier xmacro
-  perform public.create_product(('{"brand":"Platiso","name":"PI LP1 Slide","category":"slide","platforms":["p365"],"url":"https://example.com/lp1s","slug":"pi-lp1-slide"}')::jsonb, v_var,
+  perform public.create_product(('{"brand":"Platiso","name":"PI LP1 Slide","category":"slide","platforms":["p365"],"url":"https://example.com/lp1s","slug":"pi-lp1-slide"}')::jsonb, v_var_slide,
     v_slide || '{"slide_length_in":3.7,"barrel_length_in":3.7}');
   perform public.create_product(('{"brand":"Platiso","name":"PI LP1 Barrel","category":"barrel","platforms":["p365"],"url":"https://example.com/lp1b","slug":"pi-lp1-barrel"}')::jsonb, v_var,
     v_barrel || '{"barrel_length_in":3.7}');
@@ -98,7 +102,7 @@ begin
       perform public.create_product(
         jsonb_build_object('brand','Platiso','name','PI Proof '||r.proof,'category',r.cat,'platforms',jsonb_build_array(r.plat),
                            'url','https://example.com/proof','slug','pi-proof-'||replace(r.proof,' ','-')),
-        v_var,
+        case r.cat when 'slide' then v_var_slide else v_var end,
         case r.cat when 'slide' then v_slide || jsonb_build_object('slide_length_in',r.len,'barrel_length_in',r.len)
                    else v_barrel || jsonb_build_object('barrel_length_in',r.len) end);
       raise exception 'proof %: a % % % in was saved', r.proof, r.plat, r.cat, r.len;

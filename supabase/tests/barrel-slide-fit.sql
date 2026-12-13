@@ -18,6 +18,9 @@
 --   fv-ported-slide  the C-Port shape   (ported_barrel, prt TRUE, thr FALSE, barrel included)
 --   fv-bull-slide    the Bull Set shape (ported_barrel, bore bull, barrel included)
 
+-- (Slide variants carry "optic_cut":"none": since 20261213120000 a slide
+-- variant with no cut is refused.)
+
 begin;
 
 do $$
@@ -29,19 +32,19 @@ begin
   -- length and comp style must change together.
   perform public.create_product(
     '{"brand":"Fitview","name":"FV Comp Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-comp-slide","slug":"fv-comp-slide"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/1.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/1.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":true,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":false}'::jsonb);
   perform public.create_product(
     '{"brand":"Fitview","name":"FV Open Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-open-slide","slug":"fv-open-slide"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/2.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/2.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.1,"barrel_length_in":3.1,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365 Recoil Spring Assembly"}'::jsonb);
   perform public.create_product(
     '{"brand":"Fitview","name":"FV Ported Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-ported-slide","slug":"fv-ported-slide"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/3.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/3.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":true,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":false}'::jsonb);
   perform public.create_product(
     '{"brand":"Fitview","name":"FV Bull Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-bull-slide","slug":"fv-bull-slide"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/4.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/4.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":true,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":false}'::jsonb);
 
   -- the ported facts, trio together so the #251 CHECKs judge a complete row
@@ -88,7 +91,7 @@ do $$
 begin
   perform public.create_product(
     '{"brand":"Fitview","name":"FV LCI Slide","category":"slide","platforms":["p365"],"url":"https://example.com/fv-lci-slide","slug":"fv-lci-slide"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/10.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/10.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.1,"barrel_length_in":3.1,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365 Recoil Spring Assembly","has_lci":true}'::jsonb);
   perform public.create_product(
     '{"brand":"Fitview","name":"FV LCI Barrel 31","category":"barrel","platforms":["p365"],"url":"https://example.com/fv-lci-31","slug":"fv-lci-31"}'::jsonb,

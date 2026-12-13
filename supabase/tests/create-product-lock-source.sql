@@ -15,6 +15,9 @@
 -- is <NULL>, expected the barrel's url" — before
 -- 20261117030000_create_product_lock_source.sql existed.
 
+-- (Slide variants carry "optic_cut":"none": since 20261213120000 a slide
+-- variant with no cut is refused.)
+
 begin;
 
 do $$
@@ -24,7 +27,7 @@ begin
   -- a slide to lock onto (no fits of its own)
   perform public.create_product(
     '{"brand":"Locktest","name":"Lock Test Slide A","category":"slide","platforms":["p365"],"url":"https://example.com/slide-a","slug":"lock-test-slide-a"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/a.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/a.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb);
 
   -- ── direction 1: a new BARREL locks onto the slide (p_fits.slides),
@@ -54,7 +57,7 @@ begin
   --    nothing typed → provenance still comes from the BARREL's row ──
   perform public.create_product(
     '{"brand":"Locktest","name":"Lock Test Slide C","category":"slide","platforms":["p365"],"url":"https://example.com/slide-c","slug":"lock-test-slide-c"}'::jsonb,
-    '[{"color":"Black","msrp":100,"image_url":"https://example.com/c.jpg","is_default":true}]'::jsonb,
+    '[{"color":"Black","msrp":100,"image_url":"https://example.com/c.jpg","is_default":true,"optic_cut":"none"}]'::jsonb,
     '{"slide_length_in":3.7,"barrel_length_in":3.7,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"required_spring_weight":"P365XL/X-MACRO Recoil Spring Assembly","threaded_barrel_ok":true}'::jsonb,
     '{"barrels":["lock-test-barrel-b"]}'::jsonb);
 

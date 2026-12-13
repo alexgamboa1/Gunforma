@@ -6,6 +6,14 @@
 //   "display_name (value)", 'none' included; the identity mirror still reads
 //   'none' as blank, and a variant saved with a cut matches a new row with
 //   the same cut in ?product= add-variant mode (the duplicate rule);
+// - and it is REQUIRED (2026-12-13): it opens on "Choose…" with nothing
+//   pre-selected, a blank row is marked red and named ("Variant 2 (Black):
+//   choose an optic cut, or None if the slide is not milled."), and Check and
+//   Save do not run while any slide row is blank — in new-part and
+//   ?product= add-variant mode alike. 'none' is accepted; every optic_cuts
+//   row is selectable; no other category gains a required option. Existing
+//   variants in add-variant mode show their saved cut by name, or "not set".
+//   The server half (create_variants_for_product) is supabase/tests/slide-optic-cut.sql;
 // - the recoil-spring label (slide_specs.required_spring_weight, held to one
 //   string per platform + slide length by guard 6 of check-fitment-data.mjs)
 //   locks to the existing label, defaults to SIG's part name for a P320
@@ -21,7 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'gunforma-admin-part.html'), 'utf8');
 
 function liftBlock(kind, name) {
-  const at = SRC.indexOf('\n' + kind + ' ' + name + (kind === 'function' ? '(' : ' = '));
+  const at = SRC.indexOf('\n' + kind + ' ' + name + (kind.endsWith('function') ? '(' : ' = '));
   assert.ok(at !== -1, kind + ' ' + name + ' not found in gunforma-admin-part.html');
   let i = SRC.indexOf('{', at), depth = 0;
   for (; i < SRC.length; i++) {
@@ -36,6 +44,17 @@ const lifted = [
   liftBlock('const', 'SPRING_DEFAULTS'),
   'const IDENTITY_COLS = ' + SRC.match(/\nconst IDENTITY_COLS = (\[[\s\S]*?\]);/)[1] + ';',
   liftBlock('function', 'blank'),
+  liftBlock('function', 'isHttpUrl'),
+  liftBlock('function', 'galleryUrls'),
+  liftBlock('function', 'linkComplete'),
+  liftBlock('function', 'variantsPayload'),
+  liftBlock('function', 'requiredOptionMessage'),
+  liftBlock('function', 'requiredOptionProblems'),
+  liftBlock('function', 'refreshRequiredMarks'),
+  liftBlock('function', 'saveReady'),
+  liftBlock('function', 'existingOptsHtml'),
+  liftBlock('async function', 'runCheck'),
+  liftBlock('async function', 'runSave'),
   liftBlock('function', 'esc'),
   liftBlock('function', 'input'),
   liftBlock('function', 'chosenPlatforms'),
@@ -63,30 +82,56 @@ const P365_ROWS = [
   { platform_id: P365, slide_length_in: 4.3, required_spring_weight: 'P365-FUSE Recoil Spring Assembly' },
 ];
 
-function page({ platform = P320, len = '', springRows = P365_ROWS } = {}) {
+function page({ platform = P320, len = '', springRows = P365_ROWS, category = 'slide', target = null } = {}) {
+  const rpc = [];
+  const marks = {};   // what refreshRequiredMarks() painted, by data-vo key
   const scope = {
     L: {
       platforms: [{ id: P365, slug: 'p365', name: 'SIG P365' }, { id: P320, slug: 'p320', name: 'SIG P320' }],
       optic_cuts: OPTIC_CUTS, springRows,
     },
-    S: { platforms: new Set(platform ? [platform] : []), category: 'slide', specs: len === '' ? {} : { slide_length_in: len },
-         variants: [], target: null, defaultUid: 1 },
-    axisLabel: (cat, k) => k,
+    S: { platforms: new Set(platform ? [platform] : []), category, specs: len === '' ? {} : { slide_length_in: len },
+         variants: [], target, defaultUid: 1, product: { slugTouched: true }, check: null, busy: false },
+    axisLabel: (cat, k) => ({ optic_cut: 'Optic cut' }[k] || k),
+    bodyBlocker: () => null,
+    renderPanel: () => {}, renderResult: () => {},
+    window: { confirm: () => true },
+    // runCheck/runSave only need what the RPC is asked; the real payload()
+    // reads the whole form, so the variants half stands in for it here
+    payload: () => ({ p_variants: scope.variantsPayloadRef() }),
+    sb: { rpc: async (fn, body) => { rpc.push({ fn, body }); return { data: null, error: { code: 'P0DRY', details: '{"approved":true}' } }; } },
+    document: { querySelector: (sel) => {
+      const k = (sel.match(/data-vo="([^"]+)"/) || [])[1];
+      return { classList: { toggle: (c, on) => { marks[k] = on; } } };
+    } },
+    $: () => null,
     BARREL_TYPES: [], COMP_STYLE_CHOICES: [], SIGHT_CHOICES: {}, MAG_CHOICES: {},
     lengthsFor: () => [],
     colorOptions: () => '',
   };
+  scope.variantsPayloadRef = null;
   const names = Object.keys(scope);
-  return new Function(...names, lifted +
-    '\nreturn { OPTION_COLS, lookupOptions, variantHtml, identityOf, springLabelFor, syncSpringLabel, springFieldHtml, S, L };')(
+  const api = new Function(...names, lifted +
+    '\nreturn { OPTION_COLS, lookupOptions, variantHtml, identityOf, springLabelFor, syncSpringLabel, springFieldHtml,' +
+    ' variantsPayload, requiredOptionProblems, refreshRequiredMarks, saveReady, existingOptsHtml, runCheck, runSave, S, L };')(
     ...names.map((n) => scope[n]));
+  scope.variantsPayloadRef = api.variantsPayload;
+  return Object.assign(api, { rpc, marks });
 }
+// a variant row as the page builds it (newVariant), with a photo and an MSRP
+let uidSeq = 0;
+function row(color, cut) {
+  return { uid: ++uidSeq, color, finish: '', sku: '', upc: '', msrp: '100', image_url: 'https://example.com/a.jpg', gallery: '',
+           opts: cut === undefined ? {} : { optic_cut: cut }, links: [], photo: 'ok', extras: {} };
+}
+const ALL_OK = { save: [{ ok: true }], approve: [], notes: [] };
 
 // ---------------------------------------------------------------- optic cut
 
 test('slide optic cut is a lookup over optic_cuts, every row, display_name (value)', () => {
   const p = page();
-  assert.deepEqual(p.OPTION_COLS.slide, [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts' }]);
+  assert.deepEqual(p.OPTION_COLS.slide, [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts', required: true,
+    missing: 'choose an optic cut, or None if the slide is not milled' }]);
   const opts = p.lookupOptions('optic_cuts');
   assert.deepEqual(opts.map((o) => o[0]), OPTIC_CUTS.map((c) => c.optic_cut));
   assert.ok(opts.some((o) => o[0] === 'none' && o[1] === 'No cut (un-milled) (none)'));
@@ -96,12 +141,93 @@ test('slide optic cut is a lookup over optic_cuts, every row, display_name (valu
 test('the variant row draws a select, not a free-text box, and keeps the chosen cut', () => {
   const p = page();
   const html = p.variantHtml({ uid: 7, opts: { optic_cut: 'sig-pro' }, links: [], color: 'Black', finish: '' }, 0, p.OPTION_COLS.slide);
-  assert.match(html, /<select class="field-select" data-vo="7\|optic_cut">/);
+  assert.match(html, /<select class="field-select" data-vo="7\|optic_cut">/, 'a chosen cut is not marked missing');
   assert.match(html, /<option value="sig-pro" selected>SIG PRO cut \(P320\) \(sig-pro\)<\/option>/);
   assert.doesNotMatch(html, /list="dl-v-optic_cut"/, 'no free-text datalist for the cut');
-  const none = p.variantHtml({ uid: 8, opts: {}, links: [], color: 'Black', finish: '' }, 0, p.OPTION_COLS.slide);
-  assert.match(none, /<option value="">—<\/option>/, 'unset is the blank option');
-  assert.doesNotMatch(none, / selected>/);
+  const unset = { uid: 8, opts: {}, links: [], color: 'Black', finish: '' };
+  p.S.variants = [unset];
+  const none = p.variantHtml(unset, 0, p.OPTION_COLS.slide);
+  assert.match(none, /<option value="">Choose…<\/option>/, 'unset is "Choose…", not a value');
+  assert.doesNotMatch(none, / selected>/, 'nothing pre-selected — not even none');
+  assert.match(none, /<select class="field-select missing" data-vo="8\|optic_cut">/, 'a blank cut is marked red');
+  assert.match(none, /Optic cut<span class="req">\*<\/span>/, 'the label says required');
+  assert.match(none, /Variant 1 \(Black\): choose an optic cut, or None if the slide is not milled\./);
+});
+
+// --------------------------------------------------- optic cut is required
+
+test('a blank slide row blocks Check and Save, and names the row', async () => {
+  const p = page();
+  p.S.variants = [row('Black', 'rmr'), row('Gold')];
+  assert.deepEqual(p.requiredOptionProblems(), ['Variant 2 (Gold): choose an optic cut, or None if the slide is not milled.']);
+  assert.equal(p.saveReady(ALL_OK), false, 'Check (and so Save) stays disabled');
+  await p.runCheck();
+  await p.runSave();
+  assert.equal(p.rpc.length, 0, 'neither Check nor Save reaches the database');
+  p.refreshRequiredMarks();
+  assert.equal(p.marks[p.S.variants[1].uid + '|optic_cut'], true, 'row 2 is painted red');
+  assert.equal(p.marks[p.S.variants[0].uid + '|optic_cut'], false, 'row 1 is not');
+  // a row with no colour yet is still named
+  p.S.variants = [row('', '')];
+  assert.deepEqual(p.requiredOptionProblems(), ['Variant 1 (no colour yet): choose an optic cut, or None if the slide is not milled.']);
+});
+
+test("'none' is accepted, chosen on purpose, and goes to the dry run as 'none'", async () => {
+  const p = page();
+  p.S.variants = [row('Black', 'none')];
+  assert.deepEqual(p.requiredOptionProblems(), []);
+  assert.equal(p.saveReady(ALL_OK), true);
+  await p.runCheck();
+  assert.equal(p.rpc.length, 1);
+  assert.equal(p.rpc[0].fn, 'create_product');
+  assert.equal(p.rpc[0].body.p_dry_run, true);
+  assert.equal(p.rpc[0].body.p_variants[0].optic_cut, 'none');
+  p.refreshRequiredMarks();
+  assert.equal(p.marks[p.S.variants[0].uid + '|optic_cut'], false);
+});
+
+test('every optic_cuts row is selectable and satisfies the rule', () => {
+  const p = page();
+  for (const { optic_cut, display_name } of OPTIC_CUTS) {
+    const v = row('Black', optic_cut);
+    p.S.variants = [v];
+    const html = p.variantHtml(v, 0, p.OPTION_COLS.slide);
+    assert.ok(html.includes('<option value="' + optic_cut + '" selected>' + display_name + ' (' + optic_cut + ')</option>'), optic_cut);
+    assert.doesNotMatch(html, /field-select missing/, optic_cut);
+    assert.deepEqual(p.requiredOptionProblems(), [], optic_cut);
+    assert.equal(p.variantsPayload()[0].optic_cut, optic_cut);
+  }
+});
+
+test('add-variant mode (?product=) holds new rows to the same rule; existing rows show their saved cut', async () => {
+  const target = { slug: 'norsso-reptile-ported-sub-compact-3-6-slide-p320', inherit: {}, variants: [] };
+  const p = page({ target });
+  p.S.variants = [row('FDE')];
+  assert.deepEqual(p.requiredOptionProblems(), ['New variant 1 (FDE): choose an optic cut, or None if the slide is not milled.']);
+  await p.runCheck();
+  assert.equal(p.rpc.length, 0);
+  p.S.variants[0].opts.optic_cut = 'rmr';
+  await p.runCheck();
+  assert.equal(p.rpc[0].fn, 'add_variants');
+  assert.equal(p.rpc[0].body.p_variants[0].optic_cut, 'rmr');
+  // the existing variants list: the saved cut by name, a blank one said plainly
+  assert.match(p.existingOptsHtml({ color: 'Black', optic_cut: 'rmr' }), /<b>Optic cut:<\/b> RMR \(rmr\)/);
+  assert.match(p.existingOptsHtml({ color: 'Black', optic_cut: null }), /<b>Optic cut:<\/b> <span class="bad-text">not set<\/span>/);
+});
+
+test('no other category gains a required option; a barrel with no cut is not blocked', async () => {
+  const p = page({ category: 'barrel' });
+  for (const [cat, cols] of Object.entries(p.OPTION_COLS)) {
+    if (cat === 'slide') continue;
+    assert.ok(cols.every((c) => !c.required), cat + ' has no required option');
+    assert.ok(cols.every((c) => c.key !== 'optic_cut'), cat + ' has no optic cut field');
+  }
+  p.S.variants = [row('Black')];
+  assert.deepEqual(p.requiredOptionProblems(), []);
+  assert.equal(p.saveReady(ALL_OK), true);
+  await p.runCheck();
+  assert.equal(p.rpc.length, 1);
+  assert.equal('optic_cut' in p.rpc[0].body.p_variants[0], false);
 });
 
 test("identity: 'none' still equals blank; a saved cut matches a new row with the same cut (add-variant duplicate rule)", () => {
