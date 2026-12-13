@@ -69,6 +69,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .field-label .req { color: #c0392b; margin-left: 2px; }
 .field-note { font-size: 11px; color: #888; line-height: 1.5; }
 .field-note.bad { color: #b03a2e; }
+.field-select.missing { border-color: #c0392b; box-shadow: 0 0 0 1px #c0392b; background: #fffafa; }
 .field-note.good { color: #1d6b43; }
 .bad-text { color: #b03a2e; }
 .good-text { color: #1d6b43; }
@@ -343,7 +344,12 @@ const OPTION_COLS = {
   // A strict dropdown from optic_cuts (display_name (value), 'none' included):
   // product_variants.optic_cut has an FK to it, so a typo used to be refused
   // only at Check, after the whole form was filled.
-  slide: [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts' }],
+  // REQUIRED (2026-12-13): a blank is never accepted, so "I don't know" cannot
+  // be saved — 'none' (un-milled) has to be picked on purpose. The page holds
+  // Check and Save until every row has one (requiredOptionProblems), and
+  // create_variants_for_product() refuses a blank slide cut server-side.
+  slide: [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts', required: true,
+            missing: 'choose an optic cut, or None if the slide is not milled' }],
   frame: [{ key: 'manual_safety_variant', label: 'Manual safety', bool: true }, { key: 'handedness', label: 'Handedness' }],
   mag_release: [{ key: 'handedness', label: 'Handedness' }],   // left / right versions exist; ambidextrous = leave blank
 };
@@ -714,11 +720,21 @@ function renderTargetMode() {
   loadTargetSuggestions().then(function () { if (!S.saved) renderVariants(); });
 }
 function existingOptsHtml(x) {
+  // a required option (a slide's Optic cut) is always shown: its saved value
+  // by its optic_cuts name, or "not set" in red for a row saved before the rule
+  const required = (OPTION_COLS[S.category] || []).filter(function (c) { return c.required; }).map(function (c) { return c.key; });
+  const nameOf = function (k, val) {
+    const col = (OPTION_COLS[S.category] || []).find(function (c) { return c.key === k && c.lookup; });
+    const hit = col && lookupOptions(col.lookup).find(function (o) { return o[0] === val; });
+    return hit ? hit[1] : val;
+  };
   return IDENTITY_COLS.filter(function (k) {
+    if (required.indexOf(k) !== -1) return true;
     if (k === 'manual_safety_variant') return x[k] === true;
     return !blank(x[k]);
   }).map(function (k) {
-    return '<b>' + esc(axisLabel(S.category, k)) + ':</b> ' + esc(k === 'manual_safety_variant' ? 'yes' : x[k]);
+    if (required.indexOf(k) !== -1 && blank(x[k])) return '<b>' + esc(axisLabel(S.category, k)) + ':</b> <span class="bad-text">not set</span>';
+    return '<b>' + esc(axisLabel(S.category, k)) + ':</b> ' + esc(k === 'manual_safety_variant' ? 'yes' : nameOf(k, x[k]));
   }).join(' · ');
 }
 function renderTarget() {
@@ -1331,6 +1347,7 @@ function renderVariants() {
     (S.target ? datalist('dl-v-finish', SUGGEST['target.finish']) : '');
   S.variants.forEach(function (v) { refreshPhoto(v); refreshExtras(v); });
   refreshLabels();
+  refreshRequiredMarks();
   annotateLinks();
 }
 function variantHtml(v, idx, cols) {
@@ -1343,8 +1360,13 @@ function variantHtml(v, idx, cols) {
         '<label><input type="radio" name="vo-' + u + '-' + c.key + '" data-vo="' + u + '|' + c.key + '" value="false"' + (val === 'false' ? ' checked' : '') + '> No</label></div></div>';
     }
     if (c.lookup) {
-      return '<div class="field"><div class="field-label">' + esc(c.label) + '</div><select class="field-select" data-vo="' + u + '|' + c.key + '"><option value="">—</option>' +
-        lookupOptions(c.lookup).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (val === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+      // a required option starts on "Choose…" (never a pre-selected value) and
+      // is marked red until one is picked; refreshRequiredMarks() keeps it so
+      const miss = c.required && blank(val);
+      return '<div class="field"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') + '</div>' +
+        '<select class="field-select' + (miss ? ' missing' : '') + '" data-vo="' + u + '|' + c.key + '"><option value="">' + (c.required ? 'Choose…' : '—') + '</option>' +
+        lookupOptions(c.lookup).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (val === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+        (c.required ? '<div class="field-note bad" id="vreq-' + u + '-' + c.key + '">' + (miss ? esc(requiredOptionMessage(v, c)) : '') + '</div>' : '') + '</div>';
     }
     return '<div class="field"><div class="field-label">' + esc(c.label) + '</div>' + input('data-vo="' + u + '|' + c.key + '" list="dl-v-' + c.key + '" autocomplete="off"', val) + '</div>';
   }).join('');
@@ -1380,6 +1402,34 @@ function variantHtml(v, idx, cols) {
   '</div>';
 }
 function variantByUid(u) { return S.variants.find(function (v) { return v.uid === Number(u); }); }
+
+// Required variant options (today only a slide's Optic cut). One sentence per
+// blank, naming the row the admin sees: "Variant 2 (Black): choose an optic
+// cut, or None if the slide is not milled." The same rule is enforced by
+// create_variants_for_product(); this only says so before Check.
+function requiredOptionMessage(v, c) {
+  const i = S.variants.indexOf(v);
+  return (S.target ? 'New variant ' : 'Variant ') + (i + 1) + ' (' + (v.color || 'no colour yet') + '): ' + c.missing + '.';
+}
+function requiredOptionProblems() {
+  const cols = (OPTION_COLS[S.category] || []).filter(function (c) { return c.required; });
+  const out = [];
+  S.variants.forEach(function (v) {
+    cols.forEach(function (c) { if (blank(v.opts[c.key])) out.push(requiredOptionMessage(v, c)); });
+  });
+  return out;
+}
+function refreshRequiredMarks() {
+  (OPTION_COLS[S.category] || []).filter(function (c) { return c.required; }).forEach(function (c) {
+    S.variants.forEach(function (v) {
+      const sel = document.querySelector('[data-vo="' + v.uid + '|' + c.key + '"]');
+      const note = $('vreq-' + v.uid + '-' + c.key);
+      const miss = blank(v.opts[c.key]);
+      if (sel) sel.classList.toggle('missing', miss);
+      if (note) note.textContent = miss ? requiredOptionMessage(v, c) : '';
+    });
+  });
+}
 
 // Photos are pasted URLs. A preview loads beside the field; one that fails
 // to load is flagged and counts as "no photo" — it is not sent at all.
@@ -1567,6 +1617,7 @@ function progress() {
   if (block) return { save: save, approve: approve, notes: notes };
   if (S.target) {
     add(save, S.variants.every(function (v) { return !!v.color; }), 'Every new variant has a colour');
+    requiredOptionProblems().forEach(function (m) { add(save, false, m); });
     add(save, S.variants.every(function (v) { return v.photo === 'ok'; }), 'Every new variant: photo that loads');
     add(save, S.variants.every(function (v) { return !blank(v.msrp) && Number(v.msrp) >= 0; }), 'Every new variant: MSRP');
     const tids = S.variants.map(variantIdentity);
@@ -1615,6 +1666,7 @@ function progress() {
 
   const dv = S.variants.find(function (v) { return v.uid === S.defaultUid; });
   add(save, S.variants.every(function (v) { return !!v.color; }), 'Every variant has a colour');
+  requiredOptionProblems().forEach(function (m) { add(save, false, m); });
   add(save, dv && dv.photo === 'ok', 'Default variant: photo that loads');
   add(save, dv && !blank(dv.msrp) && Number(dv.msrp) >= 0, 'Default variant: MSRP');
   const ids = S.variants.map(variantIdentity);
@@ -1657,7 +1709,7 @@ function progress() {
   if (chosenPlatforms().some(function (x) { return !x.is_live; })) notes.push('A chosen platform is not live yet. The part saves and appears when it launches.');
   return { save: save, approve: approve, notes: notes };
 }
-function saveReady(pr) { return pr.save.every(function (i) { return i.ok; }) && !bodyBlocker(); }
+function saveReady(pr) { return pr.save.every(function (i) { return i.ok; }) && !bodyBlocker() && !requiredOptionProblems().length; }
 
 // Required fields left blank whose column has a database default: the
 // server would store the default and call the part approved. PR 1's ruling
@@ -1740,6 +1792,7 @@ function currentSig() {
 // result JSON in error.details. Branch on error.code, never on the HTTP
 // status: the status says nothing about whether the dry run worked.
 async function runCheck() {
+  if (requiredOptionProblems().length) { refreshRequiredMarks(); renderPanel(); return; }
   const body = payload();
   const sig = JSON.stringify(body);
   S.busy = 'check'; renderPanel();
@@ -1796,6 +1849,7 @@ async function buildPartMoved() {
   return null;
 }
 async function runSave() {
+  if (requiredOptionProblems().length) { refreshRequiredMarks(); renderPanel(); return; }
   const body = payload();
   const sig = JSON.stringify(body);
   if (!S.check || !S.check.ok || S.check.sig !== sig) { renderPanel(); return; }
@@ -2006,6 +2060,7 @@ function afterChange() {
   if (S.saved) return;
   renderPanel();
   annotateLinks();
+  refreshRequiredMarks();
   if (S.check && S.check.sig !== currentSig()) {
     // the result on screen no longer describes the form
     const el = $('sec-result');

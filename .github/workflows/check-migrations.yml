@@ -150,6 +150,14 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/finish-families.sql
 
+      # A slide variant names its optic cut: a blank refused by create_product()
+      # and add_variants(), by row; 'none' and a real cut saved; a barrel with
+      # no cut unaffected; an old NULL cut and a new 'none' still duplicates.
+      - name: a slide variant must name its optic cut
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/slide-optic-cut.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.
