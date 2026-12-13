@@ -1742,6 +1742,7 @@ Registered today:
 | `scripts/check-real-builders.mjs` | a real builder's handle or email in a test, fixture, page, doc or comment of this PUBLIC repo — #311 and #312 shipped a real builder's handle, first name, Instagram URL and build name as "fake" test data. The list is kept OUTSIDE the repo (`GUNFORMA_REAL_BUILDERS`, `GUNFORMA_REAL_BUILDERS_FILE`, or `~/.config/gunforma/real-builders.txt`), because the list is the data being kept out; with none present (CI, Netlify) it prints "skipped" and passes, and a list file tracked by git fails it. Whole-token, case-insensitive, `_`/`.` swapped for handles; binaries skipped (check screenshots by eye); `field-notes/` (public builds credited on purpose) and applied migrations exempt. Test data uses obviously fake people: `test_builder_a`, `builder.a@example.com` |
 | `scripts/admin-part-platforms.test.mjs` | the add-a-part page letting an admin tick two platforms for a part that is not an optic or a light (a magwell, a comp, a slide), which `create_product()` would only refuse at Check; an optic or light losing its multi-platform checkboxes; a switch from Optic to another category silently dropping a ticked platform instead of blocking until one is left; or the gate's sentence drifting from the database's "only optics and lights cross" — runs the page's own `togglePlatform`, `renderWhat` and `bodyBlocker` |
 | `scripts/admin-part-slide.test.mjs` | a slide variant's "Optic cut" going back to a free-text box (a typo then refused only at Check, after the whole form), the dropdown missing an `optic_cuts` row or `none`, the identity mirror no longer reading `'none'` as blank, or a saved cut not matching a new row with the same cut in add-variant mode; the recoil-spring label (`slide_specs.required_spring_weight`, one string per platform + slide length — guard 6) typed freehand where slides of that platform + length already carry one, a P320 length with no slides not defaulting to SIG's part name, a platform switch leaving the old platform's label behind, a length switch not re-deriving it, another platform's label offered, or a disagreement silently picked; the Optic cut going optional again — a blank slide row not blocking Check and Save (in add-variant mode too), not marked red or not named by row, a value pre-selected, `none` refused, an `optic_cuts` row not selectable, another category gaining a required option, or an existing variant's saved cut not shown — runs the page's own `lookupOptions`, `variantHtml`, `identityOf`, `springLabelFor`, `syncSpringLabel`, `springFieldHtml`, `requiredOptionProblems`, `refreshRequiredMarks`, `saveReady`, `existingOptsHtml`, `runCheck` and `runSave` |
+| `scripts/admin-part-variant-retire.test.mjs` | the add-a-variant page's Retire / Restore / Delete writing anything but its one function (`retire_variant` / `restore_variant` / `delete_variant`) or writing a variant or link table directly; a write before Confirm, or Confirm enabled before the function's dry run passed; retiring the default without the new default in the same call (not preselected and named when only one other variant is live, a dry run before one is chosen), or a non-default retire sending one; Retire enabled on the only live variant; Delete enabled while `variant_references()` reports a blocker, or its reasons not shown; the delete dialog not saying how many photos go; retired variants not greyed with Restore; a refusal shown with its function prefix or not at all; a pre-migration page acting as if the functions existed; and the catalog, product page or Armory read (or `v_optic_slide_variant_fit`) no longer filtering `retired_at` — runs the page's own `existingRowHtml`, `vmWhyNot`, `vmCall`, `vmOpen`, `vmDryRun`, `vmConfirm`, `renderVModal` and `onClick` against a recording stub |
 | `scripts/armory-fit-p320.test.mjs` | `js/armory-fit.js`'s P320 rules judging wrong over production rows (`scripts/fixtures/p320-fit.json`) — a gun build's stock PRO cut not fitting exactly the 15 PRO-pocket optics (an RMR, RMSc or SIG-LOC optic tagged as fitting), a picked slide not judged by its variant's `optic_cut` (`none` → no optics and "No optic cut on this slide."; no cut recorded → the page's Data gap line), an FCU build with no slide given a verdict instead of "Pick a slide to see which optics fit."; a light not judged by the picked grip's `grip_rail_type` (picatinny → the distinct 1913 lights; none → none and "This grip module has no rail."; anything else → no verdict) or, with no grip, by the gun's own `light_compatibility` rows, a light shown twice, an FCU build with no grip given a verdict instead of "Pick a grip module to see which lights fit."; a P320 slide judged by anything but `slide_length_in >= housing_classes.min_slide_length_in` of the picked grip's class, else the stock class; a P320 build offering grips by anything but that rule (`gripOffered()`: a 3.9" slide → all four classes, 3.6" → XCompact only, FCU with no slide → all, a picked slide's length over the stock one) or the list disagreeing with the grip tags; or a P365 XMacro build's verdicts moving off the literals `main` gave before the P320 rules |
 | `scripts/armory-p320.test.mjs` | the P320 Armory through the pages' own scripts — the P320 tile opening on gunforma.com or staying shut off it (`isApexHost()` in `js/site-url.js`, the browser copy of `field-note.mjs`'s `isApex()`), the model step listing a P320 that is not in `P320_MODELS` or out of order, the P320 grip list not following the build's slide (`availableFor('frame')` → `gripOffered()`) or the P365 grip list changing, the P365 model step changing, optics and lights not crossing the platform filter on a P320 build (or anything else crossing, or crossing on the P365), a saved P320 build reopening without its optic or light, the `/l/` page (`js/armory-share.js`) judging a P320 gun or FCU build differently from the Armory, a P365 `/l/` page sending a P320 read, or `js/build-fit-line.js` reading or rendering anything for a P320 build |
 | `scripts/admin-field-notes.test.mjs` | the admin field-notes editor (`gunforma-admin-field-notes.html` + `netlify/functions/admin-field-notes.mjs`) overstepping — a request without an admin session (no token, a bad JWT, a signed-in non-admin, a profile that is not the JWT's own user) answered anything but 403, or sending any GitHub request first; a write to a path off the allowlist (`field-notes/<slug>.md`, the registry, `guides.html`) or to a branch that is not `admin-(edit\|publish\|new)/<slug>-<yyyymmdd-hhmm>` not refused before any request; any merge, any DELETE, any move of `main`, a PR not based on main; a save that is not ONE commit of the note + the registry, that writes with a FAIL in the text, without "What changed", or on the fixture, that bumps `updated` without "This is a full review", or that opens a second PR while one is open for the slug; publish/unpublish changing more than `draft` in the row (first publish: `published`/`updated` today + "First published.") or not adding/removing the index card; a pasted draft whose `registry-row` block is left in the file or whose row is not added with `draft: true`; writes without `GITHUB_FIELD_NOTES_TOKEN` not answering "GitHub token not set — see setup"; a registry edit that changes a byte outside its row, or another row (`verifyRegistryEdit` re-imports the file); the editor and `check-field-notes.mjs` not sharing ONE lint (`scripts/field-notes-lint.mjs` → one `VOICE_RULES`); the page without noindex, with an analytics tag, in the sitemap, with a `requireAdmin()` that differs from the other admin pages', a `confirm()` dialog, or an admin bar that does not link it — runs the handler against a mocked GitHub (an in-memory repo seeded from `main`'s real files) and a mocked Supabase Auth, asserting on the requests actually sent |
@@ -2227,14 +2228,77 @@ in the catalog?" links to it.
 - **A discontinued part is refused.** (`products` has no `retired_at`; it
   has `is_discontinued`.)
 
+### Retiring, restoring and deleting a variant (2026-12-13)
+
+The same page lists every variant of the part, retired ones greyed in their
+own group, each with its controls. It never writes a table: each button is
+ONE admin-only function in
+`supabase/migrations/20261213140000_variant_retire_restore_delete.sql`, the
+`add_variants()` pattern (SECURITY DEFINER, `is_admin() or
+is_trusted_backend()`, EXECUTE for authenticated + service_role, `p_dry_run`
+→ P0DRY, every refusal a sentence naming the variant). Every click opens one
+dialog naming the product and the variant (label, colour, optic cut, SKU,
+slug), runs the function's dry run, and enables Confirm only when that
+passes. Why it exists: on 2026-12-13 the Norsso Reptile C carried two Black
+variants (the original, cut NULL, and an `rmr` one added beside it) and
+nothing could take one away.
+
+- **Retire variant** (`retire_variant(id, new_default, dry_run)`) sets
+  `retired_at`; `trg_retire_links_with_variant` retires its live links with
+  the SAME timestamp. Refused on the only active variant. **Retiring the
+  default requires the new default in the same call** — a dropdown of the
+  other live variants, preselected and named when there is only one, the
+  demote written before the promote (`variants_one_default_per_product`).
+  A non-default retire refuses a new-default argument.
+- **Restore** (`restore_variant`) clears `retired_at`, refused when a live
+  sibling is identical under `variant_identity()`, so it can never recreate
+  a duplicate (a retired variant never blocks adding an identical one — the
+  duplicate rule reads live rows only). It re-activates **only the links
+  whose `retired_at` equals the variant's** — the ones retired with it — and
+  says how many links retired on their own stay retired. A restored variant
+  is never the default.
+- **Delete permanently** (`delete_variant`) is the quiet control, enabled
+  only when `variant_delete_blockers()` is empty: no `affiliate_links` row
+  (retired ones too — `ON DELETE RESTRICT`), no `price_history` through them,
+  no `variantId` in `builds` / `guides` / `gun_guides.parts_snapshot` (jsonb,
+  no FK — searched as text), not the only variant, not the only active one,
+  not the active default. Disabled, the button carries those reasons
+  verbatim ("has 1 retailer link, is used by 2 builds"), read through
+  `variant_references(slug)`. `variant_images` cascade (the main photo is a
+  row too); the dialog says how many go.
+- **Audit:** `variant_changes` (action, variant identity copied in so a
+  delete keeps its record, `detail`, who via the existing
+  `photo_change_caller()`). RLS on, every API grant revoked, service_role
+  reads — `photo_changes`' privacy. Not `photo_changes` itself: its `field`
+  CHECK is about photos.
+- **What a retire hides.** Every public `product_variants` read filters
+  `retired_at` (catalog, product page and its fit / spring / similar
+  sections, Armory and its saved builds, both builder pickers, build pages
+  and cards, hubs, guides, field notes, profile favourites — audited
+  2026-12-13). The one gap was `v_optic_slide_variant_fit`, which joined
+  retired slide variants into field-note red-dot counts; the migration
+  joins live ones only. `v_product_pricing` still counts retired variants;
+  nothing reads it.
+- **`products.lowest_price` / `lowest_price_variant_id` are untouched**: no
+  function or script writes either (frozen bulk-load values; 171 and 18 of
+  314 products set on 2026-12-13). A retire leaves them; a delete nulls the
+  id by its FK. Nothing reads the id; `lowest_price` is shown only when a
+  part has no live option rows, which the last-variant guard prevents.
+- **`create_variant()`** (EXECUTE revoked from every API role) is still
+  CALLED — by `create_variants_for_product()`, as the per-variant writer
+  both `create_product()` and `add_variants()` run through. Left as it is.
+- `scripts/admin-part-variant-retire.test.mjs` runs the page's controls;
+  `supabase/tests/variant-retire.sql` runs every refusal and the clean
+  paths on the PR's replayed database.
+
 Logged for later, not built:
 
-- **Editing an existing part or variant** (photo, price, a spec fix) and
-  **retiring a variant**. This page only adds.
+- **Editing an existing part or variant** (photo, price, a spec fix). The
+  page adds, retires, restores and deletes; it does not edit.
 - **`sig-sauer-manual-safety-kit-p365` has two live variants identical on
   every option**: "Rose Gold", `…-matte-rose` (SKU 8901340) and
-  `…-rose-gold` (SKU 8901337). Left alone by ruling; they are for the edit
-  path. Until then nothing more can be added identical to either.
+  `…-rose-gold` (SKU 8901337). Left alone by ruling; one can now be retired
+  from its add-a-variant page.
 - `create_product()`'s "already exists" refusals still say "use
   create_variant"; the page's "Add a variant" link is the real answer.
 
