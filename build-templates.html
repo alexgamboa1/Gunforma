@@ -271,6 +271,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <script src="js/build-categories.js"></script>
 <script src="js/display-name.js"></script>
 <script src="js/variant-label.js"></script>
+<script src="js/live-variant.js"></script>
 <script src="js/variant-swatch.js"></script>
 <script src="js/maker-link.js"></script>
 <script src="js/option-price.js"></script>
@@ -422,11 +423,20 @@ async function loadPhotos(rows) {
 // photoless gets its own colour's swatch (loadouts-spec §9).
 function partMedia(p) {
   if (p.variantId) {
-    var v = VARIANTS_BY_ID[p.variantId];
-    return { url: v ? v.primary_image_url : (p.imageUrl || null), color: v ? v.color : p.variantColor };
+    var o = savedOption(p);
+    return { url: o.imageUrl, color: o.color };
   }
   var d = DEFAULT_VARIANT_BY_PRODUCT[p.refId];
   return { url: d ? d.primary_image_url : null, color: d ? d.color : null };
+}
+
+// A saved part's option — label, colour, photo, MSRP — from the live
+// variant while it is active, else the copy the guide saved
+// (js/live-variant.js, the rule every saved-part reader shares). A part
+// saved with no option (every curated guide) has nothing to resolve and
+// keeps its saved MSRP.
+function savedOption(p) {
+  return window.LiveVariant.resolve(p, VARIANTS_BY_ID);
 }
 
 // Photo when there is one (lazy, like a catalog card), swatch otherwise,
@@ -452,9 +462,10 @@ function partName(part) {
 
 function rowTotal(row) {
   var parts = row.parts_snapshot || [];
-  var priced = parts.filter(function (p) { return p.msrp != null && !isNaN(Number(p.msrp)); });
+  var msrps = parts.map(function (p) { return savedOption(p).msrp; });
+  var priced = msrps.filter(function (n) { return n != null; });
   if (!priced.length) return null;
-  var total = priced.reduce(function (s, p) { return s + Number(p.msrp); }, 0);
+  var total = priced.reduce(function (s, n) { return s + n; }, 0);
   return { total: total, floor: priced.length < parts.length };
 }
 
@@ -653,16 +664,17 @@ function detailHtml(row) {
 
 function detailRowHtml(p) {
   var name = partName(p);
+  var opt = savedOption(p);
   var href = (p.slug && p.category && window.productPath) ? window.productPath(p.category, p.slug) : null;
   return '<div class="gdetail-row" data-ref="' + escAttr(p.refId || '') + '">' +
     '<span class="gdetail-photo">' + partMediaHtml(p) + '</span>' +
     '<span class="gdetail-cat">' + esc(detailCatLabel(p.category)) + '</span>' +
     '<span class="gdetail-name">' + (href ? '<a href="' + escAttr(href) + '">' + esc(name) + '</a>' : esc(name)) +
-      (p.variantLabel ? ' <span class="gdetail-variant">· ' + esc(p.variantLabel) + '</span>' : '') +
+      (opt.label ? ' <span class="gdetail-variant">· ' + esc(opt.label) + '</span>' : '') +
       (p.refId && DISCONTINUED[p.refId] ? ' <span class="gdetail-disc">Discontinued</span>' : '') + '</span>' +
     // The saved number, labelled for what it is: a live retailer price may
     // sit right under it in the buy row (the option-price labelling rule).
-    '<span class="gdetail-price">' + (p.msrp != null ? money(Number(p.msrp)) + ' MSRP' : '') + '</span>' +
+    '<span class="gdetail-price">' + (opt.msrp != null ? money(opt.msrp) + ' MSRP' : '') + '</span>' +
   '</div>' +
   partBuyHtml(p);
 }

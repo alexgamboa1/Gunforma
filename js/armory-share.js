@@ -22,7 +22,7 @@
 // is never put in a URL.
 //
 // Depends on globals: sb, ArmoryFit, SlideFit, affiliate, buildPriceTotal,
-// displayProductName, categorySingular, productPath, variantLabel.
+// displayProductName, categorySingular, productPath, variantLabel, LiveVariant.
 // scripts/armory-share.test.mjs pins the Reddit format and the trust rules.
 (function (global) {
   'use strict';
@@ -128,15 +128,20 @@
     (row.parts_snapshot || []).forEach(function (p) {
       if (!p || !p.refId) return;
       var aff = global.affiliate.getFor(p.refId, p.variantId || null);
+      // The option and its MSRP: the live variant while it is active, the
+      // saved copy when it is retired or gone (js/live-variant.js).
+      var opt = global.LiveVariant
+        ? global.LiveVariant.resolve(p, global.affiliate.VARIANT_BY_ID)
+        : { label: p.variantLabel || '', msrp: p.msrp != null ? Number(p.msrp) : null };
       var price = null, shop = null;
       var offers = aff ? aff.listings.filter(function (l) {
         return !l.maker && l.price != null && !l.stale && l.in_stock !== false;
       }) : [];
       if (src === 'msrp') {
-        price = p.msrp != null ? Number(p.msrp) : null;
+        price = opt.msrp;
       } else if (src === 'low') {
         if (offers.length) { price = offers[0].price; shop = offers[0].partnerName; }
-        else price = p.msrp != null ? Number(p.msrp) : null;
+        else price = opt.msrp;
       } else {
         var hit = offers.filter(function (l) { return l.partnerName === src; })[0];
         if (hit) { price = hit.price; shop = hit.partnerName; }
@@ -144,7 +149,7 @@
       entries.push({ cat: p.category, row: {
         catLabel: global.categorySingular(p.category),
         name: global.displayProductName({ brand: p.brand || '', name: p.name || '' }),
-        option: p.variantLabel || '',
+        option: opt.label || '',
         href: p.slug ? SITE + global.productPath(p.category, p.slug) : null,
         price: price, shop: shop,
       } });

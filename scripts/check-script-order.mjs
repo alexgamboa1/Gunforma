@@ -142,6 +142,12 @@ const RULES = [
   // the Armory stay empty) or, in armory-fit, words a cut by its raw key.
   { global: 'OpticCuts', defines: 'js/optic-cuts.js', consumers: ['js/armory-fit.js'],
     pattern: /\bOpticCuts\s*\./ },
+  // What a saved part shows for its option (2026-12-14): the live variant
+  // while it is active, else the saved copy. The build page, Gun Guides and
+  // the Armory's export (js/armory-share.js) read it at render time; a
+  // missing tag throws there and the parts list or the export never draws.
+  { global: 'LiveVariant', defines: 'js/live-variant.js', consumers: ['js/armory-share.js'],
+    pattern: /\bLiveVariant\s*\./ },
 ];
 
 const html = (await readdir(ROOT)).filter((f) => f.endsWith('.html'));

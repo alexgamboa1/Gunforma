@@ -564,6 +564,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <script src="js/part-ids.js"></script>
 <!-- Before the render code: the part rows call window.variantLabel. -->
 <script src="js/variant-label.js"></script>
+<script src="js/live-variant.js"></script>
 <script src="js/variant-swatch.js"></script>
 <!-- The label and rel for a buy button to a part's own store, for parts with
      no partner listing. Mirrored by netlify/functions/_maker-link.mjs. -->
@@ -1480,40 +1481,15 @@ function partModelHtml(part) {
 // variantId is null for two legitimate reasons and both must render: an
 // off-catalog pending part has no product at all, and a build posted before
 // this shipped has no variantId on any row. Neither is an error.
+//
+// The rule itself is js/live-variant.js, shared with build-og.mjs (which
+// serves this page's parts list) and every other saved-part reader, so the
+// served HTML and this render cannot disagree. Live first: a corrected
+// label, spec, photo or MSRP reaches old builds. The fallback reads the
+// prefixed variantColor / variantFinish, NOT color / finish — `finish` on a
+// snapshot row is the Paint Job & Finish OBJECT from #86.
 function resolveVariant(part) {
-  var live = part.variantId ? VARIANT_BY_ID[part.variantId] : null;
-  if (live) {
-    return {
-      live: true,
-      id: live.id,
-      label: window.variantLabel(live),
-      // Live first, like the label: a corrected spec reaches old builds.
-      specs: window.variantSpecs(live),
-      imageUrl: live.primary_image_url || null,
-      msrp: live.msrp != null ? Number(live.msrp) : null,
-    };
-  }
-  // Snapshot fallback. The label is recomputed from the stored color/finish
-  // rather than trusting the stored label string, so a formula change reaches
-  // old rows too; the stored variantLabel is the last resort, for rows whose
-  // colour/finish we never captured.
-  // variantColor / variantFinish, NOT color / finish. `finish` on a snapshot
-  // row is already taken: it is the Paint Job & Finish OBJECT from #86
-  // ({shop, color, stipple}), which has its own nested `color`. Reusing
-  // either key would collide with a field the armory whitelist exists to
-  // protect, so the variant's two axes are prefixed.
-  var fromSnapshot = window.variantLabel({
-    variant_label: part.variantLabel, color: part.variantColor, finish: part.variantFinish,
-  });
-  return {
-    live: false,
-    id: part.variantId || null,
-    label: fromSnapshot || '',
-    // Composed at pick time and stored; only read when the live row is gone.
-    specs: part.variantSpecs || '',
-    imageUrl: part.imageUrl || null,
-    msrp: null,          // never stored in the snapshot; MSRP moves
-  };
+  return window.LiveVariant.resolve(part, VARIANT_BY_ID);
 }
 
 // Every live listing for ONE variant, cheapest-fresh first (the array is

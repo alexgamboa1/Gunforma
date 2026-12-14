@@ -508,6 +508,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
       ? '<script src="/js/category-map.js"></script>' +
         '<script src="/js/display-name.js"></script>' +
         '<script src="/js/variant-label.js"></script>' +
+        '<script src="/js/live-variant.js"></script>' +
         '<script src="/js/maker-link.js"></script>' +
         '<script src="/js/option-price.js"></script>' +
         '<script src="/js/affiliate.js"></script>' +
