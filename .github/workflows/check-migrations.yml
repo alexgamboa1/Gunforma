@@ -168,6 +168,16 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-retire.sql
 
+      # Several optic cuts per slide variant: the set and the primary column
+      # kept in step; a two-cut variant in the fit view once per cut; 'none'
+      # exclusive for every writer; a blank, unknown or disagreeing cut
+      # refused naming the row; the old one-cut key still works; the
+      # duplicate rule and restore compare the SET; anon reads, never writes.
+      - name: slide variants carry several optic cuts by the rules
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-optic-cuts.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.

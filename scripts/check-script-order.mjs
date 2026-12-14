@@ -135,6 +135,13 @@ const RULES = [
   // the sign-in page's script dies before it can route anyone anywhere.
   { global: 'SafeNext', defines: 'js/safe-next.js', consumers: [],
     pattern: /\bSafeNext\s*\.(?:check|fromLocation|withNext|ALLOWED_NEXT)\b/ },
+  // A slide variant's optic cuts and their names (2026-12-14): the admin
+  // form, the catalog's detail panel and the Armory read them through
+  // window.OpticCuts while loading; js/armory-fit.js names a multi-pattern
+  // slide's cut with it. A missing tag throws in the load (the catalog and
+  // the Armory stay empty) or, in armory-fit, words a cut by its raw key.
+  { global: 'OpticCuts', defines: 'js/optic-cuts.js', consumers: ['js/armory-fit.js'],
+    pattern: /\bOpticCuts\s*\./ },
 ];
 
 const html = (await readdir(ROOT)).filter((f) => f.endsWith('.html'));

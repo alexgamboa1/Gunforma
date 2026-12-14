@@ -21,7 +21,7 @@ const FX = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/p320-fit.json'),
 const sandbox = { console };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-for (const f of ['js/slide-fit.js', 'js/armory-fit.js']) {
+for (const f of ['js/slide-fit.js', 'js/optic-cuts.js', 'js/armory-fit.js']) {
   vm.runInContext(readFileSync(join(ROOT, f), 'utf8'), sandbox, { filename: f });
 }
 const AF = sandbox.ArmoryFit;
@@ -222,4 +222,71 @@ test('P365: an XMacro build reads exactly as before the P320 rules (literals fro
   // grips offered: the P320 rule never touches the P365 (its own filter decides)
   assert.equal(AF.gripOffered({ housing_class: 'fuse' }, c), true);
   assert.equal(AF.gripOffered({ housing_class: 'p365' }, Object.assign({}, c, { slide: AF.stockSlideRef(Object.assign({}, XMACRO, { slide_length_in: '3.1' })) })), true);
+});
+
+// ── several cuts per slide variant (2026-12-14) ────────────────────────────
+// A picked slide fits an optic when ANY of its cuts does, and the line names
+// the cut. The cut set comes from variant_optic_cuts (the variant's
+// optic_cuts array); before that table is read, [optic_cut].
+const CUT_NAMES = Object.fromEntries(FX.optic_cuts.map((c) => [c.optic_cut, c.display_name]));
+const FP_RMR = '7f029c2e-9551-4a2f-b9c3-81ce51e10a97', FP_DPP = '5557248a-ef8b-41c5-909c-a68798edcb61', FP_ACRO = 'b9fa0fd7-9b80-4e0c-9365-dd33313f3437';
+const MULTI = (cuts) => AF.slideRef({ id: 'ki-v1', brand: 'Killer Innovations' }, { slide_length_in: '3.9', barrel_length_in: '3.9' }, null,
+  { id: 'v1', optic_cut: cuts[0], optic_cuts: cuts });
+function multiCtx(slide) {
+  return Object.assign(ctx({ gun: 'p320-compact' }), { slide,
+    optics: { cutFootprints: CUT_FP, cutNames: CUT_NAMES, footprintName: (id) => ({ [FP_ACRO]: 'Aimpoint ACRO' })[id] || null } });
+}
+const verdict = (fp, c) => plain(AF.opticVerdict({ footprintId: fp }, c));
+
+test('several cuts: an RMR + DeltaPoint Pro slide fits an RMR optic and a DeltaPoint Pro optic, each naming its cut', () => {
+  const c = multiCtx(MULTI(['rmr', 'delta-point']));
+  assert.equal(FX.optics.filter((o) => o.footprint_id === FP_RMR).length > 0, true, 'the fixture has RMR-footprint optics');
+  assert.equal(FX.optics.filter((o) => o.footprint_id === FP_DPP).length > 0, true, 'and DeltaPoint Pro ones');
+  const rmr = verdict(FP_RMR, c), dpp = verdict(FP_DPP, c);
+  assert.deepEqual([rmr.key, rmr.label], ['flush', 'Fits via RMR cut']);
+  assert.deepEqual([dpp.key, dpp.label], ['flush', 'Fits via DeltaPoint Pro cut']);
+  // the order of the set does not change the answer
+  const c2 = multiCtx(MULTI(['delta-point', 'rmr']));
+  assert.equal(verdict(FP_RMR, c2).label, 'Fits via RMR cut');
+  assert.equal(verdict(FP_DPP, c2).label, 'Fits via DeltaPoint Pro cut');
+  // every fixture optic on either footprint fits; nothing else does
+  const fits = FX.optics.filter((o) => AF.opticVerdict({ footprintId: o.footprint_id }, c).key === 'flush');
+  assert.ok(fits.length > 0);
+  assert.ok(fits.every((o) => o.footprint_id === FP_RMR || o.footprint_id === FP_DPP));
+});
+
+test('several cuts: an optic matching neither cut is a clear no, naming both cuts', () => {
+  const c = multiCtx(MULTI(['rmr', 'delta-point']));
+  const no = verdict(FP_ACRO, c);
+  assert.equal(no.key, 'wont_fit');
+  assert.equal(no.reason, 'None of your slide’s cuts (RMR cut, DeltaPoint Pro cut) takes the Aimpoint ACRO footprint.');
+});
+
+test('several cuts: direct beats a plate, and a plate-only fit names its cut', () => {
+  // ki-multi takes the DeltaPoint Pro footprint by plate; delta-point directly
+  const both = multiCtx(MULTI(['ki-multi', 'delta-point']));
+  assert.equal(verdict(FP_DPP, both).label, 'Fits via DeltaPoint Pro cut');
+  const plate = multiCtx(MULTI(['ki-multi', 'rmrcc']));
+  assert.equal(verdict(FP_RMR, plate).label, 'Fits with adapter plate via Killer Innovations Multi-Optic cut');
+});
+
+test('one cut: unchanged wording; a SIG PRO name is never "cut cut"; the picked slide never borrows the gun\'s cuts', () => {
+  const one = multiCtx(MULTI(['rmr']));
+  assert.deepEqual([verdict(FP_RMR, one).key, verdict(FP_RMR, one).label], ['flush', 'Fits your slide’s cut']);
+  // the Compact's own sig-pro cut takes the DeltaPoint Pro; an RMR-only
+  // aftermarket slide on it does not (#327: the slide's own cut decides)
+  assert.equal(verdict(FP_DPP, one).key, 'wont_fit');
+  const pro = multiCtx(MULTI(['sig-pro', 'rmr']));
+  assert.equal(verdict(FP_DPP, pro).label, 'Fits via SIG PRO cut (P320)');
+  // the old shape — a variant read with optic_cut only — is one cut
+  const old = Object.assign(multiCtx(null), { slide: AF.slideRef({ id: 's' }, { slide_length_in: '3.9', barrel_length_in: '3.9' }, null, { optic_cut: 'rmr' }) });
+  assert.deepEqual(plain(old.slide.variantCuts), ['rmr']);
+});
+
+test('the live P320 slide variants read as their one cut after the backfill (fixture)', () => {
+  for (const v of FX.p320_slide_variants) {
+    const s = AF.slideRef({ id: v.product }, { slide_length_in: '3.9', barrel_length_in: '3.9' }, null, v);
+    assert.deepEqual(plain(s.variantCuts), [v.optic_cut], v.product);
+    assert.deepEqual(plain(s.variantCuts), v.optic_cuts, v.product);
+  }
 });

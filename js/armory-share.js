@@ -262,12 +262,27 @@
           : Promise.resolve({ data: [], error: null }),
       ]);
       for (var k = 0; k < extra.length; k++) { if (extra[k].error) return null; }
+      // A multi-pattern slide's cuts (variant_optic_cuts) and the cut names,
+      // read on their own: before the table exists either read fails and the
+      // slide is its one optic_cut, as before.
+      var cutReads = await Promise.all([
+        byCat.slide && byCat.slide.variantId
+          ? sb.from('variant_optic_cuts').select('variant_id, optic_cut, position').eq('variant_id', byCat.slide.variantId)
+          : Promise.resolve({ data: [], error: null }),
+        sb.from('optic_cuts').select('optic_cut, display_name'),
+      ]);
+      var OC = global.OpticCuts;
+      var setRows = cutReads[0].error ? [] : (cutReads[0].data || []);
+      data.cutNames = OC && !cutReads[1].error ? OC.vocab(cutReads[1].data || []) : null;
       data.housing = {};
       (extra[0].data || []).forEach(function (h) {
         data.housing[h.housing_class] = { min: h.min_slide_length_in == null ? null : Number(h.min_slide_length_in), name: h.display_name || null };
       });
       data.lightRows = extra[1].data || [];
       data.slideVariant = (extra[2].data || [])[0] || null;
+      if (data.slideVariant && setRows.length && OC) {
+        data.slideVariant = Object.assign({}, data.slideVariant, { optic_cuts: OC.indexRows(setRows)[data.slideVariant.id] || null });
+      }
     }
     // The optic chain: a stock slide's cut on either platform, and on the
     // P320 a picked slide's variant cut too.
@@ -289,7 +304,7 @@
       });
       var names = {};
       (opt[3].data || []).forEach(function (f) { names[f.id] = f.common_name || null; });
-      data.optics = { cutFootprints: cf, footprintName: function (id) { return names[id] || null; } };
+      data.optics = { cutFootprints: cf, cutNames: data.cutNames || null, footprintName: function (id) { return names[id] || null; } };
     }
     return data;
   }

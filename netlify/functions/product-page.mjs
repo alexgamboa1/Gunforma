@@ -71,6 +71,10 @@ import { pgRows as pgGet, unavailable } from './_pg.mjs';
 // The P365 slide-on-grip rule — js/slide-fit.js itself, read and evaluated,
 // never copied. See _slide-fit.mjs.
 import { loadSlideFit } from './_slide-fit.mjs';
+// A slide variant's optic cuts and their names — js/optic-cuts.js evaluated
+// on the server, the same file the catalog, the Armory and the admin form
+// load. See _optic-cuts.mjs.
+import { loadOpticCuts } from './_optic-cuts.mjs';
 // "Featured in Field Notes": derived from the article files themselves
 // (included_files), never a hand-kept list. See _field-note-features.mjs.
 import { featuredNotesFor } from './_field-note-features.mjs';
@@ -780,6 +784,105 @@ function fitsOnHtml(grid) {
     '<div class="fitguide-note">' + esc(FITS_ON_COMP_NOTE) + '</div>';
 }
 
+// ── Optic cuts (2026-12-14, several cuts per slide variant) ────────────────
+// A slide page lists its cut(s) and the red dots that fit under each cut; an
+// optic page lists the slides that carry a cut it fits. Both read
+// v_optic_slide_variant_fit, which since 20261214120000_variant_optic_cuts
+// has one row per (optic, slide variant, CUT) — before that migration it is
+// one row per variant's one cut, and everything below reads the same. The
+// variant's cut set is a tolerant side read of variant_optic_cuts; when it
+// fails (the table not there yet) each variant is its one optic_cut.
+// Listed parts are approved and not discontinued; per cut, direct beats a
+// plate. state is x-optic-cuts: n/a | no-rule | none | slide:<cuts>;fits:<n>
+// | optic:slides:<n>, with ;column when the set read fell back.
+const OPTIC_PART_COLS = 'id,slug,name,category,is_discontinued,is_approved,manufacturers!products_brand_id_fkey(name)';
+async function opticCutPartsById(ids) {
+  if (!ids.length) return {};
+  const rows = await pgGet('products?id=in.(' + ids.join(',') + ')&is_discontinued=is.false&select=' + encodeURIComponent(OPTIC_PART_COLS));
+  const out = {};
+  for (const p of rows) {
+    if (p.is_approved !== true || p.is_discontinued) continue;   // a missing field is not approval
+    out[p.id] = { href: '/parts/' + ((CATEGORY_META[p.category] || [])[0] || p.category) + '/' + p.slug,
+                  name: displayProductName({ name: p.name, brand: (p.manufacturers || {}).name }) };
+  }
+  return out;
+}
+async function fetchOpticCutSection(product) {
+  if (product.category !== 'slide' && product.category !== 'optic') return { state: 'n/a', sec: null };
+  const OC = await loadOpticCuts();
+  if (!OC) return { state: 'no-rule', sec: null };
+  let names = {};
+  try { names = OC.vocab(await pgGet('optic_cuts?select=optic_cut,display_name')); } catch (e) { /* raw keys */ }
+
+  if (product.category === 'slide') {
+    const variants = product.product_variants || [];
+    let index = null, source = 'set';
+    try {
+      index = variants.length
+        ? OC.indexRows(await pgGet('variant_optic_cuts?variant_id=in.(' + variants.map((v) => v.id).join(',') + ')&select=variant_id,optic_cut,position'))
+        : {};
+    } catch (e) { index = null; source = 'column'; }
+    const perVariant = variants.map((v) => ({ label: variantLabel(v) || v.color || '', cuts: OC.cutsOf(v, index) }))
+      .filter((x) => x.cuts.length);
+    if (!perVariant.length) return { state: 'none', sec: null };
+    const order = [];
+    perVariant.forEach((x) => x.cuts.forEach((c) => { if (order.indexOf(c) === -1) order.push(c); }));
+    const fits = await pgGet('v_optic_slide_variant_fit?slide_product_id=eq.' + product.id +
+      '&select=optic_product_id,optic_cut,mount_method,uses_optic_adapter');
+    const groups = OC.groupFits(fits, 'optic_product_id', order);
+    const parts = await opticCutPartsById([...new Set(fits.map((r) => r.optic_product_id))]);
+    const shown = groups.map((g) => ({ cut: g.cut, items: g.items.filter((i) => parts[i.id]).map((i) => Object.assign({ how: i.how }, parts[i.id])) }));
+    const sets = new Set(perVariant.map((x) => x.cuts.slice().sort().join('+')));
+    const n = new Set(shown.flatMap((g) => g.items.map((i) => i.href))).size;
+    return {
+      state: 'slide:' + order.join('+') + ';fits:' + n + (source === 'column' ? ';column' : ''),
+      sec: { kind: 'slide', OC, names, order, variants: sets.size > 1 ? perVariant : null, groups: shown },
+    };
+  }
+
+  const fits = await pgGet('v_optic_slide_variant_fit?optic_product_id=eq.' + product.id +
+    '&select=slide_product_id,optic_cut,mount_method,uses_optic_adapter');
+  const groups = OC.groupFits(fits, 'slide_product_id', null);
+  const parts = await opticCutPartsById([...new Set(fits.map((r) => r.slide_product_id))]);
+  const shown = groups.map((g) => ({ cut: g.cut, items: g.items.filter((i) => parts[i.id]).map((i) => Object.assign({ how: i.how }, parts[i.id])) }))
+    .filter((g) => g.items.length)
+    // a cut the optic mounts on directly before one that needs a plate
+    .sort((a, b) => (a.items.some((i) => i.how === 'direct') ? 0 : 1) - (b.items.some((i) => i.how === 'direct') ? 0 : 1));
+  const n = new Set(shown.flatMap((g) => g.items.map((i) => i.href))).size;
+  return { state: 'optic:slides:' + n, sec: n ? { kind: 'optic', OC, names, groups: shown } : null };
+}
+
+function opticCutItemsHtml(items) {
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const direct = items.filter((i) => i.how === 'direct').sort(byName);
+  const plate = items.filter((i) => i.how !== 'direct').sort(byName);
+  const li = (i, note) => '<li class="fit-row"><span><a href="' + esc(i.href) + '">' + esc(i.name) + '</a>' +
+    (note ? '<span class="fit-note">' + note + '</span>' : '') + '</span></li>';
+  return '<ul class="fit-list">' + direct.map((i) => li(i, null)).join('') +
+    plate.map((i) => li(i, 'With adapter plate')).join('') + '</ul>';
+}
+
+function opticCutsHtml(sec) {
+  if (!sec) return '';
+  const OC = sec.OC, names = sec.names;
+  if (sec.kind === 'slide') {
+    const real = sec.order.filter((c) => c !== 'none');
+    const head = '<div class="section-title">' + (real.length > 1 ? 'Optic cuts' : 'Optic cut') + '</div>' +
+      (sec.variants
+        ? '<ul class="cut-list">' + sec.variants.map((v) => '<li><span class="cut-variant">' + esc(v.label) + '</span> ' +
+            esc(OC.listLabel(v.cuts, names)) + '</li>').join('') + '</ul>'
+        : '<div class="cut-line">' + esc(real.length ? OC.listLabel(sec.order, names) : OC.label('none', names)) + '</div>');
+    const withItems = sec.groups.filter((g) => g.items.length);
+    if (!withItems.length) return head;
+    return head + '<div class="section-title">Red dots that fit this slide</div>' +
+      withItems.map((g) => '<div class="fit-group">' + esc(OC.cutPhrase(g.cut, names)) + '</div>' + opticCutItemsHtml(g.items)).join('') +
+      '<div class="fitguide-note">Matched on each cut&rsquo;s footprints; a slide with several cuts takes an optic that fits any of them.</div>';
+  }
+  return '<div class="section-title">Slides with a cut this optic fits</div>' +
+    sec.groups.map((g) => '<div class="fit-group">' + esc(OC.cutPhrase(g.cut, names)) + '</div>' + opticCutItemsHtml(g.items)).join('') +
+    '<div class="fitguide-note">Aftermarket slides, by the cut the maker mills. A factory slide&rsquo;s cut is on its model&rsquo;s page.</div>';
+}
+
 // Stale prices are excluded from a "from" price, and in-stock listings win
 // when there are any — the rule the headline price line uses, shared so a
 // row on another page can never quote a number this page would not.
@@ -1186,7 +1289,7 @@ function discontinuedHtml(disc) {
   return '';
 }
 
-function renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn, disc, compSec, fieldNotes }) {
+function renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn, disc, compSec, fieldNotes, opticCuts }) {
   const brand = product.manufacturers || {};
   const variants = product.product_variants || [];
   const discontinued = product.is_discontinued === true;
@@ -1518,6 +1621,10 @@ BUY_BTN_CSS +
 '.fit-lock { font-size: 13px; color: #8a4b00; background: #fff6e8; border: 0.5px solid #f0d3a6; border-radius: 6px; padding: 8px 11px; margin: 0 0 8px; }' +
 '.fit-group { font-size: 12px; font-weight: 700; color: #333; margin: 12px 0 4px; }' +
 '.fit-list { list-style: none; margin: 0; padding: 0; }' +
+'.cut-line { font-size: 14px; margin: 2px 0 8px; }' +
+'.cut-list { list-style: none; margin: 2px 0 8px; padding: 0; font-size: 14px; }' +
+'.cut-list li { padding: 2px 0; }' +
+'.cut-variant { font-weight: 600; }' +
 '.fit-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 0.5px solid #ececec; font-size: 13px; }' +
 '.fit-row a { color: #1a1a1a; text-decoration: none; font-weight: 600; } .fit-row a:hover { color: #1d6fb8; }' +
 '.fit-price { color: #555; white-space: nowrap; }' +
@@ -1689,6 +1796,7 @@ BUY_BTN_CSS +
     // What fits this part, after the buy rows so a long list never pushes
     // them down. Nothing renders when nothing is listed.
     fitsOnHtml(fitsOn) +
+    opticCutsHtml(opticCuts) +
     fitHtml +
     fieldNotesHtml +
     buildsHtml +
@@ -1859,7 +1967,19 @@ export default async (req) => {
     fieldNotesState = 'failed';
   }
 
-  const html = renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn: fitsOn.grid, disc, compSec, fieldNotes });
+  // A slide's optic cuts and the red dots under each; an optic's slides.
+  // Non-fatal like the reads above; x-optic-cuts says what rendered.
+  let opticCuts = { state: 'n/a', sec: null };
+  if (!product.is_discontinued) {
+    try {
+      opticCuts = await fetchOpticCutSection(product);
+    } catch (err) {
+      console.error('[product-page] optic-cut section failed', err);
+      opticCuts = { state: 'failed', sec: null };
+    }
+  }
+
+  const html = renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn: fitsOn.grid, disc, compSec, fieldNotes, opticCuts: opticCuts.sec });
   return new Response(html, {
     status: 200,
     headers: {
@@ -1869,6 +1989,7 @@ export default async (req) => {
       'x-comp-label': compSec.state,
       'x-springs': compSec.springs ? 'listed:' + compSec.springs.items.length : 'n/a',
       'x-fits-on': fitsOn.state,
+      'x-optic-cuts': opticCuts.state,
       'x-discontinued': disc.state,
       'x-field-notes': fieldNotesState,
       // Durable, shared across every edge node — see _cache.mjs for the

@@ -1,5 +1,5 @@
 {
- "captured": "2026-11-25",
+ "captured": "2026-12-14",
  "source": "v_slide_frame_fit?fits=is.true, grip approved and not discontinued (public key)",
  "fits": {
   "arc-division-reactor-365f-p365-fuse": {
@@ -68,6 +68,7 @@
    "p365xl": "Flush fit.",
    "xmacro-sub": "Flush fit."
   },
+  "killer-innovations-v1-p320c-3-9-slide-p320": {},
   "killer-innovations-velo-v1-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
@@ -198,6 +199,8 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-reptile-c-compact-3-9-slide-p320": {},
+  "norsso-reptile-c-sub-compact-3-6-slide-p320": {},
   "norsso-reptile-cport-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
@@ -273,12 +276,14 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-reptile-ported-sub-compact-3-6-slide-p320": {},
   "norsso-spec-ops-bull-barrel-ported-set-p365-xl": {
    "p365": "Slide overhangs the grip. Intentional and fine.",
    "p365xl": "Slide overhangs the grip. Intentional and fine.",
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-spec-ops-compact-3-9-slide-p320": {},
   "norsso-spec-ops-cport-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
@@ -307,6 +312,7 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "shalotek-p320c-ic-sentinel-3-6-slide-p320": {},
   "sig-sauer-p365-xl-spectre-comp-slide": {
    "p365": "Slide overhangs the grip. Intentional and fine.",
    "p365xl": "Slide overhangs the grip. Intentional and fine.",

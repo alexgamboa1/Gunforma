@@ -62,8 +62,11 @@
 //     integrated, threadedOk, portStyle, productId, brand, cuts }
 //   cuts: the gun's gun_optic_cuts rows on a STOCK slide; null on a picked
 //   slide (aftermarket slides have no cut in the data yet — the stated gap).
-//   variantCut: the picked slide variant's product_variants.optic_cut, or
-//   null when none is recorded. Read by the P320 optic rule only; the P365
+//   variantCut: the picked slide variant's primary cut (product_variants.
+//   optic_cut), or null when none is recorded.
+//   variantCuts: ALL its cuts (variant_optic_cuts, 2026-12-14; a multi-pattern
+//   slide carries several), primary first — [variantCut] when only the
+//   column was read, [] when none. Read by the P320 optic rule only; the P365
 //   rule keeps the "Data gap" behaviour for every aftermarket slide.
 (function (global) {
   'use strict';
@@ -89,6 +92,19 @@
   var LCI_REASON_SLIDE = 'This slide has a loaded chamber indicator lever, and your barrel has no LCI cut. It won’t go into battery until the lever is removed.';
   var isThreadedType = function (t) { return t === 'threaded' || t === 'threaded-and-ported'; };
 
+  // A variant's cuts through js/optic-cuts.js when the page loaded it (the
+  // ONE reader); its one optic_cut otherwise.
+  function variantCutsOf(variant) {
+    if (!variant) return [];
+    if (global.OpticCuts) return global.OpticCuts.cutsOf(variant);
+    return variant.optic_cut ? [String(variant.optic_cut)] : [];
+  }
+  function cutPhrase(cut, ctx) {
+    var names = ctx && ctx.optics ? ctx.optics.cutNames : null;
+    if (global.OpticCuts) return global.OpticCuts.cutPhrase(cut, names);
+    return ((names && names[cut]) || cut) + ' cut';
+  }
+
   // ── slide references ──────────────────────────────────────────────────────
   function slideRef(product, spec, fitRow, variant) {
     spec = spec || {};
@@ -111,6 +127,7 @@
       brand: product ? product.brand : null,
       cuts: null,
       variantCut: variant && variant.optic_cut ? String(variant.optic_cut) : null,
+      variantCuts: variantCutsOf(variant),
     };
   }
 
@@ -465,9 +482,11 @@
     var s = ctx.slide;
     if (!s) return { state: ctx.fcu || !ctx.gun ? 'pick-slide' : 'unknown' };
     if (!s.stock) {
-      if (!s.variantCut) return { state: 'data-gap' };
-      if (s.variantCut === 'none') return { state: 'no-cut' };
-      return { state: 'cut', cuts: [s.variantCut] };
+      var vc = s.variantCuts && s.variantCuts.length ? s.variantCuts : (s.variantCut ? [s.variantCut] : []);
+      if (!vc.length) return { state: 'data-gap' };
+      var real = vc.filter(function (c) { return c !== 'none'; });
+      if (!real.length) return { state: 'no-cut' };
+      return { state: 'cut', cuts: real, picked: true };
     }
     if (!s.cuts) return { state: 'unknown' };
     var real = s.cuts.map(function (c) { return c.optic_cut; }).filter(function (c) { return c && c !== 'none'; });
@@ -479,13 +498,24 @@
     if (c.state === 'no-cut') return v('wont_fit', null, NO_CUT_LINE);
     if (c.state !== 'cut' || !ctx.optics) return v('na');
     if (!o.footprintId) return v('unconfirmed', null, 'This optic’s footprint isn’t in the data yet.');
-    var best = null;
+    var best = null, via = null;
     c.cuts.forEach(function (cut) {
       var fit = (ctx.optics.cutFootprints[cut] || {})[o.footprintId] || null;
-      if (fit === 'direct' || (fit === 'via-plate' && best !== 'direct')) best = fit;
+      if (fit === 'direct' && best !== 'direct') { best = fit; via = cut; }
+      else if (fit === 'via-plate' && !best) { best = fit; via = cut; }
     });
+    // A picked multi-pattern slide fits when ANY of its cuts does, and says
+    // which ("Fits via DeltaPoint Pro cut"); a direct cut beats a plate.
+    if (c.picked && c.cuts.length > 1 && best) {
+      return v('flush', best === 'direct' ? 'Fits via ' + cutPhrase(via, ctx) : 'Fits with adapter plate via ' + cutPhrase(via, ctx));
+    }
     if (best === 'direct') return v('flush', 'Fits your slide’s cut');
     if (best === 'via-plate') return v('flush', 'Fits with adapter plate');
+    if (c.picked && c.cuts.length > 1) {
+      var fp = ctx.optics.footprintName ? ctx.optics.footprintName(o.footprintId) : null;
+      return v('wont_fit', null, 'None of your slide’s cuts (' + c.cuts.map(function (x) { return cutPhrase(x, ctx); }).join(', ') +
+        ') takes the ' + (fp || 'this optic’s') + ' footprint.');
+    }
     var fpName = ctx.optics.footprintName ? ctx.optics.footprintName(o.footprintId) : null;
     return v('wont_fit', null, 'Your slide’s ' + c.cuts.join(' / ') + ' cut doesn’t take the ' +
       (fpName || 'this optic’s') + ' footprint.');

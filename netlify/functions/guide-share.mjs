@@ -513,6 +513,7 @@ export function renderGuide({ kind, row, variants, username, image, share }) {
         '<script src="/js/affiliate.js"></script>' +
         '<script src="/js/build-total.js"></script>' +
         '<script src="/js/slide-fit.js"></script>' +
+        '<script src="/js/optic-cuts.js"></script>' +
         '<script src="/js/armory-fit.js"></script>' +
         '<script src="/js/armory-share.js"></script>'
       : '') +
