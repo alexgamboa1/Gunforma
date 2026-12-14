@@ -189,6 +189,17 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-edit.sql
 
+      # Editing a part: a description or build warning edit changes that
+      # field and nothing else and writes one audit row with old and new; a
+      # stale updated_at, a locked or unknown key, a blanked required field,
+      # a second platform on a one-platform part, a slide moved off its spec
+      # sheet's platform and a non-admin are refused; a platform move lists
+      # its impact in the dry run and then saves.
+      - name: parts are edited only by the rules
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/product-edit.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.

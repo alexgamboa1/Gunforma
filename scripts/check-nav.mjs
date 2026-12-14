@@ -388,6 +388,65 @@ for (const file of CSS_FILES) {
 }
 pass('the three-line button and its desktop panel exist in every copy (or failures above name them)');
 
+// ── the Admin bar, and the site nav's Admin menu group (2026-12-14) ──────
+// Every admin page carries its own copy of the Admin bar. Alex, on the Add
+// a part page, could not see "Add a part" in it: that copy was the one that
+// left its own page out, and the site nav's Admin group (js/nav.js) listed
+// only Queue and Post build. So: one list, in one order, on every admin page
+// (found by name, not listed — a new admin page is held to it too), the
+// page's own entry marked .here with aria-current and styled, no other entry
+// marked, and the nav.js menu group the same list. The Edit part entry is
+// gunforma-admin-part.html?edit — one page, two modes; its own script moves
+// .here to "Edit part" in edit mode (scripts/admin-part-edit.test.mjs).
+const ADMIN_BAR = [
+  ['gunforma-admin-queue.html', 'Review queue'],
+  ['gunforma-admin-post.html', 'Post a build'],
+  ['gunforma-admin-part.html', 'Add a part'],
+  ['gunforma-admin-part.html?edit', 'Edit part'],
+  ['gunforma-admin-data.html', 'Needs data'],
+  ['gunforma-admin-field-notes.html', 'Field notes'],
+  ['gunforma-admin-outreach.html', 'Outreach'],
+  ['gunforma-admin-security.html', 'Security'],
+];
+// links a page may carry beside the list, after it
+const ADMIN_BAR_EXTRAS = [['gunforma-builds.html', 'Builds'], ['/', '← Site']];
+const adminPages = fs.readdirSync(root).filter((f) => /^gunforma-admin-.*\.html$/.test(f)).sort();
+if (!adminPages.length) fail('no gunforma-admin-*.html pages found');
+for (const file of adminPages) {
+  const t = read(file);
+  const m = t.match(/<div class="nav-right">([\s\S]*?)<\/div>\s*<\/nav>/);
+  if (!m) { fail(`${file}: no Admin bar (.nav-right inside the nav)`); continue; }
+  const links = [...m[1].matchAll(/<a href="([^"]*)" class="nav-right-link( here)?"( aria-current="page")?>([^<]*)<\/a>/g)]
+    .map((x) => ({ href: x[1], here: !!x[2], current: !!x[3], label: x[4] }));
+  const listed = links.filter((l) => !ADMIN_BAR_EXTRAS.some(([h, lab]) => h === l.href && lab === l.label));
+  const got = listed.map((l) => l.href + ' ' + l.label).join(' | ');
+  const want = ADMIN_BAR.map(([h, l]) => h + ' ' + l).join(' | ');
+  if (got !== want) fail(`${file}: the Admin bar is not the one list in order.\n      got:  ${got}\n      want: ${want}`);
+  if (links.length !== (m[1].match(/<a /g) || []).length) fail(`${file}: an Admin bar link is not in the one shape (<a href class="nav-right-link[ here]"[ aria-current]>)`);
+  const marked = links.filter((l) => l.here || l.current);
+  if (marked.length !== 1 || marked[0].href !== file || !marked[0].here || !marked[0].current) {
+    fail(`${file}: exactly its own entry (${file}) must be marked class "here" with aria-current="page"; marked: ${marked.map((l) => l.label).join(', ') || 'none'}`);
+  }
+  if (!/\.nav-right-link\.here \{ color: #f9b860; \}/.test(t)) fail(`${file}: .nav-right-link.here is not styled, so the current page does not show`);
+  if (!links.some((l) => l.href === '/' && l.label === '← Site')) fail(`${file}: the Admin bar lost its ← Site link`);
+}
+pass(`the Admin bar is one list on all ${adminPages.length} admin pages, its own entry marked (or failures above name them)`);
+
+{
+  const t = read('js/nav.js');
+  const m = t.match(/var ADMIN_MENU_LINKS = \[([\s\S]*?)\];/);
+  if (!m) fail('js/nav.js: ADMIN_MENU_LINKS is gone');
+  else {
+    const got = [...m[1].matchAll(/href: '([^']*)',\s*label: '([^']*)'/g)].map((x) => x[1] + ' ' + x[2]).join(' | ');
+    const want = ADMIN_BAR.map(([h, l]) => h + ' ' + l).join(' | ');
+    if (got !== want) fail(`js/nav.js: the menu's Admin group is not the Admin bar's list.\n      got:  ${got}\n      want: ${want}`);
+    if (!/ADMIN_MENU_LINKS\.forEach\(function \(link\) \{\s*var a = document\.createElement\('a'\);\s*a\.className = 'admin';/.test(t)) {
+      fail('js/nav.js: the three-line menu no longer renders ADMIN_MENU_LINKS as its Admin group');
+    }
+  }
+  pass('the site nav\'s Admin menu group is the Admin bar\'s list (or a failure above says how not)');
+}
+
 if (failures) {
   console.error('\n' + failures + ' nav failure(s). Every nav copy must carry Builds (Community Builds / Build Templates dropdown)/Parts Catalog/Armory/Guides on the bar (no Home — the logo links home) and the "Your P365" GUN_HUBS dropdown in the hamburger — see scripts/check-nav.mjs header.');
   process.exit(1);

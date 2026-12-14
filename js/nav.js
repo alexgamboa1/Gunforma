@@ -138,6 +138,23 @@ var ADMIN_LINKS = [
     label: 'Post build', title: 'Admin only — post a build on a builder\'s behalf' },
 ];
 
+// The three-line menu's Admin group: every admin page, in the Admin bar's
+// order (the bar every admin page carries; scripts/check-nav.mjs holds the
+// two to one list). The menu shows at every width, so this is the route in
+// from any page of the site. The inline bar keeps only the two entries
+// above: its width was measured with two (ADMIN_COLLAPSE_AT), and a third
+// would wrap it. "Add a part" was missing from both until 2026-12-14.
+var ADMIN_MENU_LINKS = [
+  { href: 'gunforma-admin-queue.html',       label: 'Review queue' },
+  { href: 'gunforma-admin-post.html',        label: 'Post a build' },
+  { href: 'gunforma-admin-part.html',        label: 'Add a part' },
+  { href: 'gunforma-admin-part.html?edit',   label: 'Edit part' },
+  { href: 'gunforma-admin-data.html',        label: 'Needs data' },
+  { href: 'gunforma-admin-field-notes.html', label: 'Field notes' },
+  { href: 'gunforma-admin-outreach.html',    label: 'Outreach' },
+  { href: 'gunforma-admin-security.html',    label: 'Security' },
+];
+
 // The nav's own CSS is copied into all sixteen pages that load this file, so
 // a new nav class cannot be added there without adding it sixteen times —
 // which is the drift CLAUDE.md keeps a list of. Injected once instead, the
@@ -640,7 +657,7 @@ async function updateNavAuth() {
       menuLabel.textContent = 'Admin';
       menuEl.appendChild(menuLabel);
 
-      ADMIN_LINKS.forEach(function (link) {
+      ADMIN_MENU_LINKS.forEach(function (link) {
         var a = document.createElement('a');
         a.className = 'admin';
         a.href = link.href;
@@ -650,7 +667,7 @@ async function updateNavAuth() {
     }
 
     // Then the account entries, so below the collapse width the menu reads
-    // Builds / Parts Catalog / [Admin: Queue, Post build] /
+    // Builds / Parts Catalog / [Admin: every admin page] /
     // My Builds / Saved Builds / Sign out
     // and above it, where the rest is on the bar, just the last three.
     // Both links open a tab of the signed-in user's own profile; ?tab= is
