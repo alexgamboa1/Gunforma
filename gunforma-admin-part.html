@@ -222,6 +222,8 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 .pe-hist > li { margin-bottom: 8px; }
 .pe-impact { background: #fff8ea; border: 0.5px solid #e8d9ad; border-radius: 6px; padding: 9px 11px; font-size: 12px; margin: 8px 0; }
 .pe-impact ul { margin: 4px 0 0; padding-left: 18px; }
+.pe-hist .btn.small { margin-left: 6px; padding: 2px 8px; font-size: 10px; }
+.pe-rv-why { font-size: 11px; color: #777; }
 </style>
 </head>
 <body>
@@ -1437,18 +1439,202 @@ function peRetailersHtml() {
   }).join('') + '</ul>' +
     '<div class="pe-lock" data-locked="sync"><div class="field-label">Price · stock · last checked</div><div class="field-note">' + esc(PE_SYNC_WHY) + '</div></div>';
 }
+// ---- revert an edit from History (2026-12-15) ----
+// A revert is not a delete: it sends the entry's "from" values back through
+// update_product() (a part entry) or update_variant() (a variant entry) as an
+// ordinary edit — a dry run first, the database's own before -> after list,
+// then Save revert — so it lands in History as a new row and the audit trail
+// keeps both. It is refused, in words, when the field was changed again after
+// that entry (a newer entry touched it, or the value now is not the entry's
+// "to"); the Check re-asks the database, whose "from" is the value now.
+// Everything else (locked, required, duplicate, stale updated_at) is the two
+// functions' own rules. An entry that cannot be reverted says why.
+function peWhen(h) { return String(h.at || '').replace('T', ' ').slice(0, 16) + ' UTC'; }
+function peSameSubject(a, b) {
+  if (a.kind !== b.kind) return false;
+  return a.kind === 'part' || (a.variant_id != null && a.variant_id === b.variant_id);
+}
+// one value as JSON, for comparing: blank text is none; platforms and states compare as sets
+function peNorm(field, v) {
+  if (v === '' || v === undefined) v = null;
+  if (Array.isArray(v) && (field === 'platforms' || field === 'restricted_states' || field === 'optic_cuts_set')) v = v.slice().sort();
+  if (Array.isArray(v) && !v.length && field === 'restricted_states') v = null;
+  return JSON.stringify(v);
+}
+function peRvText(field, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '(none)';
+  if (Array.isArray(v)) return v.join(', ');
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (typeof v === 'number') return String(v);
+  const s = String(v);
+  return '"' + (s.length > 60 ? s.slice(0, 60) + '…' : s) + '"';
+}
+// Why this one field of history entry i cannot be reverted, or null.
+function peRevertWhy(i, c) {
+  const e = S.pe, h = e.history[i];
+  if (h.kind === 'part') {
+    if (!peField(c.field)) return /^spec\./.test(c.field) ? 'Follows Material: revert the Material change instead.' : 'This field is not edited on this page.';
+  } else {
+    if (h.variant_id == null) return 'Which variant this was is not recorded in History yet (the history update is not applied).';
+    const live = S.target && S.target.variants.find(function (x) { return x.id === h.variant_id; });
+    const retired = S.target && S.target.retired.find(function (x) { return x.id === h.variant_id; });
+    if (retired) return 'This variant is retired: Restore it first.';
+    if (!live) return 'This variant no longer exists.';
+    if (c.field === 'is_default' && c.from !== true) return 'To move the default, use Change on the variant that should have it.';
+  }
+  // a newer entry (History is newest first) on the same part or variant changed this field again
+  for (let j = 0; j < i; j++) {
+    const n = e.history[j];
+    if (n.action !== 'edit' || !peSameSubject(n, h)) continue;
+    if ((n.changes || []).some(function (x) { return x.field === c.field; })) {
+      return 'Changed again on ' + peWhen(n) + (n.who ? ' by ' + n.who : '') + '; revert that edit first.';
+    }
+  }
+  if (h.kind === 'part') {
+    const now = peValues(e.orig)[c.field];
+    if (peNorm(c.field, now) !== peNorm(c.field, c.to)) {
+      return 'It is now ' + peRvText(c.field, now) + ', not what this edit set; it was changed outside this page.';
+    }
+  }
+  return null;
+}
+// Why nothing in entry i can be reverted right now, or null.
+function peEntryWhy(i) {
+  const e = S.pe, h = e.history[i];
+  if (h.action === 'retire') return 'Undo with Restore on the variant row.';
+  if (h.action === 'restore') return 'Undo with Retire on the variant row.';
+  if (h.action === 'delete') return 'A deleted variant cannot be brought back.';
+  if (h.action !== 'edit' || !(h.changes || []).length) return 'Nothing to revert.';
+  if (e.rv && e.rv.busy) return 'Another revert is running.';
+  if (h.kind === 'part' && Object.keys(peChanges()).length) return 'Save or cancel the changes in the form first.';
+  if (h.kind === 'variant' && S.edit) return 'Close the open Change form first.';
+  return null;
+}
+function peRvButton(i, field, label, why) {
+  return why
+    ? '<button class="btn small" disabled title="' + esc(why) + '">' + esc(label) + '</button> <span class="pe-rv-why">' + esc(why) + '</span>'
+    : '<button class="btn small" data-act="pe-rv" data-rv="' + i + '|' + esc(field) + '">' + esc(label) + '</button>';
+}
 function peHistoryHtml() {
   const e = S.pe;
   if (e.historyError) return '<div class="field-note">' + esc(e.historyError) + '</div>';
   if (!e.history) return '<div class="field-note">Loading…</div>';
   if (!e.history.length) return '<div class="field-note">No edits recorded yet. Edits from this page and the variant controls are listed here.</div>';
-  return '<ul class="pe-hist">' + e.history.map(function (h) {
-    const when = String(h.at || '').replace('T', ' ').slice(0, 16);
+  return '<ul class="pe-hist">' + e.history.map(function (h, i) {
     const what = h.kind === 'variant' ? 'Variant "' + (h.subject || '') + '"' : 'Part';
-    const changes = (h.changes || []).map(function (c) { return '<li>' + esc(c.text || (c.label + ': ' + JSON.stringify(c.from) + ' → ' + JSON.stringify(c.to))) + '</li>'; }).join('');
-    return '<li><div><strong>' + esc(when) + ' UTC</strong> · ' + esc(h.who || 'unknown') + ' · ' + esc(what) + ' · ' + esc(h.action) + '</div>' +
+    const entryWhy = peEntryWhy(i);
+    const list = h.changes || [];
+    const whys = list.map(function (c) { return entryWhy || peRevertWhy(i, c); });
+    const changes = list.map(function (c, k) {
+      const label = list.length > 1 ? 'Revert ' + (c.label || c.field) : 'Revert';
+      return '<li>' + esc(c.text || (c.label + ': ' + JSON.stringify(c.from) + ' → ' + JSON.stringify(c.to))) +
+        (h.action === 'edit' ? ' ' + peRvButton(i, c.field, label, whys[k]) : '') + '</li>';
+    }).join('');
+    let all = '';
+    if (h.action === 'edit' && list.length > 1) {
+      const blocked = whys.filter(Boolean);
+      all = peRvButton(i, '*', 'Revert this edit', entryWhy || (blocked.length ? 'Not every field can be reverted: revert them one at a time.' : null));
+    } else if (h.action !== 'edit' && entryWhy) {
+      all = '<span class="pe-rv-why">' + esc(entryWhy) + '</span>';
+    }
+    return '<li><div><strong>' + esc(peWhen(h)) + '</strong> · ' + esc(h.who || 'unknown') + ' · ' + esc(what) + ' · ' + esc(h.action) + (all ? ' ' + all : '') + '</div>' +
       (changes ? '<ul>' + changes + '</ul>' : '') + '</li>';
   }).join('') + '</ul>';
+}
+function peRefreshHistory() {
+  const el = $('pe-hist-body');
+  if (el) el.innerHTML = peHistoryHtml();
+}
+// Start a revert of entry i (one field, or '*' for all of them): Check runs at once.
+function peRvStart(i, field) {
+  const e = S.pe, h = e.history && e.history[i];
+  if (!h || e.rv && e.rv.busy) return;
+  const fields = (h.changes || []).filter(function (c) { return field === '*' || c.field === field; });
+  if (!fields.length || peEntryWhy(i) || fields.some(function (c) { return peRevertWhy(i, c); })) { peRefreshHistory(); return; }
+  const changes = {};
+  fields.forEach(function (c) { changes[c.field] = c.from === undefined ? null : c.from; });
+  e.rv = { i: i, h: h, fields: fields, changes: changes, check: null, busy: false };
+  peRvCheck();
+}
+async function peRvCall(dry) {
+  const rv = S.pe.rv, h = rv.h;
+  const call = h.kind === 'part'
+    ? sb.rpc('update_product', { p_product_id: S.pe.part.id, p_changes: rv.changes, p_expected_updated_at: S.pe.part.updated_at, p_dry_run: !!dry })
+    : sb.rpc('update_variant', { p_variant_id: h.variant_id, p_changes: rv.changes, p_dry_run: !!dry });
+  const { data, error } = await call;
+  const fn = h.kind === 'part' ? 'update_product' : 'update_variant';
+  if (dry && error && error.code === 'P0DRY') {
+    let d = null; try { d = JSON.parse(error.details); } catch (x) { d = null; }
+    return d ? { ok: true, detail: d } : { ok: false, msg: 'The dry run answered, but its result could not be read. Nothing was written.' };
+  }
+  if (error && error.code === 'PGRST202') return { ok: false, msg: 'Not switched on yet: ' + fn + '() is not applied.' };
+  if (error) return { ok: false, msg: String(error.message || '').replace(new RegExp('^' + fn + ': '), ''), stale: error.code === '40001' };
+  if (dry) return { ok: false, msg: 'The dry run did not report back. Nothing was written.' };
+  return { ok: true, detail: data };
+}
+// The database's "from" is the value now: it must still be what the entry set.
+function peRvMoved(rv, detail) {
+  const now = {};
+  (detail.changes || []).forEach(function (c) { now[c.field] = c; });
+  const out = [];
+  rv.fields.forEach(function (c) {
+    const d = now[c.field];
+    if (d && peNorm(c.field, d.from) !== peNorm(c.field, c.to)) {
+      out.push((c.label || c.field) + ' is now ' + peRvText(c.field, d.from) + ', not what this edit set (' + peRvText(c.field, c.to) + '); it was changed again. Revert that edit first.');
+    }
+  });
+  return out;
+}
+async function peRvCheck() {
+  const rv = S.pe.rv;
+  if (!rv || rv.busy) return;
+  rv.busy = 'check'; peRefreshHistory(); pePanel();
+  const r = await peRvCall(true);
+  rv.busy = false;
+  if (r.ok) {
+    const moved = peRvMoved(rv, r.detail);
+    rv.check = moved.length ? { ok: false, msg: moved.join(' ') } : r;
+  } else rv.check = r;
+  peRefreshHistory(); pePanel();
+}
+async function peRvSave() {
+  const rv = S.pe.rv;
+  if (!rv || rv.busy || !(rv.check && rv.check.ok)) return;
+  rv.busy = 'save'; pePanel();
+  const r = await peRvCall(false);
+  rv.busy = false;
+  if (!r.ok) { rv.check = { ok: false, msg: 'Save refused: ' + r.msg, stale: r.stale }; pePanel(); return; }
+  S.pe.rv = null;
+  S.pe.flash = 'Reverted. ' + ((r.detail && r.detail.message) || '');
+  await peReload();
+}
+function peRvCancel() {
+  if (!S.pe.rv || S.pe.rv.busy === 'save') return;
+  S.pe.rv = null;
+  peRefreshHistory(); pePanel();
+}
+function peRvPanelHtml() {
+  const rv = S.pe.rv, h = rv.h;
+  const what = h.kind === 'variant' ? 'variant "' + (h.subject || '') + '"' : 'the part';
+  let body = '<div class="vedit-msg">Revert the ' + esc(peWhen(h)) + ' edit of ' + esc(what) + ': put back ' +
+    rv.fields.map(function (c) { return esc(c.label || c.field) + ' ' + esc(peRvText(c.field, c.from)); }).join(', ') + '.</div>';
+  if (rv.busy === 'check') body += '<div class="vedit-msg muted">Checking…</div>';
+  else if (rv.check && rv.check.ok) {
+    const d = rv.check.detail;
+    body += '<div class="outcome good"><strong>Check passed — dry run, nothing written.</strong> Save revert writes exactly this, as a new edit:</div>' +
+      '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
+      ((d.impact || []).length ? '<div class="pe-impact"><strong>What this reaches</strong><ul>' + d.impact.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('');
+  } else if (rv.check) {
+    body += '<div class="outcome bad"><strong>Refused.</strong> ' + esc(rv.check.msg) + '</div>' +
+      (rv.check.stale ? '<button class="btn small" data-act="pe-reload">Reload this part</button>' : '');
+  }
+  return '<h3>Revert an edit</h3>' + body +
+    '<div class="vedit-buttons">' +
+      '<button class="btn primary" data-act="pe-rv-save"' + (rv.check && rv.check.ok && !rv.busy ? '' : ' disabled') + '>' + (rv.busy === 'save' ? 'Saving…' : 'Save revert') + '</button>' +
+      '<button class="btn" data-act="pe-rv-cancel"' + (rv.busy === 'save' ? ' disabled' : '') + '>Cancel</button>' +
+    '</div>' +
+    '<div class="vedit-msg muted">A revert is a new edit: History keeps the original and adds this one.</div>';
 }
 function renderEditMode() {
   const e = S.pe;
@@ -1469,7 +1655,7 @@ function renderEditMode() {
       peSecHtml('fits', 'Fits with', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peFitsHtml(), 'read-only') +
       '<details class="pe-sec card" id="pe-sec-variants" open><summary class="card-head"><span class="card-title">Variants</span><span class="card-hint">Change, Retire, Restore, Delete</span></summary><div id="sec-target"></div></details>' +
       peSecHtml('retailers', 'Retailers', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peRetailersHtml(), 'read-only') +
-      peSecHtml('history', 'History', peHistoryHtml(), 'read-only') +
+      peSecHtml('history', 'History', '<div id="pe-hist-body">' + peHistoryHtml() + '</div>', 'Revert puts an old value back as a new edit') +
     '</div><aside class="sidebar"><div class="card panel" id="panel"></div></aside></div>';
   if (S.target) renderTarget();
   peRefresh();
@@ -1477,6 +1663,9 @@ function renderEditMode() {
 // After any input: highlight what differs, count per section, redraw the panel — never the inputs.
 function peRefresh() {
   const ch = peChanges();
+  // typing in the part form drops a revert that has not been saved
+  if (S.pe.rv && !S.pe.rv.busy && Object.keys(ch).length) S.pe.rv = null;
+  peRefreshHistory();
   document.querySelectorAll('[data-pef]').forEach(function (el) { el.classList.toggle('changed', el.dataset.pef in ch); });
   ['product', 'notes'].forEach(function (sec) {
     const n = PE_FIELDS.filter(function (d) { return d.sec === sec && d.k in ch; }).length;
@@ -1488,6 +1677,7 @@ function peRefresh() {
 function pePanel() {
   const el = $('panel'), e = S.pe;
   if (!el || !e.part) return;
+  if (e.rv) { el.innerHTML = peRvPanelHtml(); return; }
   const ch = peChanges(), keys = Object.keys(ch), probs = peProblems(), sig = peSig();
   const checked = !!(e.check && e.check.ok && e.check.sig === sig);
   const stale = !!(e.check && e.check.sig !== sig);
@@ -1560,6 +1750,7 @@ function peCancel() {
   renderEditMode();
 }
 async function peReload() {
+  S.pe.rv = null;
   await peLoadPart();
   if (S.pe.error) { renderEditMode(); return; }
   await loadTargetParam();
@@ -1584,7 +1775,10 @@ function peInput(t) {
   e.form[d.k] = d.kind === 'bool' ? t.checked : t.value;
   peRefresh();
 }
-function peClick(act) {
+function peClick(act, b) {
+  if (act === 'pe-rv') { const p = String(b && b.dataset.rv || '').split('|'); peRvStart(Number(p[0]), p.slice(1).join('|')); return; }
+  if (act === 'pe-rv-save') { peRvSave(); return; }
+  if (act === 'pe-rv-cancel') { peRvCancel(); return; }
   if (act === 'pe-check') { peCheck(); return; }
   if (act === 'pe-save') { peSave(); return; }
   if (act === 'pe-cancel') { peCancel(); return; }
@@ -1592,7 +1786,7 @@ function peClick(act) {
 }
 async function initEditMode() {
   S.pe = { search: { q: '', rows: null, error: null }, part: null, form: null, orig: null, check: null, busy: false, flash: null,
-    history: null, historyError: null, ro: null, error: null };
+    history: null, historyError: null, ro: null, error: null, rv: null };
   peMarkNav();
   document.title = 'Admin — Edit part — Gunforma';
   $('page-eyebrow').textContent = 'Admin — Edit part';
@@ -1685,6 +1879,7 @@ function renderTarget() {
         : '') +
       (t.is_discontinued ? '' : '<div class="field-note" style="margin-top:12px"><a href="gunforma-admin-part.html?product=' + encodeURIComponent(t.slug) + '">Add a variant to this part</a></div>');
     if (S.edit) veMounted();
+    peRefreshHistory();   // a Change form opening or closing turns the variant reverts off or on
     return;
   }
   el.innerHTML =
@@ -3198,7 +3393,7 @@ function onClick(e) {
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
   const act = b.dataset.act;
-  if (act.indexOf('pe-') === 0) { peClick(act); return; }
+  if (act.indexOf('pe-') === 0) { peClick(act, b); return; }
   // the existing-variant controls work after a Save too: they act on saved rows
   if (act === 've-open') { veOpen(b.dataset.id); return; }
   if (act === 've-cancel') { veCancel(); return; }
