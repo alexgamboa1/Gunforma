@@ -1734,7 +1734,7 @@ Registered today:
 | `scripts/check-display-name.mjs` | a render file printing a raw product name (`p.name`, `item.name`, `part.name`, … on a line that emits HTML or DOM text) instead of `displayProductName()`, so a new section or category ships "AMAG 15 SG9" with nothing saying Magpul; also an allowlist entry whose line is gone |
 | `scripts/check-guide-content.mjs` | a guide page declared without content or vice versa; typed prices or counts in guide prose; a hub `<title>` at 60 characters or over, or off the "`<model>`: Which Mags … Fit \| Gunforma" shape |
 | `scripts/check-home-picker.mjs` | the homepage's "What fits your P365?" picker drifting from `GUN_HUBS` — a hub with no button, a dead button for a gun with no hub, a wrong order or name, the index link not last, or a typed count in its copy |
-| `scripts/check-nav.mjs` | a nav copy drifting from the one shape — a public page or nav-rendering function whose header is missing the Armory link (how #218 shipped it on two pages and nowhere else), Armory active off its own page or inactive on it, a flat "Your P365" bar link surviving, the hamburger's "Your P365" dropdown drifting from `GUN_HUBS` (hubs, order, `GUN_META` names, the index link last — the picker's contract), a menu missing its signed-out bottom group (`class="anon"` Sign in / Create account, which nav.js swaps for the account entries on sign-in and restores on sign-out), a menu-styling file missing the dropdown's CSS block, or a server-rendered page (found, not listed: any function emitting a nav) whose nav lacks the `#nav-signin` hook, that renders a nav without `navScript()` (nav.js) once, or that keeps an inline hamburger script beside it |
+| `scripts/check-nav.mjs` | a nav copy drifting from the one shape — a public page or nav-rendering function whose header is missing the Armory link (how #218 shipped it on two pages and nowhere else), Armory active off its own page or inactive on it, a flat "Your P365" bar link surviving, the hamburger's "Your P365" dropdown drifting from `GUN_HUBS` (hubs, order, `GUN_META` names, the index link last — the picker's contract), a menu missing its signed-out bottom group (`class="anon"` Sign in / Create account, which nav.js swaps for the account entries on sign-in and restores on sign-out), a menu-styling file missing the dropdown's CSS block, or a server-rendered page (found, not listed: any function emitting a nav) whose nav lacks the `#nav-signin` hook, that renders a nav without `navScript()` (nav.js) once, or that keeps an inline hamburger script beside it; and the Admin bar — any `gunforma-admin-*.html` whose bar is not the one list in order (Review queue, Post a build, Add a part, Edit part, Needs data, Field notes, Outreach, Security, ← Site), whose own entry is not the only one marked `here` + `aria-current`, or that does not style `.here`, or `js/nav.js`'s `ADMIN_MENU_LINKS` (the three-line menu's Admin group) not that list or not rendered |
 | `scripts/check-builds-switch.mjs` | the Community Builds / Build Templates switch drifting between its two copies — `gunforma-builds.html` and `build-templates.html` each carry the segmented control above their title, and the guard requires one CSS block (`/* BUILDS SWITCH */`) byte-identical in both, the markup identical apart from `aria-current`, the two links in order, `aria-current="page"` on the page's own segment exactly once, the switch inside `.page-header` above `.page-title`, and segments at least 44px tall on a phone. Plain links, not tabs: each page stays its own URL; `check-routes.mjs` asserts the served copies (builds-page.mjs serves the first) |
 | `scripts/upstream-failure.test.mjs` | a server-rendered page answering 404 or 410 when PostgREST failed rather than said zero rows — runs the four lookup functions against a fetch that rejects, times out, answers 5xx or answers 2xx with the wrong body, and requires 503 + Retry-After after one retry |
 | `scripts/go-bot.test.mjs` | the `/go/` click classifier calling a reader's browser a bot or a tool a reader — runs `_lib/go-bot.mjs` over real user agents (Chrome, Safari iOS, Firefox, Edge, Samsung Internet → reader; curl, python-requests, Googlebot, Screaming Frog, HeadlessChrome, facebookexternalhit, none at all → bot) and holds that nothing but the user agent decides |
@@ -1743,6 +1743,7 @@ Registered today:
 | `scripts/admin-part-platforms.test.mjs` | the add-a-part page letting an admin tick two platforms for a part that is not an optic or a light (a magwell, a comp, a slide), which `create_product()` would only refuse at Check; an optic or light losing its multi-platform checkboxes; a switch from Optic to another category silently dropping a ticked platform instead of blocking until one is left; or the gate's sentence drifting from the database's "only optics and lights cross" — runs the page's own `togglePlatform`, `renderWhat` and `bodyBlocker` |
 | `scripts/admin-part-slide.test.mjs` | a slide variant's "Optic cut(s)" not checkbox chips over every `optic_cuts` row (`none` not clearing the rest or another cut not clearing `none`, the order ticked not kept as the primary-first list, two cuts not sent as `optic_cuts` or one not sent as `optic_cut`, several cuts not blocked before the migration, the footprints preview missing, the identity not the SET of cuts, an existing variant's full set not shown); the cut going back to a free-text box (a typo then refused only at Check, after the whole form), the dropdown missing an `optic_cuts` row or `none`, the identity mirror no longer reading `'none'` as blank, or a saved cut not matching a new row with the same cut in add-variant mode; the recoil-spring label (`slide_specs.required_spring_weight`, one string per platform + slide length — guard 6) typed freehand where slides of that platform + length already carry one, a P320 length with no slides not defaulting to SIG's part name, a platform switch leaving the old platform's label behind, a length switch not re-deriving it, another platform's label offered, or a disagreement silently picked; the Optic cut going optional again — a blank slide row not blocking Check and Save (in add-variant mode too), not marked red or not named by row, a value pre-selected, `none` refused, an `optic_cuts` row not selectable, another category gaining a required option, or an existing variant's saved cut not shown — runs the page's own `lookupOptions`, `variantHtml`, `identityOf`, `springLabelFor`, `syncSpringLabel`, `springFieldHtml`, `requiredOptionProblems`, `refreshRequiredMarks`, `saveReady`, `existingOptsHtml`, `runCheck` and `runSave` |
 | `scripts/admin-part-variant-edit.test.mjs` | the add-a-variant page's Change breaking its rules — a retired row offering Change, or Retire / Restore / Delete / another Change acting while a form is open; the form not prefilled with the saved label, colour, SKU, MSRP, notes, cut chips, extra photos and stray option values, or not drawn by the new-variant renderer (or carrying its duplicate / remove / retailer furniture); a field sent that did not change, a changed field not highlighted, a cleared text field not sent as null; Check enabled with nothing changed or with no cut ticked on a slide; Save changes enabled before a Check passed, or Save sending after the form moved since that Check; the dry run's before → after list not shown, a refusal shown with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the form; any write except `update_variant()` — runs the page's own `existingRowHtml`, `variantHtml`, `veOpen`, `veChanges`, `veProblems`, `veCheck`, `veSave`, `veStatusHtml`, `refreshEdit`, `onInput` and `onClick` against a recording stub |
+| `scripts/admin-part-edit.test.mjs` | the Edit part page (`gunforma-admin-part.html?edit`) breaking its rules — the search not matching brand, name, address and variant SKU (every word), or a result without brand + name, category, platform, active variant count and the discontinued badge; a part not opened prefilled in the add-a-part sections (Product, Fitment notes, Spec sheet, Fits with, Variants, Retailers, History) or its variants not the add-a-variant rows; slug, category or id shown without its locked reason, prices and stock without the sync's; a field sent that did not change, or sent without the loaded `updated_at`; a changed field not marked or counted; a blank required field reaching the database; Save changes on before a Check passed or after the form moved; the platform impact not listed; a stale refusal without Reload, a refusal with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the edits; Edit part not marked in the Admin bar in edit mode; the Edit links gone from Add a part, add-a-variant mode, Needs data or the queue — runs the page's own `pe*` functions, `renderTarget`, `onInput` and `onClick` against a recording stub |
 | `scripts/admin-part-variant-retire.test.mjs` | the add-a-variant page's Retire / Restore / Delete writing anything but its one function (`retire_variant` / `restore_variant` / `delete_variant`) or writing a variant or link table directly; a write before Confirm, or Confirm enabled before the function's dry run passed; retiring the default without the new default in the same call (not preselected and named when only one other variant is live, a dry run before one is chosen), or a non-default retire sending one; Retire enabled on the only live variant; Delete enabled while `variant_references()` reports a blocker, or its reasons not shown; the delete dialog not saying how many photos go; retired variants not greyed with Restore; a refusal shown with its function prefix or not at all; a pre-migration page acting as if the functions existed; and the catalog, product page or Armory read (or `v_optic_slide_variant_fit`) no longer filtering `retired_at` — runs the page's own `existingRowHtml`, `vmWhyNot`, `vmCall`, `vmOpen`, `vmDryRun`, `vmConfirm`, `renderVModal` and `onClick` against a recording stub |
 | `scripts/optic-cuts.test.mjs` | a slide variant's several optic cuts read or worded wrong — `js/optic-cuts.js` not reading the `variant_optic_cuts` set in position order (else the one `optic_cut`), "No optic cut" / "X cut" / "display_name (value)" drifting, a plate row undoing a direct fit for the same cut; a slide page not listing every cut and, under each, exactly the approved live optics that fit through it, a two-option slide whose options differ not listed per option, the pre-migration fallback (`;column`) lost, a `none` slide listing optics; an optic page not listing each slide under the cut it fits through (direct before plate) or rendering a heading over nothing; `js/optic-cuts.js` dropped from product-page's `included_files` — runs the helper and `product-page.mjs` against a stubbed PostgREST. The database half is `supabase/tests/variant-optic-cuts.sql` in check-migrations |
 | `scripts/live-variant.test.mjs` | a saved part (a build's, a Gunforma guide's, an Armory build's `parts_snapshot` entry) showing the copy it saved instead of its live variant after `update_variant()` changed it — the `/b/` parts list or JSON-LD as served by `build-og.mjs`, the build page's hydration (`resolveVariant`), an opened Build Template's option, photo, "MSRP" or card total, or the Reddit / plain-text export's option or MSRP; a retired or deleted variant, or a failed variant read, not falling back to the saved copy (a blank option, or a 503); a live variant's missing MSRP or photo filled from the saved copy; `build-og.mjs` reading retired variants; `js/affiliate.js` keeping no `VARIANT_BY_ID`; or any surface writing to the snapshot it read — runs `js/live-variant.js`, `build-og.mjs` against a stubbed PostgREST, the pages' own scripts and `js/armory-share.js` over one fixture edited from "Black" $454 to "Stealth Black" $477, then retired |
@@ -2394,10 +2395,83 @@ Innovations Gray at two prices (12-14).
 - `scripts/admin-part-variant-edit.test.mjs` runs the page's form;
   `supabase/tests/variant-edit.sql` every rule on the replayed database.
 
+### Editing a part's own details (2026-12-14)
+
+**Edit part** is the add-a-part page in a third mode:
+`gunforma-admin-part.html?edit` is a search (brand, name, address, variant
+SKU; every word typed must appear — the catalog's own key widened with the
+slug and SKUs), `?edit=<slug or id>` opens one part in the add-a-part
+sections — Product · Fitment notes · Spec sheet · Fits with · Variants ·
+Retailers · History — each a collapsible `<details>`. Linked from the Admin
+bar ("Edit part"), from Add a part ("Edit an existing part", and "Edit"
+beside each catalog hit), from add-a-variant mode, from Needs data and from
+the review queue's catalog-part note.
+
+- **Product and Fitment notes write through ONE function**,
+  `update_product(p_product_id, p_changes, p_expected_updated_at,
+  p_dry_run)` (`supabase/migrations/20261214220000_update_product.sql`),
+  the `update_variant()` pattern: admin / service_role only, P0DRY dry run,
+  every refusal a sentence. The page sends only the fields that differ
+  (`peChanges()`), each marked and counted per section; Check is the dry
+  run and lists the database's own before → after, its warnings and **What
+  this reaches** (a platform change names the gun models it leaves and
+  joins; a name or brand change counts the saved builds and guides that
+  still print the old one); Save changes is on only while the form is what
+  that Check saw; Cancel puts the saved values back and sends nothing.
+- **Concurrency is `products.updated_at`**: the page sends it as it loaded
+  it; a mismatch is refused (40001) "… changed since you opened it … Reload
+  the page", and the page offers Reload. A null is refused too.
+- **Editable**: brand (a new name creates the maker, with a warning),
+  name, part_type (Other Parts only), platforms (one unless optic/light;
+  `enforce_platform_kept()` still refuses moving a slide/barrel/grip off its
+  spec sheet's platform), url, description, family, material (copied to the
+  spec column that mirrors it — material is one fact), material_family,
+  weight_oz, restricted_states, is_discontinued (un-discontinuing is
+  refused while `replaced_by_id` is set), fitment_confidence (above
+  `unverified` only on an approved part), installation_difficulty,
+  best_for, fitment_notes, build_warning, build_notes, and the staff note
+  (`product_internal.internal_notes`). Brand, name, url and material family
+  stay required.
+- **Locked, refused by name with the reason**: slug and id (the address is
+  permanent), category (decides the spec sheet), brand_id, replaced_by_id,
+  the lowest_price columns, search_vector, timestamps, the sync's columns,
+  and specs / fits / links (Phase 2). The page shows slug, category and id
+  locked with those reasons. **A slug rename is not built**: it would need
+  the old address 301ing (`netlify.toml` above `/parts/*`, both copies of
+  the redirect list, `RETIRED` in `check-sitemap.mjs`, the pair in
+  `check-routes.mjs`) — the "part that moves category" steps.
+- **Audit: `product_changes`** (action `edit`, the part's slug and name,
+  `detail.changes` one `{field, label, from, to, text}` per field, who via
+  `photo_change_caller()`), RLS on, every API grant revoked, service_role
+  reads — `variant_changes`' privacy. `part_history(product_id)` (admin
+  only) merges it with the part's `variant_changes`, newest first, for the
+  page's History panel.
+- **Variants are the add-a-variant rows themselves** (`renderTarget()` in
+  edit mode): Change / Retire / Restore / Delete, never a copy.
+- **What moves when a part changes**: `search_vector` (generated from
+  name, family, description) and the sitemap lastmod (`updated_at`). The
+  product page, catalog, hubs, guides and field-note blocks read live
+  (behind the hour's CDN cache). Saved copies do not: `parts_snapshot`
+  carries `brand` and `name`, printed by the `/b/` body and JSON-LD, the
+  build page, Gun Guides, `/gg/` + `/l/`, the Reddit export and Armory
+  cards until a save rewrites it — the Check counts them.
+- `scripts/admin-part-edit.test.mjs` runs the page; `supabase/tests/product-edit.sql`
+  every rule on the replayed database.
+
+**The Admin bar is one list on every admin page** (2026-12-14): Review
+queue · Post a build · Add a part · Edit part · Needs data · Field notes ·
+Outreach · Security (· Builds on the queue and post pages) · ← Site, the
+page's own entry `class="nav-right-link here" aria-current="page"` and
+styled. Add a part used to be missing from its own page's bar, and the
+queue and post bars from theirs. The site nav's three-line menu Admin group
+(`ADMIN_MENU_LINKS` in `js/nav.js`) lists the same eight; the inline bar
+keeps Queue and Post build. `check-nav.mjs` holds all of it.
+
 Logged for later, not built:
 
-- **Phase 2 of editing**: retailer links on a variant, product fields and
-  spec sheets. The variant phase is above.
+- **Phase 2 of editing**: spec sheets, fits-with rules and retailer links
+  (the three read-only sections of Edit part). Variants and the part's own
+  fields are above.
 - **`sig-sauer-manual-safety-kit-p365` has two live variants identical on
   every option**: "Rose Gold", `…-matte-rose` (SKU 8901340) and
   `…-rose-gold` (SKU 8901337). Left alone by ruling; one can now be retired

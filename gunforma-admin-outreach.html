@@ -201,12 +201,15 @@ tr.p-row:hover td { background: #fafaf8; }
     <span class="nav-admin-tag">Admin</span>
   </div>
   <div class="nav-right">
+    <!-- The Admin bar: the same links, in the same order, on every admin
+         page, the page's own entry marked .here (scripts/check-nav.mjs). -->
     <a href="gunforma-admin-queue.html" class="nav-right-link">Review queue</a>
     <a href="gunforma-admin-post.html" class="nav-right-link">Post a build</a>
     <a href="gunforma-admin-part.html" class="nav-right-link">Add a part</a>
+    <a href="gunforma-admin-part.html?edit" class="nav-right-link">Edit part</a>
     <a href="gunforma-admin-data.html" class="nav-right-link">Needs data</a>
     <a href="gunforma-admin-field-notes.html" class="nav-right-link">Field notes</a>
-    <a href="gunforma-admin-outreach.html" class="nav-right-link here">Outreach</a>
+    <a href="gunforma-admin-outreach.html" class="nav-right-link here" aria-current="page">Outreach</a>
     <a href="gunforma-admin-security.html" class="nav-right-link">Security</a>
     <a href="/" class="nav-right-link">← Site</a>
   </div>
