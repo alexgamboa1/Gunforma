@@ -40,11 +40,16 @@
 //                                  selected option (a maker-only headline
 //                                  follows it)
 //   renderEmpty(reason)          → muted "No retailer listings" markup
+//   VARIANT_BY_ID                → every ACTIVE product_variants row loadFor
+//                                  has read, by id — what js/live-variant.js
+//                                  resolves a saved part's option against
+//                                  (the Reddit export reads it)
 //   AFFILIATE_BY_PRODUCT_ID      → the raw cache, exposed for pages that
 //                                  want to do bespoke rendering
 // ─────────────────────────────────────────────────────────────────────────
 (function (global) {
   var AFFILIATE_BY_PRODUCT_ID = {};
+  var VARIANT_BY_ID = {};
 
   // VARIANT_AXES, extractVariantAxes, computeActiveAxes and
   // formatVariantLabel used to live here. The label now comes from
@@ -135,6 +140,7 @@
       .is('affiliate_links.retired_at', null)
       .in('product_id', ids);
     if (res.error) { console.error('[affiliate] load failed', res.error); return null; }
+    (res.data || []).forEach(function (v) { if (v && v.id) VARIANT_BY_ID[v.id] = v; });
 
     // Group into (variant, link) rows per product. A variant with no links
     // becomes a maker row when the product has a usable url; a variant with
@@ -426,5 +432,6 @@
     renderBlock: renderBlock,
     renderEmpty: renderEmpty,
     AFFILIATE_BY_PRODUCT_ID: AFFILIATE_BY_PRODUCT_ID,
+    VARIANT_BY_ID: VARIANT_BY_ID,
   };
 })(window);

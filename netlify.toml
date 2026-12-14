@@ -54,9 +54,12 @@
 
 # build-og does the same for the build page — without this the function ships
 # without the HTML and falls back to its meta-only redirect stub, which still
-# previews correctly but costs the reader an extra hop.
+# previews correctly but costs the reader an extra hop. js/live-variant.js is
+# the one rule for which option text a saved part shows (_live-variant.mjs);
+# without it the parts list falls back to the saved copy (x-build-og-variants:
+# no-rule).
 [functions."build-og"]
-  included_files = ["gunforma-build-detail.html"]
+  included_files = ["gunforma-build-detail.html", "js/live-variant.js"]
 
 # admin-field-notes renders an admin's unsaved text through field-note.mjs's
 # renderNote(), whose "Related field notes" footer reads each related note's

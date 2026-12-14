@@ -136,6 +136,7 @@ check "add-a-part: slide cut + spring" scripts/admin-part-slide.test.mjs
 check "add-a-variant: retire/restore/delete" scripts/admin-part-variant-retire.test.mjs
 check "add-a-variant: change an existing variant" scripts/admin-part-variant-edit.test.mjs
 check "optic cuts: slide + optic pages" scripts/optic-cuts.test.mjs
+check "saved parts show the live variant" scripts/live-variant.test.mjs
 check "P320 fit rules"             scripts/armory-fit-p320.test.mjs
 check "P320 Armory pages"           scripts/armory-p320.test.mjs
 

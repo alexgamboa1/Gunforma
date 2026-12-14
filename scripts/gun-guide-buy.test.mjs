@@ -54,7 +54,7 @@ function loadContext() {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of ['js/category-map.js', 'js/build-categories.js', 'js/display-name.js',
-    'js/variant-label.js', 'js/variant-swatch.js', 'js/maker-link.js', 'js/option-price.js',
+    'js/variant-label.js', 'js/live-variant.js', 'js/variant-swatch.js', 'js/maker-link.js', 'js/option-price.js',
     'js/affiliate.js', 'js/build-total.js', 'js/guide-url.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
   }

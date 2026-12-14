@@ -56,6 +56,7 @@ import { displayProductName } from './_display-name.mjs';
 import { ANALYTICS_SNIPPET } from './_analytics.mjs';
 import { CDN_CACHE_BUILD, CDN_CACHE_NO_STORE } from './_cache.mjs';
 import { pgRows, unavailable } from './_pg.mjs';
+import { loadLiveVariant, LIVE_VARIANT_SELECT } from './_live-variant.mjs';
 // What the build is CALLED (its factory model, FCU, or the bare platform),
 // the "More <model> builds" cards and their CSS — shared with the hubs,
 // the homepage and the gallery so one build is named one way everywhere.
@@ -387,6 +388,41 @@ async function fetchLinkedProducts(build) {
   }
 }
 
+// ── The option each part shows ─────────────────────────────────────────────
+// A part's saved option (variantLabel and friends in parts_snapshot) goes
+// stale once update_variant() changes the variant. js/live-variant.js is
+// the one rule — the live variant while it is active, the saved copy when
+// it is retired or gone — and the page's own hydration runs the same file,
+// so the served HTML and the hydrated page say the same thing. One read for
+// the whole build, active rows only; a failure is non-fatal and renders the
+// saved copy, which is what this page served before.
+// Returns { rule, byId, status } — status is x-build-og-variants:
+// n/a (no part names a variant), live:<found>/<asked>, failed, no-rule.
+async function fetchLiveVariants(build) {
+  const rule = await loadLiveVariant();
+  if (!rule) return { rule: null, byId: {}, status: 'no-rule' };
+  const ids = rule.variantIds(build.parts_snapshot);
+  if (!ids.length) return { rule, byId: {}, status: 'n/a' };
+  try {
+    const rows = await pgRows('product_variants?id=in.(' + ids.join(',') + ')&retired_at=is.null&select=' + LIVE_VARIANT_SELECT);
+    const byId = {};
+    for (const r of rows) if (r && r.id) byId[r.id] = r;
+    return { rule, byId, status: 'live:' + Object.keys(byId).length + '/' + ids.length };
+  } catch (err) {
+    console.error('[build-og] live-variant lookup failed', err);
+    return { rule, byId: {}, status: 'failed' };
+  }
+}
+
+// The option text beside a part: the rule's label, else the builder's own
+// free-text note (`variant`) for a part with no catalog option.
+function optionText(p, variants) {
+  const label = variants && variants.rule
+    ? variants.rule.resolve(p, variants.byId).label
+    : (p.variantLabel ? String(p.variantLabel) : '');
+  return label || (p.variant ? String(p.variant) : '');
+}
+
 // /parts/<segment>/<slug>, or null when the catalog cannot address it — same
 // null-not-dead-href contract as js/category-map.js's productPath().
 function linkedProductPath(prod) {
@@ -400,7 +436,7 @@ function linkedProductPath(prod) {
 // ItemList of its parts, each linked to its /parts/ page when the catalog
 // can address it. product-page.mjs owns the Product/Offer markup; repeating
 // offers here would be a second copy of price data to keep honest.
-function buildJsonLd(build, productsById) {
+function buildJsonLd(build, productsById, variants) {
   const name     = (build.name || '').trim() || 'Untitled build';
   const username = build.profiles && build.profiles.username;
   const image    = buildImage(build);
@@ -436,7 +472,7 @@ function buildJsonLd(build, productsById) {
       return {
         '@type': 'ListItem',
         position: i + 1,
-        name: clamp(partDisplayName(p) + (p.variantLabel ? ' (' + p.variantLabel + ')' : ''), 110),
+        name: clamp(partDisplayName(p) + (optionText(p, variants) ? ' (' + optionText(p, variants) + ')' : ''), 110),
         ...(path ? { url: SITE + path } : {}),
       };
     });
@@ -461,7 +497,7 @@ function buildJsonLd(build, productsById) {
   }];
 }
 
-function metaBlock(build, productsById) {
+function metaBlock(build, productsById, variants) {
   const title = buildTitle(build);
   const desc  = buildDescription(build);
   const image = buildImage(build);
@@ -505,7 +541,7 @@ function metaBlock(build, productsById) {
     // <, same as product-page.mjs and guide-page.mjs: user text inside
     // a <script> block must not be able to close it.
     '<script type="application/ld+json">' +
-      JSON.stringify(buildJsonLd(build, productsById || {})).replace(/</g, '\\u003c') +
+      JSON.stringify(buildJsonLd(build, productsById || {}, variants)).replace(/</g, '\\u003c') +
     '</script>',
     // The "More <model> builds" cards are server-only (the page's JS never
     // draws them), so their CSS rides with the server render too.
@@ -528,7 +564,7 @@ function fmtDate(iso) {
   return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
-function serverPartsHtml(build, productsById) {
+function serverPartsHtml(build, productsById, variants) {
   const parts = Array.isArray(build.parts_snapshot) ? build.parts_snapshot : [];
   if (!parts.length) {
     return '<div id="parts-container"><div class="no-parts-note">No parts listed for this build yet.</div></div>';
@@ -545,7 +581,7 @@ function serverPartsHtml(build, productsById) {
     const meta = prod && CATEGORY_META[prod.category];
     const nameTxt = (p.name ? String(p.name) : '').replace(/\s+/g, ' ').trim() || 'Unnamed part';
     const brandTxt = (p.brand ? String(p.brand) : '').replace(/\s+/g, ' ').trim() || 'Unknown brand';
-    const variantTxt = p.variantLabel ? String(p.variantLabel) : (p.variant ? String(p.variant) : '');
+    const variantTxt = optionText(p, variants);
     return '<div class="part-card"><div class="part-card-top"><div class="part-body">' +
       (meta ? '<div class="part-type">' + esc(meta[2]) + '</div>' : '') +
       '<div class="part-brand">' + esc(brandTxt) + '</div>' +
@@ -569,7 +605,7 @@ function serverPartsHtml(build, productsById) {
     '<div class="parts-list">' + cards + '</div></div>';
 }
 
-function injectBody(page, build, productsById, { priced, more } = {}) {
+function injectBody(page, build, productsById, { priced, more, variants } = {}) {
   const name       = (build.name || '').trim() || 'Untitled build';
   const platform   = (build.platforms && build.platforms.name) || '';
   const model      = buildModel(build);
@@ -661,7 +697,7 @@ function injectBody(page, build, productsById, { priced, more } = {}) {
   }
 
   html = html.replace('<div id="parts-container"></div>',
-    () => serverPartsHtml(build, productsById));
+    () => serverPartsHtml(build, productsById, variants));
 
   // "More P365 XMacro builds" — other approved builds recorded as the same
   // model (or, for an FCU build, other FCU builds), up to six, newest
@@ -871,7 +907,7 @@ export default async (req) => {
   // headers below. Only a build recorded as a model, or as FCU, has
   // siblings to look for.
   const model = buildModel(build);
-  const [productsById, priced, more] = await Promise.all([
+  const [productsById, priced, more, variants] = await Promise.all([
     fetchLinkedProducts(build),
     fetchPriceTotals([build]).then((m) => m[build.id])
       .catch((err) => { console.error('[build-og] price lookup failed', err); return { total: null, count: 0, of: (build.parts_snapshot || []).length }; }),
@@ -880,6 +916,7 @@ export default async (req) => {
                       excludeId: build.id, limit: 6 })
           .catch((err) => { console.error('[build-og] sibling builds lookup failed', err); return []; })
       : Promise.resolve([]),
+    fetchLiveVariants(build),
   ]);
 
   const page = await loadPage();
@@ -898,7 +935,7 @@ export default async (req) => {
     // behave — visible, not spinning.
     return diag(new Response(
       '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1.0"/>' + metaBlock(build, productsById) +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0"/>' + metaBlock(build, productsById, variants) +
       '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
       'background:#0e0f11;color:#e8e6e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}' +
       'a{color:#4a9edd;text-decoration:none}.s{font-size:13px;color:#888780;margin:10px 0 22px}</style>' +
@@ -939,8 +976,8 @@ export default async (req) => {
     page
       .replace('<link rel="canonical" href="https://gunforma.com/gunforma-build-detail.html" />\n', '')
       .replace('<meta name="description" content="View a complete pistol build — every part, every photo, total cost, and affiliate links to buy." />\n', '')
-      .replace('<title>Gunforma build</title>', () => metaBlock(build, productsById)),
-    build, productsById, { priced, more });
+      .replace('<title>Gunforma build</title>', () => metaBlock(build, productsById, variants)),
+    build, productsById, { priced, more, variants });
 
   return diag(new Response(html, {
     status: 200,
@@ -957,6 +994,9 @@ export default async (req) => {
       'x-build-og-model': model.kind === 'gun' ? (model.slug || 'gun') : model.kind,
       'x-build-og-priced': priced.count + '/' + priced.of,
       'x-build-og-more': String(more.length),
+      // Which option text the parts list was served with: live:<found>/<asked>
+      // (the rest fell back to the saved copy), n/a, failed or no-rule.
+      'x-build-og-variants': variants.status,
     },
   }));
 };

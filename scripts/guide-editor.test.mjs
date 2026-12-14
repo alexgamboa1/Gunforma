@@ -102,7 +102,7 @@ function loadPage(file, marker, { confirm = () => true, store = {}, session = {}
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of ['js/category-map.js', 'js/build-categories.js', 'js/display-name.js',
-    'js/variant-label.js', 'js/variant-swatch.js', 'js/option-price.js', 'js/maker-link.js', 'js/affiliate.js',
+    'js/variant-label.js', 'js/live-variant.js', 'js/variant-swatch.js', 'js/option-price.js', 'js/maker-link.js', 'js/affiliate.js',
     'js/frame-fit.js', 'js/slide-fit.js', 'js/armory-fit.js', 'js/guide-url.js',
     'js/build-total.js', 'js/armory-builds.js', 'js/favorites.js', 'js/armory-share.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
