@@ -208,6 +208,11 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/history-revert.sql
 
+      - name: retailer links are built, checked, retired and revertable
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/retailer-links.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.

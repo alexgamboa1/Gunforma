@@ -61,7 +61,11 @@ const lifted = [
   F('peKey'), F('peStrip'), F('peList'), F('peField'), F('peShown'), F('peSearchKey'), F('peSearch'), AF('peLoadSearch'), F('peResultsHtml'),
   F('renderEditSearch'), F('peFormOf'), F('peValues'), F('peChanges'), F('peSig'), F('peProblems'), AF('peLoadPart'), AF('peLoadReadonly'),
   AF('peLoadHistory'), F('peMarkNav'), F('peSecHtml'), F('peFieldHtml'), F('peLockedHtml'), F('peSpecHtml'), F('peFitsHtml'),
-  F('peRetailersHtml'), F('peWhen'), F('peSameSubject'), F('peNorm'), F('peRvText'), F('peRevertWhy'), F('peEntryWhy'), F('peRvButton'), F('peHistoryHtml'),
+  line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
+  F('lkLinks'), F('lkLink'), F('lkVariantLive'), F('lkVariantName'), F('lkFormOf'), F('lkUrlBad'), F('lkWhyNot'), F('lkChanges'), F('lkPayload'),
+  F('lkSig'), F('lkProblems'), F('lkBtn'), F('lkFormHtml'), F('lkRowHtml'), F('peRetailersHtml'), F('peRefreshLinks'), F('lkStart'), F('lkRedraw'),
+  F('lkInput'), AF('lkCall'), AF('lkCheck'), AF('lkSave'), F('lkCancel'), F('lkPanelHtml'), F('peIsEdit'),
+  F('peWhen'), F('peSameSubject'), F('peNorm'), F('peRvText'), F('peRevertWhy'), F('peEntryWhy'), F('peRvButton'), F('peHistoryHtml'),
   F('peRefreshHistory'), F('peRvStart'), AF('peRvCall'), F('peRvMoved'), AF('peRvCheck'), AF('peRvSave'), F('peRvCancel'), F('peRvPanelHtml'), F('renderEditMode'), F('peRefresh'), F('pePanel'), AF('peCall'), AF('peCheck'), AF('peSave'),
   F('peCancel'), AF('peReload'), F('peInput'), F('peClick'), AF('initEditMode'), F('onInput'), F('onClick'), F('renderPanel'), F('afterChange'),
 ].join('\n');
@@ -87,12 +91,22 @@ const SEARCH_ROWS = [
   { id: 'p-2', slug: 'norsso-reptile-c-p365xl', name: 'Reptile C', category: 'slide', brand_id: 'm-norsso', is_discontinued: false },
   { id: 'p-3', slug: 'norsso-old-slide', name: 'Old Slide 3.1', category: 'slide', brand_id: 'm-norsso', is_discontinued: true },
 ];
+// Retailer links, as the section reads them (LK_COLS). Obviously fake shops.
+const AWIN_A = 'https://www.awin1.com/cread.php?awinmid=99001&awinaffid=2959345&clickref=build-detail_edittest-p365-ledge&ued=https%3A%2F%2Fshop.example.com%2Fledge';
+const LINK_A = { id: 'l-a', variant_id: 'v-black', url: 'https://shop.example.com/ledge', affiliate_url: AWIN_A, notes: null, op_mpn: 'ETL-MPN', op_gtin: null,
+  op_merchant_product_id: null, op_last_matched_by: 'stored_op_mpn', retired_at: null, street_price: 37.5, in_stock: true, last_checked: '2026-12-13',
+  created_at: '2026-12-01T00:00:00Z', partners: { slug: 'example-shop', name: 'Example Shop' } };
+const LINK_R = { id: 'l-r', variant_id: 'v-black', url: 'https://plain.example.com/ledge', affiliate_url: null, notes: 'old listing', op_mpn: null, op_gtin: null,
+  op_merchant_product_id: null, op_last_matched_by: null, retired_at: '2026-12-10T00:00:00Z', street_price: null, in_stock: null, last_checked: null,
+  created_at: '2026-11-01T00:00:00Z', partners: { slug: 'plain-shop', name: 'Plain Shop' } };
+const LINK_OLD = Object.assign({}, LINK_A, { id: 'l-old', variant_id: 'v-old', retired_at: '2026-12-01T00:00:00Z' });
+const LINKS = [LINK_R, LINK_A, LINK_OLD];
 const VARIANT_ROWS = [
   { product_id: PART.id, sku: 'ETL-BLK', retired_at: null }, { product_id: PART.id, sku: 'ETL-RED', retired_at: '2026-12-01' },
   { product_id: 'p-2', sku: 'NRC-RMR-BLK', retired_at: null }, { product_id: 'p-2', sku: 'NRC-2', retired_at: null },
 ];
 
-function page({ key = PART.slug, rpc, part = PART, history } = {}) {
+function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}) {
   const calls = [], reads = [], els = {}, changed = {};
   const nav = ['gunforma-admin-queue.html', 'gunforma-admin-part.html', 'gunforma-admin-part.html?edit', 'gunforma-admin-data.html'].map((href) => {
     const cls = new Set(href === 'gunforma-admin-part.html' ? ['nav-right-link', 'here'] : ['nav-right-link']);
@@ -106,6 +120,8 @@ function page({ key = PART.slug, rpc, part = PART, history } = {}) {
       if (sel === '[data-pef]') return Array.from((els.app ? els.app.innerHTML : '').matchAll(/data-pef="([a-z_]+)"/g)).map((m) => ({
         dataset: { pef: m[1] }, classList: { toggle: (c, on) => { changed[m[1]] = on; } } }));
       if (sel === '.nav-right .nav-right-link') return nav;
+      if (sel === '[data-lkf]') return Array.from(((els['pe-links-body'] || {}).innerHTML || '').matchAll(/data-lkf="([a-z_]+)"/g)).map((m) => ({
+        dataset: { lkf: m[1] }, classList: { toggle: (c, on) => { changed['lk.' + m[1]] = on; } } }));
       return [];
     },
     querySelector: (sel) => (sel === '[data-pe-search]' ? { focus() {} } : null),
@@ -113,14 +129,14 @@ function page({ key = PART.slug, rpc, part = PART, history } = {}) {
   const table = (t) => {
     if (t === 'products') return reads.filter((r) => r.t === 'products').length === 1 && key === '' ? SEARCH_ROWS : [part];
     return ({ product_internal: { internal_notes: 'Staff only.' }, product_platforms: [{ platform_id: 'pl-365' }], product_variants: VARIANT_ROWS,
-      affiliate_links: [{ variant_id: 'v-black', url: 'https://shop.example.com/ledge', partners: { name: 'Example Shop' }, retired_at: null }] })[t] ?? [];
+      affiliate_links: links })[t] ?? [];
   };
   const sb = {
     rpc: async (fn, args) => {
       calls.push({ fn, args: JSON.parse(JSON.stringify(args)) });
       if (rpc) { const r = await rpc(fn, args); if (r) return r; }
       if (fn === 'part_history') return { data: history || [{ at: '2026-12-14T09:00:00Z', kind: 'part', action: 'edit', who: 'test_admin', changes: [{ text: 'Name "A" → "B"' }] }], error: null };
-      if (fn !== 'update_product' && fn !== 'update_variant') throw new Error('unexpected rpc ' + fn);
+      if (fn !== 'update_product' && fn !== 'update_variant' && fn !== 'update_variant_links') throw new Error('unexpected rpc ' + fn);
       const changes = Object.keys(args.p_changes).map((k) => ({ field: k, text: k + ' old → new' }));
       return args.p_dry_run
         ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes, warnings: [], impact: [], approved: true, missing: [] }) } }
@@ -142,6 +158,7 @@ function page({ key = PART.slug, rpc, part = PART, history } = {}) {
     L: { platforms: [{ id: 'pl-365', slug: 'p365', name: 'P365' }, { id: 'pl-320', slug: 'p320', name: 'P320' }],
          manufacturers: [{ id: 'm-edit', name: 'Edittest' }, { id: 'm-norsso', name: 'Norsso' }],
          materials: [{ material_family: 'Aluminum' }, { material_family: 'Steel' }], rules: [], optic_cuts: [], products: SEARCH_ROWS,
+         partners: [{ id: 'pa-1', slug: 'example-shop', name: 'Example Shop' }, { id: 'pa-2', slug: 'plain-shop', name: 'Plain Shop' }],
          productPlatforms: [{ product_id: PART.id, platform_id: 'pl-365' }, { product_id: 'p-2', platform_id: 'pl-365' }, { product_id: 'p-3', platform_id: 'pl-365' }] },
     sb, calls, reads, changed, nav, els, panel: () => el('panel').innerHTML, app: () => el('app').innerHTML,
   };
@@ -168,7 +185,8 @@ function page({ key = PART.slug, rpc, part = PART, history } = {}) {
     function vmOpen() {} function vmClose() {} function vmConfirm() {} function runCheck() { env.addCheck = true; } function runSave() {} function addColour() {}
     function annotateLinks() {} function refreshRequiredMarks() {} function currentSig() { return null; } function renderVModal() {}
     ${lifted}
-    return { peSearch, peResultsHtml, renderEditMode, peRefreshHistory, initEditMode, onInput, onClick, peChanges, peProblems, peValues, get S() { return S; } };`);
+    return { peSearch, peResultsHtml, renderEditMode, peRefreshHistory, initEditMode, onInput, onClick, peChanges, peProblems, peValues,
+      get LK_FIELDS() { return LK_FIELDS; }, get S() { return S; } };`);
   const api = fn(env, window, document, sb, location);
   return Object.assign(env, api);
 }
@@ -228,8 +246,8 @@ test('?edit=<slug> opens the part prefilled in the add-a-part sections, variants
   assert.match(vh, /data-act="vm-restore" data-id="v-old"/);
   assert.match(vh, /href="gunforma-admin-part\.html\?product=edittest-p365-ledge">Add a variant to this part/);
   // read-only sections say so; the retailer row is shown; history is listed
-  assert.equal((h.match(/Read-only until Phase 2/g) || []).length, 3);
-  assert.match(h, /Example Shop<\/strong> · https:\/\/shop\.example\.com\/ledge/);
+  assert.equal((h.match(/Read-only until Phase 2b: spec sheets and fits-with rules/g) || []).length, 2);
+  assert.match(h, /Example Shop<\/strong> · <a href="https:\/\/shop\.example\.com\/ledge"/);
   assert.match(h, /2026-12-14 09:00 UTC<\/strong> · test_admin · Part · edit<\/div><ul><li>Name &quot;A&quot; → &quot;B&quot;/);
   // the product row is read with its updated_at; nothing is written by opening
   assert.ok(p.reads.find((r) => r.t === 'products').select.split(',').includes('updated_at'));
@@ -495,3 +513,204 @@ test('Cancel drops the revert and sends nothing more', async () => {
   assert.equal(rvCalls(p).length, n);
 });
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// ------------------------------------------------- retailer links (Phase 2a)
+const links = (p) => (p.els['pe-links-body'] && p.els['pe-links-body'].innerHTML) || p.app();
+const act = (p, a, id) => p.onClick({ target: { closest: () => ({ dataset: { act: a, id }, disabled: false }) } });
+const lkType = (p, k, value) => p.onInput({ target: { dataset: { lk: k }, value, closest: () => null, hasAttribute: () => false } });
+const lkCalls = (p) => p.calls.filter((c) => c.fn === 'update_variant_links');
+const lkDry = (changes, warnings = []) => (fn, a) => fn === 'update_variant_links' && a.p_dry_run && { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes, warnings }) } };
+
+test('Retailers: every link per variant, editable, with the sync\'s columns shown and never an input', async () => {
+  const p = await opened();
+  const h = links(p);
+  assert.match(p.app(), /<span class="card-title">Retailers <span class="pe-count" id="pe-count-retailers"><\/span><\/span><span class="card-hint">Add, Change, Retire link, Restore link<\/span>/);
+  assert.doesNotMatch(p.app(), /Read-only until Phase 2[^b]/, 'Retailers still says read-only');
+  assert.match(h, /data-locked="sync"><div class="field-label">Price · stock · last checked · matched by<\/div><div class="field-note">Locked: the nightly price sync owns prices, stock and the last-checked date\. Shown on each link, never sent from here\./);
+  // the live link: retailer, URL, tracked link, pins, the sync's values, Change + Retire link
+  assert.match(h, /<strong>Example Shop<\/strong> · <a href="https:\/\/shop\.example\.com\/ledge" target="_blank" rel="noopener nofollow">/);
+  assert.ok(h.includes('Tracked link: <code class="pe-code">' + esc(AWIN_A) + '</code>'));
+  assert.match(h, /Sync pins: MPN ETL-MPN · GTIN — · merchant product id —/);
+  assert.match(h, /\$37\.50 · in stock · last checked 2026-12-13 · matched by stored_op_mpn · <em>the nightly sync's<\/em>/);
+  assert.match(h, /data-act="lk-change" data-id="l-a">Change<\/button><button class="btn small" data-act="lk-retire" data-id="l-a">Retire link<\/button>/);
+  // a retired link offers Restore link and says it earns nothing; the live one is listed first
+  assert.ok(h.indexOf('data-link="l-a"') < h.indexOf('data-link="l-r"'));
+  assert.match(h, /<div class="pe-link retired" data-link="l-r">[\s\S]*?retired 2026-12-10[\s\S]*?<strong>none<\/strong>: this link earns no commission\.[\s\S]*?data-act="lk-restore" data-id="l-r">Restore link</);
+  // a retired variant's link stays retired, with the reason, and no Add
+  assert.match(h, /<div class="pe-lv" data-lv="v-old">[\s\S]*?retired variant[\s\S]*?The variant is retired, and its links stay retired with it: Restore the variant first\.<\/span>/);
+  assert.doesNotMatch(h, /data-act="lk-restore" data-id="l-old"/);
+  assert.match(h, /data-act="lk-add" data-id="v-black">\+ Add a link</);
+  assert.doesNotMatch(h, /data-act="lk-add" data-id="v-old"/);
+  // only the seven link fields are ever sent; the sync's four are not among them
+  assert.deepEqual(p.LK_FIELDS.map((f) => f.k), ['partner_slug', 'url', 'affiliate_url', 'notes', 'op_mpn', 'op_gtin', 'op_merchant_product_id']);
+  act(p, 'lk-change', 'l-a');
+  for (const k of ['street_price', 'in_stock', 'last_checked', 'op_last_matched_by', 'retired_at']) assert.ok(!links(p).includes('data-lk="' + k + '"'), k + ' has an input');
+  assert.equal(lkCalls(p).length, 0, 'opening a form sent something');
+});
+
+test('Add a link: Check first, the tracked link is the database\'s (built, shown), then Save link sends the same', async () => {
+  const built = 'https://www.awin1.com/cread.php?awinmid=99001&awinaffid=2959345&clickref=build-detail_edittest-p365-ledge&ued=https%3A%2F%2Fshop.example.com%2Fnew';
+  const p = await opened({ rpc: lkDry([
+    { field: 'partner_slug', text: 'New link · Retailer: Example Shop' }, { field: 'url', text: 'New link · Retailer URL: https://shop.example.com/new' },
+    { field: 'affiliate_url', to: built, text: 'New link · Tracked link: ' + built + ' (built)' }]) });
+  act(p, 'lk-add', 'v-black');
+  assert.match(links(p), /<div class="pe-link-form" id="lk-form"><div class="field-label">New link for Black<\/div>/);
+  assert.match(links(p), /Leave it blank: the database builds it for an Awin retailer/);
+  assert.match(p.panel(), /<h3>Retailer link<\/h3>/);
+  assert.match(p.panel(), /Choose the retailer\.[\s\S]*Paste the retailer URL\./);
+  assert.match(p.panel(), /data-act="lk-check" disabled>Check</);
+  lkType(p, 'partner_slug', 'example-shop');
+  lkType(p, 'url', 'https://shop.example.com/new');
+  assert.match(p.panel(), /data-act="lk-check">Check</);
+  assert.match(p.panel(), /data-act="lk-save" disabled>Save link</);
+  act(p, 'lk-check'); await settle();
+  // the page never builds a tracked link: it sends none, and shows the one the database built
+  assert.deepEqual(lkCalls(p).map((c) => c.args), [{ p_variant_id: 'v-black', p_changes: { add: [{ partner_slug: 'example-shop', url: 'https://shop.example.com/new' }] }, p_dry_run: true }]);
+  assert.ok(p.panel().includes('<li>New link · Tracked link: ' + esc(built) + ' (built)</li>'));
+  assert.match(p.panel(), /Check passed — dry run, nothing written\.<\/strong> Save link writes exactly this:/);
+  assert.match(p.panel(), /data-act="lk-save">Save link</);
+  act(p, 'lk-save'); await settle();
+  const save = lkCalls(p).filter((c) => !c.args.p_dry_run);
+  assert.equal(save.length, 1);
+  assert.deepEqual(save[0].args.p_changes, { add: [{ partner_slug: 'example-shop', url: 'https://shop.example.com/new' }] });
+  assert.equal(p.S.pe.lk, null);
+});
+
+test('a refused link shows the database\'s words, both merchant ids, and keeps Save off', async () => {
+  for (const [err, want] of [
+    [{ code: 'P0001', message: 'update_variant_links: new Example Shop link: the tracked link carries Awin merchant 46059 but partner "example-shop" is merchant 99001.' },
+      /Refused\.<\/strong> new Example Shop link: the tracked link carries Awin merchant 46059 but partner &quot;example-shop&quot; is merchant 99001\./],
+    [{ code: 'P0001', message: 'update_variant_links: The retailer URL must be a web address starting with http:// or https://, with no spaces (got "ftp://x").' },
+      /Refused\.<\/strong> The retailer URL must be a web address/],
+    [{ code: 'PGRST202', message: 'Could not find the function' }, /Refused\.<\/strong> Not switched on yet: the retailer links migration \(update_variant_links\) is not applied\./],
+  ]) {
+    const p = await opened({ rpc: (fn) => fn === 'update_variant_links' && { data: null, error: err } });
+    act(p, 'lk-add', 'v-black');
+    lkType(p, 'partner_slug', 'example-shop'); lkType(p, 'url', 'https://shop.example.com/new');
+    lkType(p, 'affiliate_url', 'https://www.awin1.com/cread.php?awinmid=46059');
+    act(p, 'lk-check'); await settle();
+    assert.match(p.panel(), want);
+    assert.ok(!p.panel().includes('update_variant_links:'), 'function prefix shown');
+    assert.match(p.panel(), /data-act="lk-save" disabled>Save link</);
+  }
+});
+
+test('only http(s) addresses leave the page; a typo is named and nothing is sent', async () => {
+  const p = await opened();
+  act(p, 'lk-add', 'v-black');
+  lkType(p, 'partner_slug', 'plain-shop');
+  for (const bad of ['ftp://plain.example.com/x', 'www.example.com/x', 'javascript:alert(1)', 'https://plain example.com']) {
+    lkType(p, 'url', bad);
+    assert.match(p.panel(), /The retailer URL must start with http:\/\/ or https:\/\/ and have no spaces\./, bad);
+    assert.match(p.panel(), /data-act="lk-check" disabled>/);
+    act(p, 'lk-check'); await settle();
+  }
+  lkType(p, 'url', 'https://plain.example.com/x'); lkType(p, 'affiliate_url', 'data:text/html,x');
+  assert.match(p.panel(), /The tracked link must start with http:\/\/ or https:\/\/ and have no spaces\./);
+  assert.equal(lkCalls(p).length, 0);
+});
+
+test('Change: only what differs is sent; a new URL or retailer leaves the tracked link to the database to rebuild; emptied, it is rebuilt', async () => {
+  const rebuilt = 'https://www.awin1.com/cread.php?awinmid=99001&awinaffid=2959345&clickref=build-detail_edittest-p365-ledge&ued=https%3A%2F%2Fshop.example.com%2Fledge-v2';
+  const p = await opened({ rpc: lkDry([
+    { field: 'url', text: 'Example Shop link · Retailer URL: https://shop.example.com/ledge → https://shop.example.com/ledge-v2' },
+    { field: 'affiliate_url', text: 'Example Shop link · Tracked link: ' + AWIN_A + ' → ' + rebuilt + ' (rebuilt)' }],
+    ['Example Shop link: the sync pins stay (Sync pin: MPN ETL-MPN). …']) });
+  act(p, 'lk-change', 'l-a');
+  const f = links(p);
+  assert.match(f, /<div class="field-label">Change this link<\/div>/);
+  assert.match(f, /<option value="example-shop" selected>Example Shop<\/option>/);
+  assert.ok(f.includes('data-lk="affiliate_url" autocomplete="off" inputmode="url" placeholder="https://" value="' + esc(AWIN_A) + '"'));
+  assert.match(f, /A new retailer or URL rebuilds it; empty it to rebuild it\./);
+  assert.match(f, /data-lk="op_mpn" autocomplete="off" value="ETL-MPN"/);
+  assert.match(p.panel(), /Nothing differs from the saved link yet\./);
+  lkType(p, 'url', 'https://shop.example.com/ledge-v2');
+  assert.equal(p.changed['lk.url'], true);
+  assert.equal(p.changed['lk.affiliate_url'], false);
+  act(p, 'lk-check'); await settle();
+  assert.deepEqual(lkCalls(p)[0].args, { p_variant_id: 'v-black', p_changes: { change: [{ id: 'l-a', url: 'https://shop.example.com/ledge-v2' }] }, p_dry_run: true });
+  assert.ok(p.panel().includes(esc(AWIN_A) + ' → ' + esc(rebuilt) + ' (rebuilt)'), 'the rebuilt tracked link is not in the before → after');
+  assert.match(p.panel(), /outcome-tag">Warning<\/span>Example Shop link: the sync pins stay/);
+  assert.match(p.panel(), /data-act="lk-save">Save changes</);
+  // the form moves after the Check: Save goes off until a new one
+  lkType(p, 'notes', 'moved');
+  assert.match(p.panel(), /The form has changed since the last Check\./);
+  assert.match(p.panel(), /data-act="lk-save" disabled>/);
+  // emptied, the tracked link goes as null: the database rebuilds it
+  lkType(p, 'notes', ''); lkType(p, 'url', LINK_A.url); lkType(p, 'affiliate_url', '');
+  act(p, 'lk-check'); await settle();
+  assert.deepEqual(lkCalls(p).at(-1).args.p_changes, { change: [{ id: 'l-a', affiliate_url: null }] });
+  // a retailer change alone sends only the retailer
+  lkType(p, 'affiliate_url', AWIN_A); lkType(p, 'partner_slug', 'plain-shop');
+  act(p, 'lk-check'); await settle();
+  assert.deepEqual(lkCalls(p).at(-1).args.p_changes, { change: [{ id: 'l-a', partner_slug: 'plain-shop' }] });
+});
+
+test('Retire link and Restore link: Check runs at once, the panel says what /go/ does, then one call', async () => {
+  const p = await opened({ rpc: lkDry([{ text: 'Retire the Example Shop · https://shop.example.com/ledge link: it leaves every buy box, and /go/ answers "no longer available".' }]) });
+  act(p, 'lk-retire', 'l-a'); await settle();
+  assert.deepEqual(lkCalls(p)[0].args, { p_variant_id: 'v-black', p_changes: { retire: ['l-a'] }, p_dry_run: true });
+  assert.match(p.panel(), /Retire the Example Shop link to https:\/\/shop\.example\.com\/ledge: it leaves every buy box, and its \/go\/ link answers &quot;no longer available&quot;\. Its clicks and price history are kept/);
+  assert.doesNotMatch(p.panel(), /data-act="lk-check"/, 'a retire has no form to check');
+  assert.match(p.panel(), /data-act="lk-save">Retire link</);
+  assert.match(links(p), /<div class="pe-link on" data-link="l-a">/);
+  act(p, 'lk-save'); await settle();
+  assert.deepEqual(lkCalls(p).filter((c) => !c.args.p_dry_run).map((c) => c.args.p_changes), [{ retire: ['l-a'] }]);
+  const q = await opened();
+  act(q, 'lk-restore', 'l-r'); await settle();
+  assert.deepEqual(lkCalls(q)[0].args, { p_variant_id: 'v-black', p_changes: { restore: ['l-r'] }, p_dry_run: true });
+  // a link of a retired variant cannot be restored from here
+  const r = await opened();
+  act(r, 'lk-restore', 'l-old'); await settle();
+  assert.equal(lkCalls(r).length, 0);
+});
+
+test('one thing at a time: an open link turns the variant controls, Revert and the other links off, and a part edit turns links off', async () => {
+  const p = await opened({ history: [{ id: 3, at: '2026-12-11T08:00:00Z', kind: 'variant', action: 'edit', who: 'test_admin', subject: 'Black', variant_id: 'v-black',
+    changes: [{ field: 'msrp', label: 'MSRP', from: 38, to: 40, text: 'MSRP' }] }] });
+  act(p, 'lk-change', 'l-a');
+  const vh = p.els['sec-target'].innerHTML;
+  assert.match(vh, /data-act="ve-open" data-id="v-black" disabled>Change</);
+  assert.match(vh, /data-act="vm-retire" data-id="v-black" disabled/);
+  assert.match(vh, /data-act="vm-restore" data-id="v-old" disabled>Restore</, 'Restore stays on beside an open link form');
+  act(p, 've-open', 'v-black');
+  assert.equal(p.veOpened, undefined, 'a variant Change opened beside a link form');
+  assert.match(hist(p), /disabled title="Close the open link form first\."/);
+  assert.match(links(p), /data-act="lk-add" data-id="v-black" disabled title="Finish or cancel the open link first\."/);
+  act(p, 'lk-cancel');
+  assert.equal(p.S.pe.lk, null);
+  assert.equal(lkCalls(p).length, 0, 'Cancel sent something');
+  assert.match(p.els['sec-target'].innerHTML, /data-act="ve-open" data-id="v-black">Change</);
+  // the part form has changes: link controls are off and say why
+  type(p, 'name', 'Something else');
+  assert.match(links(p), /Link controls are off: Save or cancel the part changes first\./);
+  assert.match(links(p), /data-act="lk-change" data-id="l-a" disabled/);
+  act(p, 'lk-change', 'l-a');
+  assert.equal(p.S.pe.lk, null);
+});
+
+test('History: link changes revert through update_variant_links on THAT link; adds, retires and restores say how to undo', async () => {
+  const H_LINK = { id: 12, at: '2026-12-15T09:00:00Z', kind: 'link', action: 'link_edit', who: 'test_admin', subject: 'Example Shop · https://shop.example.com/ledge',
+    variant_subject: 'Black', variant_id: 'v-black', link_id: 'l-a',
+    changes: [{ field: 'url', label: 'Retailer URL', from: 'https://shop.example.com/old', to: 'https://shop.example.com/ledge', text: 'Example Shop link · Retailer URL: old → new' },
+              { field: 'affiliate_url', label: 'Tracked link', from: 'https://www.awin1.com/cread.php?awinmid=99001&old', to: AWIN_A, text: 'Example Shop link · Tracked link: … (rebuilt)' }] };
+  const p = await opened({ history: [H_LINK,
+    { id: 11, at: '2026-12-14T09:00:00Z', kind: 'link', action: 'link_retire', who: 'test_admin', subject: 'Plain Shop · https://plain.example.com/ledge', variant_subject: 'Black', variant_id: 'v-black', link_id: 'l-r', changes: [] },
+    { id: 10, at: '2026-12-13T09:00:00Z', kind: 'link', action: 'link_add', who: 'test_admin', subject: 'Example Shop · https://shop.example.com/ledge', variant_subject: 'Black', variant_id: 'v-black', link_id: 'l-a',
+      changes: [{ field: 'url', label: 'Retailer URL', from: null, to: 'https://shop.example.com/ledge', text: 'New link · Retailer URL: https://shop.example.com/ledge' }] },
+    { id: 9, at: '2026-12-12T09:00:00Z', kind: 'link', action: 'link_edit', who: 'test_admin', subject: 'Plain Shop · https://plain.example.com/ledge', variant_subject: 'Black', variant_id: 'v-black', link_id: 'l-r',
+      changes: [{ field: 'notes', label: 'Notes', from: null, to: 'old listing', text: 'Plain Shop link · Notes' }] },
+    { id: 8, at: '2026-12-11T09:00:00Z', kind: 'link', action: 'link_edit', who: 'test_admin', subject: 'Example Shop', variant_subject: 'Black', variant_id: 'v-black', link_id: 'l-a',
+      changes: [{ field: 'notes', label: 'Notes', from: null, to: 'sale', text: 'Example Shop link · Notes' }] },
+  ] });
+  const h = hist(p);
+  assert.match(h, /test_admin · Link &quot;Example Shop · https:\/\/shop\.example\.com\/ledge&quot; of variant &quot;Black&quot; · link changed/);
+  assert.match(h, /data-act="pe-rv" data-rv="0\|url">Revert Retailer URL<\/button>/);
+  assert.match(h, /data-act="pe-rv" data-rv="0\|\*">Revert this edit<\/button>/);
+  for (const why of ['Undo with Restore link on the link row.', 'Undo with Retire link on the link row.', 'This link is retired: Restore link first.',
+    'It is now (none), not what this edit set; it was changed outside this page.']) assert.ok(h.includes(esc(why)), 'reason missing: ' + why);
+  rvClick(p, 0, '*'); await settle();
+  assert.deepEqual(lkCalls(p).map((c) => c.args), [{ p_variant_id: 'v-black', p_dry_run: true,
+    p_changes: { change: [{ id: 'l-a', url: 'https://shop.example.com/old', affiliate_url: 'https://www.awin1.com/cread.php?awinmid=99001&old' }] } }]);
+  assert.match(p.panel(), /Revert the 2026-12-15 09:00 UTC edit of link &quot;Example Shop · https:\/\/shop\.example\.com\/ledge&quot;/);
+});

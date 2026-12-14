@@ -1743,7 +1743,7 @@ Registered today:
 | `scripts/admin-part-platforms.test.mjs` | the add-a-part page letting an admin tick two platforms for a part that is not an optic or a light (a magwell, a comp, a slide), which `create_product()` would only refuse at Check; an optic or light losing its multi-platform checkboxes; a switch from Optic to another category silently dropping a ticked platform instead of blocking until one is left; or the gate's sentence drifting from the database's "only optics and lights cross" — runs the page's own `togglePlatform`, `renderWhat` and `bodyBlocker` |
 | `scripts/admin-part-slide.test.mjs` | a slide variant's "Optic cut(s)" not checkbox chips over every `optic_cuts` row (`none` not clearing the rest or another cut not clearing `none`, the order ticked not kept as the primary-first list, two cuts not sent as `optic_cuts` or one not sent as `optic_cut`, several cuts not blocked before the migration, the footprints preview missing, the identity not the SET of cuts, an existing variant's full set not shown); the cut going back to a free-text box (a typo then refused only at Check, after the whole form), the dropdown missing an `optic_cuts` row or `none`, the identity mirror no longer reading `'none'` as blank, or a saved cut not matching a new row with the same cut in add-variant mode; the recoil-spring label (`slide_specs.required_spring_weight`, one string per platform + slide length — guard 6) typed freehand where slides of that platform + length already carry one, a P320 length with no slides not defaulting to SIG's part name, a platform switch leaving the old platform's label behind, a length switch not re-deriving it, another platform's label offered, or a disagreement silently picked; the Optic cut going optional again — a blank slide row not blocking Check and Save (in add-variant mode too), not marked red or not named by row, a value pre-selected, `none` refused, an `optic_cuts` row not selectable, another category gaining a required option, or an existing variant's saved cut not shown — runs the page's own `lookupOptions`, `variantHtml`, `identityOf`, `springLabelFor`, `syncSpringLabel`, `springFieldHtml`, `requiredOptionProblems`, `refreshRequiredMarks`, `saveReady`, `existingOptsHtml`, `runCheck` and `runSave` |
 | `scripts/admin-part-variant-edit.test.mjs` | the add-a-variant page's Change breaking its rules — a retired row offering Change, or Retire / Restore / Delete / another Change acting while a form is open; the form not prefilled with the saved label, colour, SKU, MSRP, notes, cut chips, extra photos and stray option values, or not drawn by the new-variant renderer (or carrying its duplicate / remove / retailer furniture); a field sent that did not change, a changed field not highlighted, a cleared text field not sent as null; Check enabled with nothing changed or with no cut ticked on a slide; Save changes enabled before a Check passed, or Save sending after the form moved since that Check; the dry run's before → after list not shown, a refusal shown with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the form; any write except `update_variant()` — runs the page's own `existingRowHtml`, `variantHtml`, `veOpen`, `veChanges`, `veProblems`, `veCheck`, `veSave`, `veStatusHtml`, `refreshEdit`, `onInput` and `onClick` against a recording stub |
-| `scripts/admin-part-edit.test.mjs` | the Edit part page (`gunforma-admin-part.html?edit`) breaking its rules — the search not matching brand, name, address and variant SKU (every word), or a result without brand + name, category, platform, active variant count and the discontinued badge; a part not opened prefilled in the add-a-part sections (Product, Fitment notes, Spec sheet, Fits with, Variants, Retailers, History) or its variants not the add-a-variant rows; slug, category or id shown without its locked reason, prices and stock without the sync's; a field sent that did not change, or sent without the loaded `updated_at`; a changed field not marked or counted; a blank required field reaching the database; Save changes on before a Check passed or after the form moved; the platform impact not listed; a stale refusal without Reload, a refusal with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the edits; Edit part not marked in the Admin bar in edit mode; the Edit links gone from Add a part, add-a-variant mode, Needs data or the queue; and History's Revert — a field without its Revert (or an entry of several without "Revert this edit"), a revert sending anything but the entry's old values, to anything but the function that made it (`update_variant` on the entry's own `variant_id` for a variant), or saving before its Check passed; a revert offered when a newer entry changed the same field, when the value now is not the entry's "to", or when the Check's current value is not; a refusal shown with its function prefix; a revert offered while the part form has changes or a Change form is open; an entry that cannot be reverted (retire, restore, delete, a retired or deleted variant, moving the default, a Material mirror, no variant id) hiding its reason — runs the page's own `pe*` functions, `renderTarget`, `onInput` and `onClick` against a recording stub |
+| `scripts/admin-part-edit.test.mjs` | the Edit part page (`gunforma-admin-part.html?edit`) breaking its rules — the search not matching brand, name, address and variant SKU (every word), or a result without brand + name, category, platform, active variant count and the discontinued badge; a part not opened prefilled in the add-a-part sections (Product, Fitment notes, Spec sheet, Fits with, Variants, Retailers, History) or its variants not the add-a-variant rows; slug, category or id shown without its locked reason, prices and stock without the sync's; a field sent that did not change, or sent without the loaded `updated_at`; a changed field not marked or counted; a blank required field reaching the database; Save changes on before a Check passed or after the form moved; the platform impact not listed; a stale refusal without Reload, a refusal with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the edits; Edit part not marked in the Admin bar in edit mode; the Edit links gone from Add a part, add-a-variant mode, Needs data or the queue; and History's Revert — a field without its Revert (or an entry of several without "Revert this edit"), a revert sending anything but the entry's old values, to anything but the function that made it (`update_variant` on the entry's own `variant_id` for a variant), or saving before its Check passed; a revert offered when a newer entry changed the same field, when the value now is not the entry's "to", or when the Check's current value is not; a refusal shown with its function prefix; a revert offered while the part form has changes or a Change form is open; an entry that cannot be reverted (retire, restore, delete, a retired or deleted variant, moving the default, a Material mirror, no variant id) hiding its reason; and the Retailers section (Phase 2a) — a link without its retailer, URL, tracked link, pins and the sync's price / stock / last checked / matched by, or an input for any sync column; a change sending a field that did not change, or the page sending a tracked link it built (it sends none; the database builds and rebuilds it, and the Check's before → after shows it), an emptied tracked link not sent as null (rebuild); a non-http(s) URL or tracked link leaving the page; Save on before a Check of exactly the form; a refusal (a merchant-id mismatch naming both ids, a bad URL, a pre-migration Check) shown with its function prefix or with Save on; Retire link / Restore link not checking at once, a retired variant's link offered Restore; a variant Change, Retire or Restore, another link control or a Revert left on while a link form is open, or link controls on while the part form has changes; a link entry in History not reverting through `update_variant_links` on its own `link_id`, or an add, a retire, a retired link or a link changed outside the page hiding its reason — runs the page's own `pe*` and `lk*` functions, `renderTarget`, `onInput` and `onClick` against a recording stub |
 | `scripts/admin-part-variant-retire.test.mjs` | the add-a-variant page's Retire / Restore / Delete writing anything but its one function (`retire_variant` / `restore_variant` / `delete_variant`) or writing a variant or link table directly; a write before Confirm, or Confirm enabled before the function's dry run passed; retiring the default without the new default in the same call (not preselected and named when only one other variant is live, a dry run before one is chosen), or a non-default retire sending one; Retire enabled on the only live variant; Delete enabled while `variant_references()` reports a blocker, or its reasons not shown; the delete dialog not saying how many photos go; retired variants not greyed with Restore; a refusal shown with its function prefix or not at all; a pre-migration page acting as if the functions existed; and the catalog, product page or Armory read (or `v_optic_slide_variant_fit`) no longer filtering `retired_at` — runs the page's own `existingRowHtml`, `vmWhyNot`, `vmCall`, `vmOpen`, `vmDryRun`, `vmConfirm`, `renderVModal` and `onClick` against a recording stub |
 | `scripts/optic-cuts.test.mjs` | a slide variant's several optic cuts read or worded wrong — `js/optic-cuts.js` not reading the `variant_optic_cuts` set in position order (else the one `optic_cut`), "No optic cut" / "X cut" / "display_name (value)" drifting, a plate row undoing a direct fit for the same cut; a slide page not listing every cut and, under each, exactly the approved live optics that fit through it, a two-option slide whose options differ not listed per option, the pre-migration fallback (`;column`) lost, a `none` slide listing optics; an optic page not listing each slide under the cut it fits through (direct before plate) or rendering a heading over nothing; `js/optic-cuts.js` dropped from product-page's `included_files` — runs the helper and `product-page.mjs` against a stubbed PostgREST. The database half is `supabase/tests/variant-optic-cuts.sql` in check-migrations |
 | `scripts/live-variant.test.mjs` | a saved part (a build's, a Gunforma guide's, an Armory build's `parts_snapshot` entry) showing the copy it saved instead of its live variant after `update_variant()` changed it — the `/b/` parts list or JSON-LD as served by `build-og.mjs`, the build page's hydration (`resolveVariant`), an opened Build Template's option, photo, "MSRP" or card total, or the Reddit / plain-text export's option or MSRP; a retired or deleted variant, or a failed variant read, not falling back to the saved copy (a blank option, or a 503); a live variant's missing MSRP or photo filled from the saved copy; `build-og.mjs` reading retired variants; `js/affiliate.js` keeping no `VARIANT_BY_ID`; or any surface writing to the snapshot it read — runs `js/live-variant.js`, `build-og.mjs` against a stubbed PostgREST, the pages' own scripts and `js/armory-share.js` over one fixture edited from "Black" $454 to "Stealth Black" $477, then retired |
@@ -2435,7 +2435,7 @@ the review queue's catalog-part note.
 - **Locked, refused by name with the reason**: slug and id (the address is
   permanent), category (decides the spec sheet), brand_id, replaced_by_id,
   the lowest_price columns, search_vector, timestamps, the sync's columns,
-  and specs / fits / links (Phase 2). The page shows slug, category and id
+  and specs / fits (Phase 2b; links are their own function, below). The page shows slug, category and id
   locked with those reasons. **A slug rename is not built**: it would need
   the old address 301ing (`netlify.toml` above `/parts/*`, both copies of
   the redirect list, `RETIRED` in `check-sitemap.mjs`, the pair in
@@ -2472,8 +2472,46 @@ the review queue's catalog-part note.
   an entry that cannot be reverted says why (retire → "Undo with Restore",
   a deleted or retired variant, moving the default, a spec-sheet mirror of
   Material, an open form).
-- `scripts/admin-part-edit.test.mjs` runs the page; `supabase/tests/product-edit.sql`
-  and `supabase/tests/history-revert.sql` every rule on the replayed database.
+- **Retailer links, Phase 2a** (2026-12-15). The Retailers section lists
+  every link per variant (live first, then retired; a retired variant's
+  links stay retired and say so) with its retailer, URL, tracked link,
+  notes, sync pins and the sync's price / stock / last checked / matched
+  by, shown and never sent. **+ Add a link**, **Change**, **Retire link**
+  and **Restore link** write through ONE function,
+  `update_variant_links(p_variant_id, p_changes, p_dry_run)`
+  (`supabase/migrations/20261215120000_update_variant_links.sql`) —
+  `p_changes` is `{add: [...], change: [{id, …}], retire: [id], restore:
+  [id]}` — one at a time, a dry run first, Save only on exactly what was
+  checked. A new function rather than more keys on `update_variant()`:
+  links are a list of rows with their own ids. **The tracked link is the
+  database's, never the page's**: `awin_tracked_url()` is the construction
+  `create_product()` always used (moved out of
+  `create_variants_for_product()`, which now calls it), built for an Awin
+  partner on add and REBUILT when the retailer or URL changes or the
+  tracked link is sent blank; `tracked_link_problem()` refuses a typed Awin
+  link whose merchant id is not the partner's, naming both (also in
+  `create_product()`, which now also refuses an Awin link on a partner with
+  no Awin id). `link_url_problem()`: http(s) only, in both writers. A
+  retailer without an Awin id gets no tracked link (a warning says it
+  earns nothing). Editable: partner_slug, url, affiliate_url, notes and the
+  three `op_*` pins (the sync fills an empty one and never overwrites, so
+  clearing one re-points the link — a URL or retailer change with pins
+  left set warns). Refused by name: the sync's four columns, retired_at,
+  variant_id, partner_id. No two live links to one retailer and URL on a
+  variant. Audit: `variant_changes` actions `link_add` / `link_edit` /
+  `link_retire` / `link_restore`, `detail.link_id` + `subject` +
+  `changes`; `part_history()` returns them as kind `link` with `link_id`,
+  and Revert sends a `link_edit`'s old values back through the same
+  function on that link (an add says "Undo with Retire link", a retire
+  "Undo with Restore link"). An ADDED link gets one baseline
+  `price_history` row from its existing trigger, exactly as
+  `create_product()`'s do; a change, retire or restore writes none.
+  Retire is `retired_at`, so `/go/<id>` (which reads `retired_at=is.null`)
+  answers its 404 "no longer available" at once; buy boxes on cached pages
+  follow within the hour.
+- `scripts/admin-part-edit.test.mjs` runs the page; `supabase/tests/product-edit.sql`,
+  `supabase/tests/history-revert.sql` and `supabase/tests/retailer-links.sql`
+  every rule on the replayed database.
 
 **The Admin bar is one list on every admin page** (2026-12-14): Review
 queue · Post a build · Add a part · Edit part · Needs data · Field notes ·
@@ -2486,9 +2524,9 @@ keeps Queue and Post build. `check-nav.mjs` holds all of it.
 
 Logged for later, not built:
 
-- **Phase 2 of editing**: spec sheets, fits-with rules and retailer links
-  (the three read-only sections of Edit part). Variants and the part's own
-  fields are above.
+- **Phase 2b of editing**: spec sheets and fits-with rules (the two
+  read-only sections of Edit part). Variants, retailer links and the part's
+  own fields are above.
 - **`sig-sauer-manual-safety-kit-p365` has two live variants identical on
   every option**: "Rose Gold", `…-matte-rose` (SKU 8901340) and
   `…-rose-gold` (SKU 8901337). Left alone by ruling; one can now be retired
@@ -2925,15 +2963,19 @@ flag never worked**.
 
 ## Adding an affiliate link (CSV import)
 
-New `affiliate_links` rows come from two places:
+New `affiliate_links` rows come from three places:
 
 - **`create_product()`**, for a new product's links. See **Adding a
   product**. It builds the tracked URL and never sets the sync's columns.
+- **The Edit part page's Retailers section**, through
+  `update_variant_links()`, for a link on a product that exists — the
+  same construction and checks, plus change / retire / restore. See
+  **Editing a part's own details**. Prefer it to the CSV.
 - **The Supabase dashboard's CSV import**, for a link on a product that
   already exists. This section covers the CSV.
 
 Nothing else inserts into the table. The nightly sync only PATCHes existing
-rows, and no page writes it.
+rows.
 
 **The template's columns, in order:**
 

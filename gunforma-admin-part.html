@@ -224,6 +224,15 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 .pe-impact ul { margin: 4px 0 0; padding-left: 18px; }
 .pe-hist .btn.small { margin-left: 6px; padding: 2px 8px; font-size: 10px; }
 .pe-rv-why { font-size: 11px; color: #777; }
+.pe-lv { border-top: 1px solid #eee; padding: 12px 0 4px; }
+.pe-lv-head { font-size: 13px; margin-bottom: 8px; }
+.pe-link { border: 1px solid #e5e5e0; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.pe-link.retired { background: #f6f6f3; color: #777; }
+.pe-link.on { border-color: #1d6fb8; }
+.pe-link .vactions { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pe-link-form { border: 1px solid #1d6fb8; border-radius: 6px; padding: 12px; margin-bottom: 8px; background: #f7fafd; }
+.pe-code { font-size: 11px; word-break: break-all; background: #f4f3ee; padding: 1px 4px; border-radius: 3px; }
+.pe-sync { color: #777; }
 </style>
 </head>
 <body>
@@ -1012,7 +1021,7 @@ function veProblems() {
   return out;
 }
 async function veOpen(id) {
-  if (S.edit || S.vm) return;
+  if (S.edit || S.vm || (S.pe && S.pe.lk)) return;
   const x = S.target.variants.find(function (o) { return o.id === id; });
   if (!x) return;   // only active variants open; a retired one is restored first
   const g = await sb.from('variant_images').select('url,position').eq('variant_id', id).gt('position', 1).order('position');
@@ -1142,8 +1151,9 @@ function veMounted() {
 // page loaded it, Check is its dry run, and Save changes is on only while
 // the form is exactly what that Check saw. Variants are the add-a-variant
 // list itself (renderTarget: Change / Retire / Restore / Delete, #328–#330),
-// not a copy. Spec sheet, Fits with and Retailers are read-only until
-// Phase 2 and say so. Everything the database refuses comes back in its
+// not a copy. Retailers (Phase 2a) are edited through update_variant_links()
+// (see "retailer links" below). Spec sheet and Fits with are read-only until
+// Phase 2b and say so. Everything the database refuses comes back in its
 // own words, without the function prefix.
 const PE_FIELDS = [
   { k: 'brand', label: 'Brand', sec: 'product', req: true, list: 'dl-brands' },
@@ -1175,7 +1185,7 @@ const PE_LOCKED = [
 const PE_SYNC_WHY = 'Locked: the nightly price sync owns prices, stock and the last-checked date.';
 const PE_SECTIONS = [['product', 'Product'], ['notes', 'Fitment notes'], ['spec', 'Spec sheet'], ['fits', 'Fits with'],
   ['variants', 'Variants'], ['retailers', 'Retailers'], ['history', 'History']];
-const PE_PHASE2 = 'Read-only until Phase 2: spec sheets, fits-with rules and retailer links are edited in the next change.';
+const PE_PHASE2 = 'Read-only until Phase 2b: spec sheets and fits-with rules are edited in a later change.';
 // Fits-with rows, read-only here: which table holds them for each category.
 const PE_FITS = {
   barrel: [{ table: 'barrel_slide_requirements', col: 'barrel_product_id', other: 'slide_product_id', label: 'Fits only these slides' }],
@@ -1342,7 +1352,7 @@ async function peLoadReadonly() {
   });
   const ids = S.target ? S.target.variants.concat(S.target.retired).map(function (x) { return x.id; }) : [];
   if (ids.length) {
-    jobs.push(sb.from('affiliate_links').select('variant_id,url,affiliate_url,retired_at,street_price,in_stock,last_checked,partners(name)').in('variant_id', ids)
+    jobs.push(sb.from('affiliate_links').select(LK_COLS).in('variant_id', ids).order('created_at')
       .then(function (r) { ro.links = r.error ? { error: r.error.message } : (r.data || []); }));
   }
   await Promise.all(jobs);
@@ -1427,17 +1437,249 @@ function peFitsHtml() {
                      : '<div class="field-note">None: no claim either way.</div>') + '</div>';
   }).join('');
 }
+// ---- retailer links (Phase 2a, 2026-12-15) ----
+// Retailer links are edited here through ONE function, update_variant_links()
+// (supabase/migrations/20261215120000_update_variant_links.sql): + Add a
+// link, Change, Retire link, Restore link — one at a time, each a dry run
+// first (Check: the database's own before -> after list, including the
+// tracked link it builds or rebuilds), and Save only while the form is
+// exactly what that Check saw. The page never builds a tracked link: the
+// database does (awin_tracked_url(), the construction add-a-part has always
+// used), and refuses a typed Awin link whose merchant id is not the
+// retailer's. Price, stock, last checked and matched-by are the nightly
+// sync's: shown, never sent. Every action lands in History, and a change is
+// revertable there like any other edit.
+const LK_COLS = 'id,variant_id,url,affiliate_url,notes,op_mpn,op_gtin,op_merchant_product_id,op_last_matched_by,retired_at,street_price,in_stock,last_checked,created_at,partners(slug,name)';
+const LK_PIN_NOTE = 'Optional. The nightly sync fills an empty pin from the retailer\'s feed and never overwrites one: clear a pin to let the next sync match the link afresh.';
+const LK_FIELDS = [
+  { k: 'partner_slug', label: 'Retailer', req: true },
+  { k: 'url', label: 'Retailer URL', req: true, url: true, note: 'The part\'s own page at the retailer, as a shopper sees it.' },
+  { k: 'affiliate_url', label: 'Tracked link', url: true },
+  { k: 'notes', label: 'Notes', note: 'Not shown publicly.' },
+  { k: 'op_mpn', label: 'Sync pin: MPN', note: LK_PIN_NOTE },
+  { k: 'op_gtin', label: 'Sync pin: GTIN' },
+  { k: 'op_merchant_product_id', label: 'Sync pin: merchant product id' },
+];
+const LK_AFF_NOTE = {
+  add: 'Leave it blank: the database builds it for an Awin retailer (a retailer without an Awin id gets none, and the link earns no commission).',
+  change: 'Leave it to keep it. A new retailer or URL rebuilds it; empty it to rebuild it. Typed by hand, an Awin link must carry the retailer\'s own merchant id.',
+};
+const LK_SAVE = { add: 'Save link', change: 'Save changes', retire: 'Retire link', restore: 'Restore link' };
+function lkLinks() { return S.pe.ro && Array.isArray(S.pe.ro.links) ? S.pe.ro.links : []; }
+function lkLink(id) { return lkLinks().find(function (l) { return l.id === id; }) || null; }
+function lkVariantLive(vid) { return !!(S.target && S.target.variants.some(function (x) { return x.id === vid; })); }
+function lkVariantName(vid) {
+  const x = S.target && S.target.variants.concat(S.target.retired).find(function (o) { return o.id === vid; });
+  return x ? (window.variantLabel(x) || x.slug) : vid;
+}
+function lkFormOf(l) {
+  const f = { partner_slug: l && l.partners ? l.partners.slug : '' };
+  LK_FIELDS.forEach(function (d) { if (d.k !== 'partner_slug') f[d.k] = l && l[d.k] != null ? String(l[d.k]) : ''; });
+  return f;
+}
+function lkUrlBad(v) { return !!v && (!/^https?:\/\/[^\s/?#]+/i.test(v) || /\s/.test(v)); }
+// Why no link control can start right now, or null. One thing at a time.
+function lkWhyNot() {
+  const e = S.pe;
+  if (e.lk) return 'Finish or cancel the open link first.';
+  if (e.rv) return 'Finish or cancel the revert first.';
+  if (S.edit) return 'Close the open variant Change form first.';
+  if (S.vm) return 'Close the open variant dialog first.';
+  if (Object.keys(peChanges()).length) return 'Save or cancel the part changes first.';
+  return null;
+}
+// Only the fields that differ (change), or every filled field (add). A
+// field emptied is sent as null: for the tracked link that means "rebuild".
+function lkChanges() {
+  const lk = S.pe.lk, out = {};
+  LK_FIELDS.forEach(function (d) {
+    const v = String(lk.form[d.k] == null ? '' : lk.form[d.k]).trim();
+    if (lk.mode === 'add') { if (v) out[d.k] = v; return; }
+    const o = String(lk.orig[d.k] == null ? '' : lk.orig[d.k]).trim();
+    if (v !== o) out[d.k] = v === '' ? null : v;
+  });
+  return out;
+}
+function lkPayload() {
+  const lk = S.pe.lk;
+  if (lk.mode === 'add') return { add: [lkChanges()] };
+  if (lk.mode === 'change') return { change: [Object.assign({ id: lk.id }, lkChanges())] };
+  return lk.mode === 'retire' ? { retire: [lk.id] } : { restore: [lk.id] };
+}
+function lkSig() { return JSON.stringify(lkPayload()); }
+function lkProblems() {
+  const lk = S.pe.lk, out = [];
+  if (lk.mode !== 'add' && lk.mode !== 'change') return out;
+  const f = lk.form, t = function (k) { return String(f[k] == null ? '' : f[k]).trim(); };
+  if (lk.mode === 'change' && !Object.keys(lkChanges()).length) out.push('Nothing differs from the saved link yet.');
+  if (!t('partner_slug')) out.push('Choose the retailer.');
+  if (!t('url')) out.push(lk.mode === 'add' ? 'Paste the retailer URL.' : 'A link needs its retailer URL. To take the link away, retire it.');
+  if (lkUrlBad(t('url'))) out.push('The retailer URL must start with http:// or https:// and have no spaces.');
+  if (lkUrlBad(t('affiliate_url'))) out.push('The tracked link must start with http:// or https:// and have no spaces.');
+  return out;
+}
+function lkBtn(act, id, label, why) {
+  return '<button class="btn small" data-act="' + act + '" data-id="' + esc(id) + '"' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>' + esc(label) + '</button>';
+}
+function lkFormHtml() {
+  const lk = S.pe.lk, f = lk.form, ch = lk.mode === 'change' ? lkChanges() : {};
+  return '<div class="pe-link-form" id="lk-form"><div class="field-label">' + (lk.mode === 'add' ? 'New link for ' + esc(lkVariantName(lk.vid)) : 'Change this link') + '</div>' +
+    '<div class="readonly-grid">' + LK_FIELDS.map(function (d) {
+      const ctl = d.k === 'partner_slug'
+        ? '<select class="field-select" data-lk="partner_slug"><option value="">Choose…</option>' + (L.partners || []).map(function (p) {
+            return '<option value="' + esc(p.slug) + '"' + (p.slug === f.partner_slug ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'
+        : '<input class="field-input" data-lk="' + d.k + '" autocomplete="off"' + (d.url ? ' inputmode="url" placeholder="https://"' : '') + ' value="' + esc(f[d.k]) + '">';
+      const note = d.k === 'affiliate_url' ? LK_AFF_NOTE[lk.mode] : d.note;
+      return '<div class="field' + (d.k in ch ? ' changed' : '') + '" data-lkf="' + d.k + '"' + (d.url || d.k === 'notes' ? ' style="grid-column: 1 / -1"' : '') + '>' +
+        '<div class="field-label">' + esc(d.label) + (d.req ? '<span class="req">*</span>' : '') + '</div>' + ctl +
+        (note ? '<div class="field-note">' + esc(note) + '</div>' : '') + '</div>';
+    }).join('') + '</div></div>';
+}
+function lkRowHtml(l, vLive, why) {
+  const lk = S.pe.lk;
+  if (lk && lk.mode === 'change' && lk.id === l.id) return lkFormHtml();
+  const on = lk && lk.id === l.id;
+  const name = l.partners ? l.partners.name : 'No retailer';
+  const pins = [['MPN', l.op_mpn], ['GTIN', l.op_gtin], ['merchant product id', l.op_merchant_product_id]]
+    .map(function (p) { return p[0] + ' ' + (p[1] || '—'); }).join(' · ');
+  const sync = [l.street_price != null ? '$' + Number(l.street_price).toFixed(2) : 'no price',
+    l.in_stock == null ? 'stock unknown' : l.in_stock ? 'in stock' : 'out of stock',
+    'last checked ' + (l.last_checked || 'never'), 'matched by ' + (l.op_last_matched_by || 'nothing yet')].join(' · ');
+  const btns = l.retired_at
+    ? (vLive ? lkBtn('lk-restore', l.id, 'Restore link', why) : '<span class="pe-rv-why">The variant is retired, and its links stay retired with it: Restore the variant first.</span>')
+    : lkBtn('lk-change', l.id, 'Change', why) + lkBtn('lk-retire', l.id, 'Retire link', why);
+  return '<div class="pe-link' + (l.retired_at ? ' retired' : '') + (on ? ' on' : '') + '" data-link="' + esc(l.id) + '">' +
+    '<div><strong>' + esc(name) + '</strong> · <a href="' + esc(l.url) + '" target="_blank" rel="noopener nofollow">' + esc(l.url) + '</a>' +
+      (l.retired_at ? ' <span class="tag" style="background:#eee;color:#666">retired ' + esc(String(l.retired_at).slice(0, 10)) + '</span>' : '') + '</div>' +
+    '<div class="field-note">Tracked link: ' + (l.affiliate_url ? '<code class="pe-code">' + esc(l.affiliate_url) + '</code>' : '<strong>none</strong>: this link earns no commission.') + '</div>' +
+    (l.notes ? '<div class="field-note">Notes: ' + esc(l.notes) + '</div>' : '') +
+    '<div class="field-note">Sync pins: ' + esc(pins) + '</div>' +
+    '<div class="field-note pe-sync">' + esc(sync) + ' · <em>the nightly sync\'s</em></div>' +
+    '<div class="vactions">' + btns + '</div></div>';
+}
 function peRetailersHtml() {
   const ro = S.pe.ro || {};
-  if (!ro.links) return '<div class="field-note">' + (S.target && (S.target.variants.length + S.target.retired.length) ? 'Loading…' : 'No variants, so no links.') + '</div>';
+  const vs = S.target ? S.target.variants.map(function (x) { return [x, true]; }).concat(S.target.retired.map(function (x) { return [x, false]; })) : [];
+  if (!vs.length) return '<div class="field-note">No variants, so no links.</div>';
+  if (!ro.links) return '<div class="field-note">Loading…</div>';
   if (ro.links.error) return '<div class="banner warn">Could not read the retailer links: ' + esc(ro.links.error) + '</div>';
-  if (!ro.links.length) return '<div class="field-note">No retailer links. The part page offers the maker\'s own store instead.</div>';
-  const vlabel = function (id) { const x = vmVariant(id); return x ? window.variantLabel(x) || x.slug : id; };
-  return '<ul class="pe-ul">' + ro.links.map(function (l) {
-    return '<li>' + esc(vlabel(l.variant_id)) + ' · <strong>' + esc(l.partners ? l.partners.name : 'no partner') + '</strong> · ' + esc(l.url) +
-      (l.retired_at ? ' <span class="tag">retired</span>' : '') + '</li>';
-  }).join('') + '</ul>' +
-    '<div class="pe-lock" data-locked="sync"><div class="field-label">Price · stock · last checked</div><div class="field-note">' + esc(PE_SYNC_WHY) + '</div></div>';
+  const lk = S.pe.lk, why = lkWhyNot();
+  return '<div class="pe-lock" data-locked="sync"><div class="field-label">Price · stock · last checked · matched by</div><div class="field-note">' +
+      esc(PE_SYNC_WHY) + ' Shown on each link, never sent from here.</div></div>' +
+    (why && !lk ? '<div class="pe-rv-why">Link controls are off: ' + esc(why) + '</div>' : '') +
+    vs.map(function (pair) {
+      const x = pair[0], live = pair[1];
+      const links = ro.links.filter(function (l) { return l.variant_id === x.id; })
+        .sort(function (a, b) { return (a.retired_at ? 1 : 0) - (b.retired_at ? 1 : 0); });
+      const nLive = links.filter(function (l) { return !l.retired_at; }).length;
+      return '<div class="pe-lv" data-lv="' + esc(x.id) + '"><div class="pe-lv-head"><strong>' + esc(window.variantLabel(x) || x.slug) + '</strong>' +
+          (x.is_default ? ' <span class="tag">default</span>' : '') + (live ? '' : ' <span class="tag" style="background:#eee;color:#666">retired variant</span>') +
+          ' · ' + nLive + ' live link' + (nLive === 1 ? '' : 's') + '</div>' +
+        (links.length ? links.map(function (l) { return lkRowHtml(l, live, why); }).join('')
+                      : '<div class="field-note">No retailer links: the part page offers the maker\'s own store for this option.</div>') +
+        (lk && lk.mode === 'add' && lk.vid === x.id ? lkFormHtml() : live ? lkBtn('lk-add', x.id, '+ Add a link', why) : '') +
+      '</div>';
+    }).join('');
+}
+function peRefreshLinks() {
+  const el = $('pe-links-body');
+  if (el) el.innerHTML = peRetailersHtml();
+}
+// Start one link action. Retire and Restore run their Check at once.
+function lkStart(mode, id) {
+  if (lkWhyNot()) { peRefreshLinks(); return; }
+  if (mode === 'add') {
+    if (!lkVariantLive(id)) return;
+    S.pe.lk = { mode: mode, vid: id, id: null, form: lkFormOf(null), orig: lkFormOf(null), check: null, busy: false };
+  } else {
+    const l = lkLink(id);
+    if (!l || !lkVariantLive(l.variant_id)) return;
+    if (mode === 'restore' ? !l.retired_at : l.retired_at) return;
+    S.pe.lk = { mode: mode, vid: l.variant_id, id: id, form: lkFormOf(l), orig: lkFormOf(l), check: null, busy: false };
+  }
+  lkRedraw();
+  if (mode === 'retire' || mode === 'restore') lkCheck();
+}
+function lkRedraw() {
+  peRefreshLinks(); peRefreshHistory(); pePanel();
+  if (S.target && $('sec-target')) renderTarget();   // the variant controls go off while a link is open
+}
+function lkInput(t) {
+  const lk = S.pe.lk;
+  if (!lk || lk.busy === 'save' || !(t.dataset.lk in lk.form)) return;
+  lk.form[t.dataset.lk] = t.value;
+  const ch = lk.mode === 'change' ? lkChanges() : {};
+  document.querySelectorAll('[data-lkf]').forEach(function (el) { el.classList.toggle('changed', el.dataset.lkf in ch); });
+  pePanel();
+}
+async function lkCall(dry) {
+  const lk = S.pe.lk;
+  const { data, error } = await sb.rpc('update_variant_links', { p_variant_id: lk.vid, p_changes: lkPayload(), p_dry_run: !!dry });
+  if (dry && error && error.code === 'P0DRY') {
+    let d = null; try { d = JSON.parse(error.details); } catch (x) { d = null; }
+    return d ? { ok: true, detail: d } : { ok: false, msg: 'The dry run answered, but its result could not be read. Nothing was written.' };
+  }
+  if (error && error.code === 'PGRST202') return { ok: false, msg: 'Not switched on yet: the retailer links migration (update_variant_links) is not applied.' };
+  if (error) return { ok: false, msg: String(error.message || '').replace(/^update_variant_links: /, '') };
+  if (dry) return { ok: false, msg: 'The dry run did not report back. Nothing was written.' };
+  return { ok: true, detail: data };
+}
+async function lkCheck() {
+  const lk = S.pe.lk;
+  if (!lk || lk.busy || lkProblems().length) return;
+  const sig = lkSig();
+  lk.busy = 'check'; pePanel();
+  const r = await lkCall(true);
+  lk.busy = false; lk.check = Object.assign({ sig: sig }, r);
+  pePanel();
+}
+async function lkSave() {
+  const lk = S.pe.lk;
+  if (!lk || lk.busy) return;
+  const sig = lkSig();
+  if (!lk.check || !lk.check.ok || lk.check.sig !== sig) { pePanel(); return; }
+  lk.busy = 'save'; pePanel();
+  const r = await lkCall(false);
+  lk.busy = false;
+  if (!r.ok) { lk.check = { sig: sig, ok: false, msg: 'Save refused: ' + r.msg }; pePanel(); return; }
+  S.pe.lk = null;
+  S.pe.flash = (r.detail && r.detail.message) || 'Saved.';
+  await peReload();
+}
+function lkCancel() {
+  if (!S.pe.lk || S.pe.lk.busy === 'save') return;
+  S.pe.lk = null;
+  lkRedraw();
+}
+function lkPanelHtml() {
+  const lk = S.pe.lk, sig = lkSig(), probs = lkProblems();
+  const checked = !!(lk.check && lk.check.ok && lk.check.sig === sig);
+  const stale = !!(lk.check && lk.check.sig !== sig);
+  const l = lk.id ? lkLink(lk.id) : null, who = l ? (l.partners ? l.partners.name : 'retailer') + ' link to ' + l.url : '';
+  const what = {
+    add: 'A new retailer link for ' + lkVariantName(lk.vid) + '.',
+    change: 'Change the ' + who + ' (' + lkVariantName(lk.vid) + ').',
+    retire: 'Retire the ' + who + ': it leaves every buy box, and its /go/ link answers "no longer available". Its clicks and price history are kept, and Restore link brings it back.',
+    restore: 'Restore the ' + who + ': it is a buy button again.',
+  }[lk.mode];
+  let body = '<div class="vedit-msg">' + esc(what) + '</div>';
+  if (lk.busy === 'check') body += '<div class="vedit-msg muted">Checking…</div>';
+  else if (lk.check && !stale) {
+    if (lk.check.ok) {
+      const d = lk.check.detail;
+      body += '<div class="outcome good"><strong>Check passed — dry run, nothing written.</strong> ' + esc(LK_SAVE[lk.mode]) + ' writes exactly this:</div>' +
+        '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
+        (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('');
+    } else body += '<div class="outcome bad"><strong>Refused.</strong> ' + esc(lk.check.msg) + '</div>';
+  } else if (stale) body += '<div class="vedit-msg">The form has changed since the last Check.</div>';
+  body += probs.map(function (p) { return '<div class="vedit-msg bad-text">' + esc(p) + '</div>'; }).join('');
+  return '<h3>Retailer link</h3>' + body +
+    '<div class="vedit-buttons">' +
+      (lk.mode === 'add' || lk.mode === 'change' ? '<button class="btn" data-act="lk-check"' + (probs.length || lk.busy ? ' disabled' : '') + '>' + (lk.busy === 'check' ? 'Checking…' : 'Check') + '</button>' : '') +
+      '<button class="btn primary" data-act="lk-save"' + (checked && !lk.busy ? '' : ' disabled') + '>' + (lk.busy === 'save' ? 'Saving…' : esc(LK_SAVE[lk.mode])) + '</button>' +
+      '<button class="btn" data-act="lk-cancel"' + (lk.busy === 'save' ? ' disabled' : '') + '>Cancel</button>' +
+    '</div>' +
+    '<div class="vedit-msg muted">Check runs update_variant_links() as a dry run and writes nothing. ' + esc(LK_SAVE[lk.mode]) + ' is enabled only after a clean Check of exactly what is on screen.</div>';
 }
 // ---- revert an edit from History (2026-12-15) ----
 // A revert is not a delete: it sends the entry's "from" values back through
@@ -1452,8 +1694,12 @@ function peRetailersHtml() {
 function peWhen(h) { return String(h.at || '').replace('T', ' ').slice(0, 16) + ' UTC'; }
 function peSameSubject(a, b) {
   if (a.kind !== b.kind) return false;
+  if (a.kind === 'link') return a.link_id != null && a.link_id === b.link_id;
   return a.kind === 'part' || (a.variant_id != null && a.variant_id === b.variant_id);
 }
+// an entry that changed fields, which Revert can send back
+function peIsEdit(h) { return h.action === 'edit' || h.action === 'link_edit'; }
+const PE_ACTION_WORDS = { link_add: 'link added', link_edit: 'link changed', link_retire: 'link retired', link_restore: 'link restored' };
 // one value as JSON, for comparing: blank text is none; platforms and states compare as sets
 function peNorm(field, v) {
   if (v === '' || v === undefined) v = null;
@@ -1474,6 +1720,12 @@ function peRevertWhy(i, c) {
   const e = S.pe, h = e.history[i];
   if (h.kind === 'part') {
     if (!peField(c.field)) return /^spec\./.test(c.field) ? 'Follows Material: revert the Material change instead.' : 'This field is not edited on this page.';
+  } else if (h.kind === 'link') {
+    if (h.link_id == null) return 'Which link this was is not recorded in History.';
+    const l = lkLink(h.link_id);
+    if (!l) return S.pe.ro && Array.isArray(S.pe.ro.links) ? 'This link no longer exists.' : 'The retailer links are still loading.';
+    if (!lkVariantLive(l.variant_id)) return 'This link\'s variant is retired: Restore the variant first.';
+    if (l.retired_at) return 'This link is retired: Restore link first.';
   } else {
     if (h.variant_id == null) return 'Which variant this was is not recorded in History yet (the history update is not applied).';
     const live = S.target && S.target.variants.find(function (x) { return x.id === h.variant_id; });
@@ -1485,9 +1737,15 @@ function peRevertWhy(i, c) {
   // a newer entry (History is newest first) on the same part or variant changed this field again
   for (let j = 0; j < i; j++) {
     const n = e.history[j];
-    if (n.action !== 'edit' || !peSameSubject(n, h)) continue;
+    if (!peIsEdit(n) || !peSameSubject(n, h)) continue;
     if ((n.changes || []).some(function (x) { return x.field === c.field; })) {
       return 'Changed again on ' + peWhen(n) + (n.who ? ' by ' + n.who : '') + '; revert that edit first.';
+    }
+  }
+  if (h.kind === 'link') {
+    const now = lkFormOf(lkLink(h.link_id))[c.field];
+    if (peNorm(c.field, now) !== peNorm(c.field, c.to)) {
+      return 'It is now ' + peRvText(c.field, now) + ', not what this edit set; it was changed outside this page.';
     }
   }
   if (h.kind === 'part') {
@@ -1504,10 +1762,14 @@ function peEntryWhy(i) {
   if (h.action === 'retire') return 'Undo with Restore on the variant row.';
   if (h.action === 'restore') return 'Undo with Retire on the variant row.';
   if (h.action === 'delete') return 'A deleted variant cannot be brought back.';
-  if (h.action !== 'edit' || !(h.changes || []).length) return 'Nothing to revert.';
+  if (h.action === 'link_add') return 'Undo with Retire link on the link row.';
+  if (h.action === 'link_retire') return 'Undo with Restore link on the link row.';
+  if (h.action === 'link_restore') return 'Undo with Retire link on the link row.';
+  if (!peIsEdit(h) || !(h.changes || []).length) return 'Nothing to revert.';
   if (e.rv && e.rv.busy) return 'Another revert is running.';
+  if (e.lk) return 'Close the open link form first.';
   if (h.kind === 'part' && Object.keys(peChanges()).length) return 'Save or cancel the changes in the form first.';
-  if (h.kind === 'variant' && S.edit) return 'Close the open Change form first.';
+  if (h.kind !== 'part' && S.edit) return 'Close the open Change form first.';
   return null;
 }
 function peRvButton(i, field, label, why) {
@@ -1521,23 +1783,24 @@ function peHistoryHtml() {
   if (!e.history) return '<div class="field-note">Loading…</div>';
   if (!e.history.length) return '<div class="field-note">No edits recorded yet. Edits from this page and the variant controls are listed here.</div>';
   return '<ul class="pe-hist">' + e.history.map(function (h, i) {
-    const what = h.kind === 'variant' ? 'Variant "' + (h.subject || '') + '"' : 'Part';
+    const what = h.kind === 'link' ? 'Link "' + (h.subject || '') + '" of variant "' + (h.variant_subject || '') + '"'
+      : h.kind === 'variant' ? 'Variant "' + (h.subject || '') + '"' : 'Part';
     const entryWhy = peEntryWhy(i);
     const list = h.changes || [];
     const whys = list.map(function (c) { return entryWhy || peRevertWhy(i, c); });
     const changes = list.map(function (c, k) {
       const label = list.length > 1 ? 'Revert ' + (c.label || c.field) : 'Revert';
       return '<li>' + esc(c.text || (c.label + ': ' + JSON.stringify(c.from) + ' → ' + JSON.stringify(c.to))) +
-        (h.action === 'edit' ? ' ' + peRvButton(i, c.field, label, whys[k]) : '') + '</li>';
+        (peIsEdit(h) ? ' ' + peRvButton(i, c.field, label, whys[k]) : '') + '</li>';
     }).join('');
     let all = '';
-    if (h.action === 'edit' && list.length > 1) {
+    if (peIsEdit(h) && list.length > 1) {
       const blocked = whys.filter(Boolean);
       all = peRvButton(i, '*', 'Revert this edit', entryWhy || (blocked.length ? 'Not every field can be reverted: revert them one at a time.' : null));
-    } else if (h.action !== 'edit' && entryWhy) {
+    } else if (!peIsEdit(h) && entryWhy) {
       all = '<span class="pe-rv-why">' + esc(entryWhy) + '</span>';
     }
-    return '<li><div><strong>' + esc(peWhen(h)) + '</strong> · ' + esc(h.who || 'unknown') + ' · ' + esc(what) + ' · ' + esc(h.action) + (all ? ' ' + all : '') + '</div>' +
+    return '<li><div><strong>' + esc(peWhen(h)) + '</strong> · ' + esc(h.who || 'unknown') + ' · ' + esc(what) + ' · ' + esc(PE_ACTION_WORDS[h.action] || h.action) + (all ? ' ' + all : '') + '</div>' +
       (changes ? '<ul>' + changes + '</ul>' : '') + '</li>';
   }).join('') + '</ul>';
 }
@@ -1560,9 +1823,11 @@ async function peRvCall(dry) {
   const rv = S.pe.rv, h = rv.h;
   const call = h.kind === 'part'
     ? sb.rpc('update_product', { p_product_id: S.pe.part.id, p_changes: rv.changes, p_expected_updated_at: S.pe.part.updated_at, p_dry_run: !!dry })
-    : sb.rpc('update_variant', { p_variant_id: h.variant_id, p_changes: rv.changes, p_dry_run: !!dry });
+    : h.kind === 'link'
+      ? sb.rpc('update_variant_links', { p_variant_id: h.variant_id, p_changes: { change: [Object.assign({ id: h.link_id }, rv.changes)] }, p_dry_run: !!dry })
+      : sb.rpc('update_variant', { p_variant_id: h.variant_id, p_changes: rv.changes, p_dry_run: !!dry });
   const { data, error } = await call;
-  const fn = h.kind === 'part' ? 'update_product' : 'update_variant';
+  const fn = h.kind === 'part' ? 'update_product' : h.kind === 'link' ? 'update_variant_links' : 'update_variant';
   if (dry && error && error.code === 'P0DRY') {
     let d = null; try { d = JSON.parse(error.details); } catch (x) { d = null; }
     return d ? { ok: true, detail: d } : { ok: false, msg: 'The dry run answered, but its result could not be read. Nothing was written.' };
@@ -1615,7 +1880,7 @@ function peRvCancel() {
 }
 function peRvPanelHtml() {
   const rv = S.pe.rv, h = rv.h;
-  const what = h.kind === 'variant' ? 'variant "' + (h.subject || '') + '"' : 'the part';
+  const what = h.kind === 'link' ? 'link "' + (h.subject || '') + '"' : h.kind === 'variant' ? 'variant "' + (h.subject || '') + '"' : 'the part';
   let body = '<div class="vedit-msg">Revert the ' + esc(peWhen(h)) + ' edit of ' + esc(what) + ': put back ' +
     rv.fields.map(function (c) { return esc(c.label || c.field) + ' ' + esc(peRvText(c.field, c.from)); }).join(', ') + '.</div>';
   if (rv.busy === 'check') body += '<div class="vedit-msg muted">Checking…</div>';
@@ -1654,7 +1919,7 @@ function renderEditMode() {
       peSecHtml('spec', 'Spec sheet', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peSpecHtml(), 'read-only') +
       peSecHtml('fits', 'Fits with', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peFitsHtml(), 'read-only') +
       '<details class="pe-sec card" id="pe-sec-variants" open><summary class="card-head"><span class="card-title">Variants</span><span class="card-hint">Change, Retire, Restore, Delete</span></summary><div id="sec-target"></div></details>' +
-      peSecHtml('retailers', 'Retailers', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peRetailersHtml(), 'read-only') +
+      peSecHtml('retailers', 'Retailers', '<div id="pe-links-body">' + peRetailersHtml() + '</div>', 'Add, Change, Retire link, Restore link') +
       peSecHtml('history', 'History', '<div id="pe-hist-body">' + peHistoryHtml() + '</div>', 'Revert puts an old value back as a new edit') +
     '</div><aside class="sidebar"><div class="card panel" id="panel"></div></aside></div>';
   if (S.target) renderTarget();
@@ -1666,6 +1931,7 @@ function peRefresh() {
   // typing in the part form drops a revert that has not been saved
   if (S.pe.rv && !S.pe.rv.busy && Object.keys(ch).length) S.pe.rv = null;
   peRefreshHistory();
+  peRefreshLinks();
   document.querySelectorAll('[data-pef]').forEach(function (el) { el.classList.toggle('changed', el.dataset.pef in ch); });
   ['product', 'notes'].forEach(function (sec) {
     const n = PE_FIELDS.filter(function (d) { return d.sec === sec && d.k in ch; }).length;
@@ -1678,6 +1944,7 @@ function pePanel() {
   const el = $('panel'), e = S.pe;
   if (!el || !e.part) return;
   if (e.rv) { el.innerHTML = peRvPanelHtml(); return; }
+  if (e.lk) { el.innerHTML = lkPanelHtml(); return; }
   const ch = peChanges(), keys = Object.keys(ch), probs = peProblems(), sig = peSig();
   const checked = !!(e.check && e.check.ok && e.check.sig === sig);
   const stale = !!(e.check && e.check.sig !== sig);
@@ -1750,7 +2017,7 @@ function peCancel() {
   renderEditMode();
 }
 async function peReload() {
-  S.pe.rv = null;
+  S.pe.rv = null; S.pe.lk = null;
   await peLoadPart();
   if (S.pe.error) { renderEditMode(); return; }
   await loadTargetParam();
@@ -1783,10 +2050,17 @@ function peClick(act, b) {
   if (act === 'pe-save') { peSave(); return; }
   if (act === 'pe-cancel') { peCancel(); return; }
   if (act === 'pe-reload') { S.pe.flash = null; peReload(); return; }
+  if (act === 'lk-add') { lkStart('add', b.dataset.id); return; }
+  if (act === 'lk-change') { lkStart('change', b.dataset.id); return; }
+  if (act === 'lk-retire') { lkStart('retire', b.dataset.id); return; }
+  if (act === 'lk-restore') { lkStart('restore', b.dataset.id); return; }
+  if (act === 'lk-check') { lkCheck(); return; }
+  if (act === 'lk-save') { lkSave(); return; }
+  if (act === 'lk-cancel') { lkCancel(); return; }
 }
 async function initEditMode() {
   S.pe = { search: { q: '', rows: null, error: null }, part: null, form: null, orig: null, check: null, busy: false, flash: null,
-    history: null, historyError: null, ro: null, error: null, rv: null };
+    history: null, historyError: null, ro: null, error: null, rv: null, lk: null };
   peMarkNav();
   document.title = 'Admin — Edit part — Gunforma';
   $('page-eyebrow').textContent = 'Admin — Edit part';
@@ -1799,7 +2073,7 @@ async function initEditMode() {
   await peLoadPart();
   if (S.pe.error) { $('page-title').textContent = 'Edit part'; return; }
   $('page-title').textContent = 'Edit ' + S.pe.part.name;
-  $('page-sub').innerHTML = 'Product and Fitment notes write through <code>update_product()</code>; a variant through its own Change button (<code>update_variant()</code>). <strong>Check</strong> is a dry run and writes nothing; <strong>Save changes</strong> is enabled only after a clean Check of exactly what is on screen, and only sends the fields you changed.';
+  $('page-sub').innerHTML = 'Product and Fitment notes write through <code>update_product()</code>; a variant through its own Change button (<code>update_variant()</code>); a retailer link through <code>update_variant_links()</code>. <strong>Check</strong> is a dry run and writes nothing; <strong>Save changes</strong> is enabled only after a clean Check of exactly what is on screen, and only sends the fields you changed.';
   await loadTargetParam();
   await Promise.all([peLoadReadonly(), peLoadHistory()]);
 }
@@ -1909,7 +2183,8 @@ function existingRowHtml(x, retired) {
   const label = window.variantLabel(x), specs = window.variantSpecs(x);
   const whyRetire = retired ? '' : vmWhyNot('retire', x);
   const whyDel = vmWhyNot('del', x);
-  const off = !S.target.refs || !!S.edit;   // one thing at a time: nothing else while a Change form is open
+  const lkOn = !!(S.pe && S.pe.lk);
+  const off = !S.target.refs || !!S.edit || lkOn;   // one thing at a time: nothing else while a Change form or a link form is open
   return '<div class="existing-row' + (retired ? ' retired' : '') + '">' +
     '<div class="photo-box">' + (x.primary_image_url ? '<img src="' + esc(x.primary_image_url) + '" alt="">' : 'No photo') + '</div>' +
     '<div><div class="lbl">' + esc(label || x.slug) + (specs ? ' <span style="font-weight:400;color:#666">— ' + esc(specs) + '</span>' : '') +
@@ -1921,10 +2196,10 @@ function existingRowHtml(x, retired) {
       '<div class="vactions">' +
         (retired
           ? '<button class="btn small" data-act="vm-restore" data-id="' + esc(x.id) + '"' + (off ? ' disabled' : '') + '>Restore</button>'
-          : '<button class="btn small" data-act="ve-open" data-id="' + esc(x.id) + '"' + (S.edit ? ' disabled' : '') + '>Change</button>' +
+          : '<button class="btn small" data-act="ve-open" data-id="' + esc(x.id) + '"' + (S.edit || lkOn ? ' disabled' : '') + '>Change</button>' +
             '<button class="btn small" data-act="vm-retire" data-id="' + esc(x.id) + '"' + (off || whyRetire ? ' disabled title="' + esc(whyRetire) + '"' : '') + '>Retire variant</button>' +
             (whyRetire && !off ? '<div class="why">' + esc(whyRetire) + '</div>' : '')) +
-        '<button class="btn link danger" data-act="vm-del" data-id="' + esc(x.id) + '"' + (whyDel || S.edit ? ' disabled' : '') + (whyDel ? ' title="' + esc(whyDel) + '"' : '') + '>Delete permanently</button>' +
+        '<button class="btn link danger" data-act="vm-del" data-id="' + esc(x.id) + '"' + (whyDel || S.edit || lkOn ? ' disabled' : '') + (whyDel ? ' title="' + esc(whyDel) + '"' : '') + '>Delete permanently</button>' +
         (whyDel ? '<div class="why">' + esc(whyDel) + '</div>' : '') +
       '</div></div>' +
   '</div>';
@@ -3319,6 +3594,7 @@ function afterChange() {
 function onInput(e) {
   const t = e.target;
   if (t.dataset.pe != null || t.dataset.pePlat != null || t.dataset.peSearch != null) { peInput(t); return; }
+  if (t.dataset.lk != null) { lkInput(t); return; }
   // the Change form works after an add-Save too: it acts on a saved row
   if (S.saved && !(S.edit && t.closest && t.closest('#vedit'))) return;
   if (t.dataset.vd) { if (S.edit) { S.edit.v.is_default = t.checked; refreshEdit(); } return; }
@@ -3393,7 +3669,8 @@ function onClick(e) {
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
   const act = b.dataset.act;
-  if (act.indexOf('pe-') === 0) { peClick(act, b); return; }
+  if (act.indexOf('pe-') === 0 || act.indexOf('lk-') === 0) { peClick(act, b); return; }
+  if (S.pe && S.pe.lk && /^(ve-open|vm-)/.test(act)) return;   // one thing at a time: a link form is open
   // the existing-variant controls work after a Save too: they act on saved rows
   if (act === 've-open') { veOpen(b.dataset.id); return; }
   if (act === 've-cancel') { veCancel(); return; }
