@@ -1742,6 +1742,7 @@ Registered today:
 | `scripts/check-real-builders.mjs` | a real builder's handle or email in a test, fixture, page, doc or comment of this PUBLIC repo — #311 and #312 shipped a real builder's handle, first name, Instagram URL and build name as "fake" test data. The list is kept OUTSIDE the repo (`GUNFORMA_REAL_BUILDERS`, `GUNFORMA_REAL_BUILDERS_FILE`, or `~/.config/gunforma/real-builders.txt`), because the list is the data being kept out; with none present (CI, Netlify) it prints "skipped" and passes, and a list file tracked by git fails it. Whole-token, case-insensitive, `_`/`.` swapped for handles; binaries skipped (check screenshots by eye); `field-notes/` (public builds credited on purpose) and applied migrations exempt. Test data uses obviously fake people: `test_builder_a`, `builder.a@example.com` |
 | `scripts/admin-part-platforms.test.mjs` | the add-a-part page letting an admin tick two platforms for a part that is not an optic or a light (a magwell, a comp, a slide), which `create_product()` would only refuse at Check; an optic or light losing its multi-platform checkboxes; a switch from Optic to another category silently dropping a ticked platform instead of blocking until one is left; or the gate's sentence drifting from the database's "only optics and lights cross" — runs the page's own `togglePlatform`, `renderWhat` and `bodyBlocker` |
 | `scripts/admin-part-slide.test.mjs` | a slide variant's "Optic cut(s)" not checkbox chips over every `optic_cuts` row (`none` not clearing the rest or another cut not clearing `none`, the order ticked not kept as the primary-first list, two cuts not sent as `optic_cuts` or one not sent as `optic_cut`, several cuts not blocked before the migration, the footprints preview missing, the identity not the SET of cuts, an existing variant's full set not shown); the cut going back to a free-text box (a typo then refused only at Check, after the whole form), the dropdown missing an `optic_cuts` row or `none`, the identity mirror no longer reading `'none'` as blank, or a saved cut not matching a new row with the same cut in add-variant mode; the recoil-spring label (`slide_specs.required_spring_weight`, one string per platform + slide length — guard 6) typed freehand where slides of that platform + length already carry one, a P320 length with no slides not defaulting to SIG's part name, a platform switch leaving the old platform's label behind, a length switch not re-deriving it, another platform's label offered, or a disagreement silently picked; the Optic cut going optional again — a blank slide row not blocking Check and Save (in add-variant mode too), not marked red or not named by row, a value pre-selected, `none` refused, an `optic_cuts` row not selectable, another category gaining a required option, or an existing variant's saved cut not shown — runs the page's own `lookupOptions`, `variantHtml`, `identityOf`, `springLabelFor`, `syncSpringLabel`, `springFieldHtml`, `requiredOptionProblems`, `refreshRequiredMarks`, `saveReady`, `existingOptsHtml`, `runCheck` and `runSave` |
+| `scripts/admin-part-variant-edit.test.mjs` | the add-a-variant page's Change breaking its rules — a retired row offering Change, or Retire / Restore / Delete / another Change acting while a form is open; the form not prefilled with the saved label, colour, SKU, MSRP, notes, cut chips, extra photos and stray option values, or not drawn by the new-variant renderer (or carrying its duplicate / remove / retailer furniture); a field sent that did not change, a changed field not highlighted, a cleared text field not sent as null; Check enabled with nothing changed or with no cut ticked on a slide; Save changes enabled before a Check passed, or Save sending after the form moved since that Check; the dry run's before → after list not shown, a refusal shown with its function prefix, a pre-migration Check not saying so; Cancel sending anything or keeping the form; any write except `update_variant()` — runs the page's own `existingRowHtml`, `variantHtml`, `veOpen`, `veChanges`, `veProblems`, `veCheck`, `veSave`, `veStatusHtml`, `refreshEdit`, `onInput` and `onClick` against a recording stub |
 | `scripts/admin-part-variant-retire.test.mjs` | the add-a-variant page's Retire / Restore / Delete writing anything but its one function (`retire_variant` / `restore_variant` / `delete_variant`) or writing a variant or link table directly; a write before Confirm, or Confirm enabled before the function's dry run passed; retiring the default without the new default in the same call (not preselected and named when only one other variant is live, a dry run before one is chosen), or a non-default retire sending one; Retire enabled on the only live variant; Delete enabled while `variant_references()` reports a blocker, or its reasons not shown; the delete dialog not saying how many photos go; retired variants not greyed with Restore; a refusal shown with its function prefix or not at all; a pre-migration page acting as if the functions existed; and the catalog, product page or Armory read (or `v_optic_slide_variant_fit`) no longer filtering `retired_at` — runs the page's own `existingRowHtml`, `vmWhyNot`, `vmCall`, `vmOpen`, `vmDryRun`, `vmConfirm`, `renderVModal` and `onClick` against a recording stub |
 | `scripts/optic-cuts.test.mjs` | a slide variant's several optic cuts read or worded wrong — `js/optic-cuts.js` not reading the `variant_optic_cuts` set in position order (else the one `optic_cut`), "No optic cut" / "X cut" / "display_name (value)" drifting, a plate row undoing a direct fit for the same cut; a slide page not listing every cut and, under each, exactly the approved live optics that fit through it, a two-option slide whose options differ not listed per option, the pre-migration fallback (`;column`) lost, a `none` slide listing optics; an optic page not listing each slide under the cut it fits through (direct before plate) or rendering a heading over nothing; `js/optic-cuts.js` dropped from product-page's `included_files` — runs the helper and `product-page.mjs` against a stubbed PostgREST. The database half is `supabase/tests/variant-optic-cuts.sql` in check-migrations |
 | `scripts/armory-fit-p320.test.mjs` | `js/armory-fit.js`'s P320 rules judging wrong over production rows (`scripts/fixtures/p320-fit.json`) — a gun build's stock PRO cut not fitting exactly the 15 PRO-pocket optics (an RMR, RMSc or SIG-LOC optic tagged as fitting), a picked slide not judged by its variant's `optic_cut` (`none` → no optics and "No optic cut on this slide."; no cut recorded → the page's Data gap line), an FCU build with no slide given a verdict instead of "Pick a slide to see which optics fit."; a light not judged by the picked grip's `grip_rail_type` (picatinny → the distinct 1913 lights; none → none and "This grip module has no rail."; anything else → no verdict) or, with no grip, by the gun's own `light_compatibility` rows, a light shown twice, an FCU build with no grip given a verdict instead of "Pick a grip module to see which lights fit."; a P320 slide judged by anything but `slide_length_in >= housing_classes.min_slide_length_in` of the picked grip's class, else the stock class; a P320 build offering grips by anything but that rule (`gripOffered()`: a 3.9" slide → all four classes, 3.6" → XCompact only, FCU with no slide → all, a picked slide's length over the stock one) or the list disagreeing with the grip tags; or a P365 XMacro build's verdicts moving off the literals `main` gave before the P320 rules |
@@ -2340,10 +2341,62 @@ DeltaPoint Pro) is ONE variant with several cuts, never two variants.
 - `supabase/tests/variant-optic-cuts.sql` and `scripts/optic-cuts.test.mjs`
   pin it; `armory-fit-p320.test.mjs` the Armory wording.
 
+### Changing an existing variant (2026-12-14)
+
+**Change** sits beside Retire on every ACTIVE variant row of the
+add-a-variant page; a retired row has none (Restore first). It opens that
+row as a form — the new-variant fields (`variantHtml(…, 'edit')`: colour
+list, cut chips, photo fields) plus Label and Notes, prefilled with what is
+saved — and writes through ONE function,
+`update_variant(p_variant_id, p_changes, p_dry_run)`
+(`supabase/migrations/20261214180000_update_variant.sql`), the
+`retire_variant()` pattern: admin / service_role only, P0DRY dry run, every
+refusal a sentence naming the field. Why: changing one field meant retiring
+and re-adding, which left the Reptile C twin (12-13) and the Killer
+Innovations Gray at two prices (12-14).
+
+- **The page sends only the fields that differ** (`veChanges()`), each
+  highlighted; Check is the dry run and lists the database's own
+  "MSRP $454.00 → $477.00"; Save changes is on only while the form is what
+  that Check saw. Cancel discards. Nothing else on the page acts while a
+  form is open.
+- **Editable**: variant_label, color, finish, sku, upc, msrp, notes,
+  is_default, the ten option columns, `optic_cuts` (the set), `image_url`
+  (the main photo) and `gallery` (extra photos, position 2 on). **Every
+  other key is refused by name with its reason** — slugs (permanent),
+  retired_at (Retire / Restore), the sync's columns, retailer links (phase
+  2), the waivers (a migration's job), `optic_cut` (send `optic_cuts`).
+- **The rules are the existing ones**: colour in `colors`, finish in
+  `finishes`; a slide keeps a cut, `none` exclusive; no twin of another
+  ACTIVE variant under `variant_identity()` + the cut SET; `is_default:
+  true` demotes the old default in the same transaction, `false` is
+  refused (set it on the variant that should have it); the default never
+  loses its photo or MSRP, another variant only under `no_photo_ok` /
+  `no_msrp_ok`; a variant without both is never made the default.
+- **The label is stored**, so no label formula moved: a label that still
+  reads `colour · finish` (what `create_variant()` stored) follows a colour
+  or finish change; one typed by hand stays, with a warning.
+- **Photos**: `primary_image_url`, plus its `variant_images` position-1 row
+  only while that still holds the old main photo; extra photos are rewritten
+  position by position (an unchanged one writes nothing). The
+  `photo_changes` triggers classify them: an admin's own request is
+  approved, service_role or an undeclared session is not — so
+  `check-photo-changes.mjs` stays green for Alex's edits and still catches
+  every other writer. The function does not set `gunforma.photo_edit`.
+- **Audit**: `variant_changes.action = 'edit'`, `detail.changes` one
+  `{field, label, from, to, text}` per field.
+- **Saved copies go stale on purpose, logged**: the build page, Armory
+  cards, `/gg/` + `/l/` and the share image read the live variant; the
+  server-rendered `/b/` body and its JSON-LD names, the Gun Guides open
+  card (label + saved MSRP) and the Armory's Reddit export print
+  `parts_snapshot`'s copy (`variantLabel`, `msrp`) until a save rewrites it.
+- `scripts/admin-part-variant-edit.test.mjs` runs the page's form;
+  `supabase/tests/variant-edit.sql` every rule on the replayed database.
+
 Logged for later, not built:
 
-- **Editing an existing part or variant** (photo, price, a spec fix). The
-  page adds, retires, restores and deletes; it does not edit.
+- **Phase 2 of editing**: retailer links on a variant, product fields and
+  spec sheets. The variant phase is above.
 - **`sig-sauer-manual-safety-kit-p365` has two live variants identical on
   every option**: "Rose Gold", `…-matte-rose` (SKU 8901340) and
   `…-rose-gold` (SKU 8901337). Left alone by ruling; one can now be retired
