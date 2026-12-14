@@ -160,6 +160,22 @@ details.optional summary { font-size: 11px; font-weight: 700; color: #666; curso
 .existing-row .opts { font-size: 11px; color: #666; line-height: 1.6; margin-top: 2px; }
 .existing-row .opts b { color: #444; font-weight: 600; }
 .existing-row .price { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.existing-row .side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.existing-row.retired { background: #f6f6f6; }
+.existing-row.retired .photo-box, .existing-row.retired .lbl, .existing-row.retired .opts, .existing-row.retired .price { opacity: 0.55; }
+.vactions { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.vactions .btn.link.danger { color: #b03a2e; font-size: 11px; }
+.vactions .btn.link:disabled { color: #888; opacity: 1; }
+.vactions .why { font-size: 10px; color: #888; max-width: 220px; text-align: right; line-height: 1.4; }
+.vm-back { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.vm { background: #fff; border-radius: 6px; max-width: 540px; width: 100%; padding: 20px 22px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
+.vm h3 { font-size: 15px; margin: 0 0 12px; }
+.vm dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: 13px; margin: 0 0 14px; }
+.vm dt { color: #777; }
+.vm dd { margin: 0; font-weight: 600; }
+.vm .vm-msg { font-size: 13px; line-height: 1.5; margin: 12px 0; }
+.vm .vm-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.btn.danger:not(.link) { background: #b03a2e; border-color: #b03a2e; color: #fff; }
 .readonly-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 16px; font-size: 13px; }
 .readonly-grid .field-label { margin-bottom: 2px; }
 .keep-default { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; margin-bottom: 12px; }
@@ -631,8 +647,10 @@ async function loadBuildParam() {
 
 // ?product=<slug> — ADD-A-VARIANT MODE. The part, its brand and platforms
 // are shown read-only; only new variants are entered, and Save writes them
-// through add_variants(). Existing variants are never changed here.
-const VARIANT_COLS = 'id,slug,color,finish,sku,msrp,primary_image_url,variant_label,is_default,is_discontinued,' + IDENTITY_COLS.slice(2).join(',');
+// through add_variants(). Existing variants are never edited here; they can
+// be retired, restored or deleted (retire_variant() / restore_variant() /
+// delete_variant(), below), never by a table write from this page.
+const VARIANT_COLS = 'id,slug,color,finish,sku,msrp,primary_image_url,variant_label,is_default,is_discontinued,retired_at,' + IDENTITY_COLS.slice(2).join(',');
 async function loadTargetParam() {
   const slug = (new URLSearchParams(location.search).get('product') || '').trim();
   const { data: prod, error } = await sb.from('products').select('id,slug,name,category,brand_id,is_discontinued').eq('slug', slug).maybeSingle();
@@ -644,12 +662,19 @@ async function loadTargetParam() {
     const { data: pt } = await sb.from('products').select('part_type').eq('id', prod.id).maybeSingle();
     prod.part_type = pt ? pt.part_type : null;
   }
-  const { data: vars, error: vErr } = await sb.from('product_variants').select(VARIANT_COLS)
-    .eq('product_id', prod.id).is('retired_at', null).order('is_default', { ascending: false }).order('slug');
+  // Every variant, retired ones too: the live ones are what the form adds
+  // beside (identity, inheritance, the duplicate check); the retired ones are
+  // listed greyed with Restore.
+  const { data: allVars, error: vErr } = await sb.from('product_variants').select(VARIANT_COLS)
+    .eq('product_id', prod.id).order('is_default', { ascending: false }).order('slug');
   if (vErr) throw new Error(vErr.message);
+  const vars = (allVars || []).filter(function (x) { return !x.retired_at; });
+  const retired = (allVars || []).filter(function (x) { return x.retired_at; })
+    .sort(function (a, b) { return String(b.retired_at).localeCompare(String(a.retired_at)); });
   S.category = prod.category;
   (L.productPlatforms || []).filter(function (pp) { return pp.product_id === prod.id; }).forEach(function (pp) { S.platforms.add(pp.platform_id); });
-  S.target = Object.assign({}, prod, { brand: brandName(prod.brand_id), variants: vars || [], inherit: {}, varies: [] });
+  S.target = Object.assign({}, prod, { brand: brandName(prod.brand_id), variants: vars, retired: retired, inherit: {}, varies: [], refs: null, refsError: null });
+  await loadVariantRefs();
   S.defaultUid = 0;   // 0 = keep the current default
   // Identity columns this category's form does not show. Where every live
   // variant of the part holds the same value, new variants carry it too, and
@@ -683,6 +708,143 @@ async function loadTargetSuggestions() {
     const mine = distinct(S.target.variants, k);
     SUGGEST['target.' + k] = mine.concat(distinct(data, k).filter(function (x) { return mine.indexOf(x) === -1; }));
   });
+}
+
+// What stands in the way of deleting each variant, from the same rule
+// delete_variant() applies (variant_delete_blockers()): retailer links,
+// price history, builds, guides and Armory builds that name it, the only
+// active variant, the default. Before the migration the function does not
+// exist; the buttons then say so instead of guessing.
+async function loadVariantRefs() {
+  const t = S.target;
+  const { data, error } = await sb.rpc('variant_references', { p_product_slug: t.slug });
+  if (error) {
+    t.refs = null;
+    t.refsError = error.code === 'PGRST202' ? 'Retire, restore and delete are not switched on yet (the variant retire migration is not applied).' : 'Could not read what uses these variants: ' + error.message;
+    return;
+  }
+  t.refs = {}; t.refsError = null;
+  (data || []).forEach(function (r) { t.refs[r.id] = r; });
+}
+
+// ============================================================
+// RETIRE / RESTORE / DELETE — one dialog for all three. Nothing is written
+// until the confirm button, and the confirm button is enabled only after the
+// function's own dry run (p_dry_run => P0DRY) has said what will happen.
+// ============================================================
+const VM_FN = { retire: 'retire_variant', restore: 'restore_variant', del: 'delete_variant' };
+function vmVariant(id) {
+  const t = S.target;
+  return t.variants.concat(t.retired).find(function (x) { return x.id === id; }) || null;
+}
+function vmCutName(x) {
+  if (blank(x.optic_cut)) return 'not set';
+  const hit = lookupOptions('optic_cuts').find(function (o) { return o[0] === x.optic_cut; });
+  return hit ? hit[1] : x.optic_cut;
+}
+function vmStrip(msg) { return String(msg || '').replace(/^(retire_variant|restore_variant|delete_variant): /, ''); }
+// Why a button is off, in the words the database uses.
+function vmWhyNot(kind, x) {
+  const t = S.target;
+  if (!t.refs) return t.refsError || 'Loading…';
+  if (kind === 'retire' && t.variants.length <= 1) return 'The only active variant. A part needs at least one; add its replacement first.';
+  if (kind === 'del') {
+    const r = t.refs[x.id];
+    if (!r) return 'Not found.';
+    if (r.delete_blockers && r.delete_blockers.length) return 'Can\'t delete: ' + r.delete_blockers.join(', ') + '.';
+  }
+  return '';
+}
+async function vmCall(kind, id, newDefault, dry) {
+  const args = { p_variant_id: id, p_dry_run: !!dry };
+  if (kind === 'retire') args.p_new_default_id = newDefault || null;
+  const { data, error } = await sb.rpc(VM_FN[kind], args);
+  if (dry) {
+    if (error && error.code === 'P0DRY') {
+      let r = null; try { r = JSON.parse(error.details); } catch (e) { r = null; }
+      return { ok: true, msg: r && r.message ? r.message : 'The dry run passed.' };
+    }
+    if (error && error.code === 'PGRST202') return { ok: false, msg: 'Not switched on yet: the variant retire migration is not applied.' };
+    return { ok: false, msg: error ? vmStrip(error.message) : 'The dry run did not report back. Nothing was written.' };
+  }
+  if (error) return { ok: false, msg: vmStrip(error.message) };
+  return { ok: true, msg: data && data.message ? data.message : 'Done.' };
+}
+function vmOpen(kind, id) {
+  const x = vmVariant(id);
+  if (!x) return;
+  const others = S.target.variants.filter(function (o) { return o.id !== id; });
+  S.vm = { kind: kind, id: id, needsDefault: kind === 'retire' && x.is_default, newDefault: '', dry: null, busy: false, done: null };
+  if (S.vm.needsDefault && others.length === 1) S.vm.newDefault = others[0].id;   // named in the dialog, still confirmed
+  renderVModal();
+  vmDryRun();
+}
+async function vmDryRun() {
+  const m = S.vm;
+  if (!m) return;
+  if (m.needsDefault && !m.newDefault) { m.dry = { ok: false, msg: 'Choose the new default first.', wait: true }; renderVModal(); return; }
+  m.dry = null; renderVModal();
+  const r = await vmCall(m.kind, m.id, m.newDefault, true);
+  if (S.vm !== m) return;
+  m.dry = r; renderVModal();
+}
+async function vmConfirm() {
+  const m = S.vm;
+  if (!m || m.busy || !m.dry || !m.dry.ok) return;
+  m.busy = true; renderVModal();
+  const r = await vmCall(m.kind, m.id, m.newDefault, false);
+  m.busy = false;
+  if (!r.ok) { m.dry = r; renderVModal(); return; }
+  m.done = r.msg;
+  S.vmFlash = r.msg;
+  // Re-read the part: the live list (and with it the duplicate check and the
+  // inherited options the new-variant rows use) has changed.
+  const keepDefault = S.defaultUid;
+  await loadTargetParam();
+  S.defaultUid = keepDefault;
+  S.vm = null; renderVModal();
+  if (S.saved) renderTarget(); else renderTargetMode();
+}
+function vmClose() { S.vm = null; renderVModal(); }
+function renderVModal() {
+  let el = $('vmodal');
+  if (!S.vm) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'vmodal'; $('app').appendChild(el); }
+  const m = S.vm, x = vmVariant(m.id), t = S.target;
+  const r = t.refs && t.refs[m.id];
+  const title = { retire: 'Retire this variant?', restore: 'Restore this variant?', del: 'Delete this variant permanently?' }[m.kind];
+  const others = t.variants.filter(function (o) { return o.id !== m.id; });
+  const label = function (o) { return (window.variantLabel(o) || o.color || o.slug) + ' · cut ' + vmCutName(o) + (o.sku ? ' · SKU ' + o.sku : ''); };
+  const what = {
+    retire: 'It leaves the catalog, its product page, the Armory and every fit list. Its live retailer links are retired with it. Restore brings it back.',
+    restore: 'It comes back to the catalog as a non-default option. Links that were retired with it come back; links retired on their own stay retired.',
+    del: 'This cannot be undone. ' + (r ? (r.photos === 1 ? '1 photo is' : r.photos + ' photos are') + ' deleted with it.' : '')
+  }[m.kind];
+  el.innerHTML = '<div class="vm-back" data-act="vm-close-back"><div class="vm" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+    '<h3>' + esc(title) + '</h3>' +
+    '<dl><dt>Product</dt><dd>' + esc(t.name) + '</dd>' +
+      '<dt>Variant</dt><dd>' + esc(window.variantLabel(x) || x.slug) + (x.is_default ? ' <span class="tag">default</span>' : '') + '</dd>' +
+      '<dt>Colour</dt><dd>' + esc(x.color || '—') + '</dd>' +
+      '<dt>Optic cut</dt><dd>' + esc(vmCutName(x)) + '</dd>' +
+      '<dt>SKU</dt><dd>' + esc(x.sku || '—') + '</dd>' +
+      '<dt>Address</dt><dd style="font-weight:400">' + esc(x.slug) + '</dd></dl>' +
+    '<div class="field-note">' + esc(what) + '</div>' +
+    (m.needsDefault
+      ? '<div class="field" style="margin-top:12px"><div class="field-label">New default<span class="req">*</span></div>' +
+          '<select class="field-select' + (m.newDefault ? '' : ' missing') + '" id="vm-default">' +
+            (others.length === 1 ? '' : '<option value="">Choose the new default…</option>') +
+            others.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === m.newDefault ? ' selected' : '') + '>' + esc(label(o)) + '</option>'; }).join('') +
+          '</select><div class="field-note">This is the default. A part always has one, so the new default is set in the same step.' +
+          (others.length === 1 ? ' It is the only other active variant.' : '') + '</div></div>'
+      : '') +
+    '<div class="vm-msg ' + (!m.dry ? '' : m.dry.ok ? 'good-text' : m.dry.wait ? '' : 'bad-text') + '">' +
+      (!m.dry ? 'Dry run…' : (m.dry.ok ? 'Dry run (nothing written yet): ' : '') + esc(m.dry.msg)) + '</div>' +
+    '<div class="vm-buttons"><button class="btn" data-act="vm-close">Cancel</button>' +
+      '<button class="btn ' + (m.kind === 'del' ? 'danger' : 'primary') + '" data-act="vm-confirm"' + (m.dry && m.dry.ok && !m.busy ? '' : ' disabled') + '>' +
+        (m.busy ? 'Working…' : { retire: 'Retire variant', restore: 'Restore variant', del: 'Delete permanently' }[m.kind]) + '</button></div>' +
+  '</div></div>';
+  const sel = $('vm-default');
+  if (sel) sel.onchange = function () { m.newDefault = sel.value; vmDryRun(); };
 }
 
 // ============================================================
@@ -752,18 +914,39 @@ function renderTarget() {
       '<div><div class="field-label">Platforms</div>' + esc(plats) + '</div>' +
     '</div>' +
     (path ? '<div class="field-note" style="margin-top:10px">Live at <a href="' + esc(path) + '" target="_blank" rel="noopener">' + esc(path) + '</a></div>' : '') +
+    (S.vmFlash ? '<div class="banner good" style="margin-top:14px">' + esc(S.vmFlash) + '</div>' : '') +
     '<h4 style="font-size:12px;margin:16px 0 8px">Existing variants (' + t.variants.length + ')</h4>' +
-    (t.variants.length ? '<div class="existing">' + t.variants.map(function (x) {
-      const label = window.variantLabel(x), specs = window.variantSpecs(x);
-      return '<div class="existing-row">' +
-        '<div class="photo-box">' + (x.primary_image_url ? '<img src="' + esc(x.primary_image_url) + '" alt="">' : 'No photo') + '</div>' +
-        '<div><div class="lbl">' + esc(label || x.slug) + (specs ? ' <span style="font-weight:400;color:#666">— ' + esc(specs) + '</span>' : '') +
-          (x.is_default ? ' <span class="tag">default</span>' : '') + (x.is_discontinued ? ' <span class="tag">discontinued</span>' : '') + '</div>' +
-          '<div class="opts">' + (existingOptsHtml(x) || 'No options set') + '</div>' +
-          '<div class="opts">' + esc(x.slug) + (x.sku ? ' · SKU ' + esc(x.sku) : '') + '</div></div>' +
-        '<div class="price">' + (x.msrp != null ? '$' + Number(x.msrp).toFixed(2) : '<span class="bad-text">no MSRP</span>') + '</div>' +
-      '</div>';
-    }).join('') + '</div>' : '<div class="field-note">None live.</div>');
+    (t.variants.length ? '<div class="existing">' + t.variants.map(function (x) { return existingRowHtml(x, false); }).join('') + '</div>' : '<div class="field-note">None live.</div>') +
+    (t.retired.length
+      ? '<h4 style="font-size:12px;margin:16px 0 8px;color:#777">Retired variants (' + t.retired.length + ')</h4>' +
+        '<div class="existing">' + t.retired.map(function (x) { return existingRowHtml(x, true); }).join('') + '</div>'
+      : '');
+}
+// One existing variant: its photo, label, options, slug and SKU, and its
+// actions. Retire is the main control; Delete is quieter and enabled only for
+// a variant nothing uses (the reason shows when it is off).
+function existingRowHtml(x, retired) {
+  const label = window.variantLabel(x), specs = window.variantSpecs(x);
+  const whyRetire = retired ? '' : vmWhyNot('retire', x);
+  const whyDel = vmWhyNot('del', x);
+  const off = !S.target.refs;
+  return '<div class="existing-row' + (retired ? ' retired' : '') + '">' +
+    '<div class="photo-box">' + (x.primary_image_url ? '<img src="' + esc(x.primary_image_url) + '" alt="">' : 'No photo') + '</div>' +
+    '<div><div class="lbl">' + esc(label || x.slug) + (specs ? ' <span style="font-weight:400;color:#666">— ' + esc(specs) + '</span>' : '') +
+      (x.is_default ? ' <span class="tag">default</span>' : '') + (x.is_discontinued ? ' <span class="tag">discontinued</span>' : '') +
+      (retired ? ' <span class="tag" style="background:#eee;color:#666">retired ' + esc(String(x.retired_at).slice(0, 10)) + '</span>' : '') + '</div>' +
+      '<div class="opts">' + (existingOptsHtml(x) || 'No options set') + '</div>' +
+      '<div class="opts">' + esc(x.slug) + (x.sku ? ' · SKU ' + esc(x.sku) : '') + '</div></div>' +
+    '<div class="side"><div class="price">' + (x.msrp != null ? '$' + Number(x.msrp).toFixed(2) : '<span class="bad-text">no MSRP</span>') + '</div>' +
+      '<div class="vactions">' +
+        (retired
+          ? '<button class="btn small" data-act="vm-restore" data-id="' + esc(x.id) + '"' + (off ? ' disabled' : '') + '>Restore</button>'
+          : '<button class="btn small" data-act="vm-retire" data-id="' + esc(x.id) + '"' + (off || whyRetire ? ' disabled title="' + esc(whyRetire) + '"' : '') + '>Retire variant</button>' +
+            (whyRetire && !off ? '<div class="why">' + esc(whyRetire) + '</div>' : '')) +
+        '<button class="btn link danger" data-act="vm-del" data-id="' + esc(x.id) + '"' + (whyDel ? ' disabled title="' + esc(whyDel) + '"' : '') + '>Delete permanently</button>' +
+        (whyDel ? '<div class="why">' + esc(whyDel) + '</div>' : '') +
+      '</div></div>' +
+  '</div>';
 }
 
 function renderBuildBanner() {
@@ -2130,8 +2313,15 @@ function onInput(e) {
 }
 function onClick(e) {
   const b = e.target.closest('[data-act]');
-  if (!b || b.disabled || S.saved) return;
+  if (!b || b.disabled) return;
   const act = b.dataset.act;
+  // the existing-variant controls work after a Save too: they act on saved rows
+  if (act === 'vm-retire') { vmOpen('retire', b.dataset.id); return; }
+  if (act === 'vm-restore') { vmOpen('restore', b.dataset.id); return; }
+  if (act === 'vm-del') { vmOpen('del', b.dataset.id); return; }
+  if (act === 'vm-close' || (act === 'vm-close-back' && e.target === b)) { vmClose(); return; }
+  if (act === 'vm-confirm') { vmConfirm(); return; }
+  if (S.saved) return;
   if (act === 'check') { runCheck(); return; }
   if (act === 'save') { runSave(); return; }
   if (act === 'color-add') { addColour(); return; }
@@ -2169,7 +2359,7 @@ function onClick(e) {
       await loadTargetParam();
       $('page-eyebrow').textContent = 'Admin — Add a variant';
       $('page-title').textContent = S.target ? 'Add a variant to ' + S.target.name : 'Add a variant';
-      $('page-sub').innerHTML = 'Writes through <code>add_variants()</code>. Existing variants are never changed here. <strong>Check</strong> runs it as a dry run and writes nothing; <strong>Save</strong> is enabled only after a clean Check of exactly what is on screen.';
+      $('page-sub').innerHTML = 'Writes through <code>add_variants()</code>. An existing variant is never edited here; it can be retired, restored or (when nothing uses it) deleted, each through its own function after a dry run. <strong>Check</strong> runs it as a dry run and writes nothing; <strong>Save</strong> is enabled only after a clean Check of exactly what is on screen.';
       document.title = 'Admin — Add a variant — Gunforma';
     } else {
       await loadBuildParam();

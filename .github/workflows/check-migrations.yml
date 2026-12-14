@@ -158,6 +158,16 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/slide-optic-cut.sql
 
+      # Variant retire / restore / delete: the last active variant and a
+      # default without a new default refused; links retired with the variant
+      # and only those restored; restore refused over a live twin; delete
+      # refused for each reference by name and clean otherwise; logged;
+      # non-admins refused.
+      - name: variants retire, restore and delete only by the rules
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-retire.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.
