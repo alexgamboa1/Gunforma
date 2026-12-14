@@ -77,7 +77,6 @@ export const ALLOWLIST = [
   { file: 'gunforma-admin-part.html', match: "'>' + esc(p.name) + '</option>'", reason: 'p is a partner (retailer dropdown)' },
   { file: 'gunforma-admin-part.html', match: "esc(r.brand) + '</strong> ' + esc(r.name)", reason: 'Edit part: search result, the brand in bold beside the stored name (admin matching a part)' },
   { file: 'gunforma-admin-part.html', match: "(on ? ' checked' : '') + '> ' + esc(p.name) + '</label>'", reason: 'Edit part: platform chips (p is a platform)' },
-  { file: 'gunforma-admin-part.html', match: "esc(p.brand) + ' ' + esc(p.name) + (p.is_discontinued", reason: 'Edit part: card title, the brand and the STORED name the admin is editing, as two fields' },
   { file: 'gunforma-admin-part.html', match: "'Edit ' + S.pe.part.name", reason: 'Edit part: page title names the stored name being edited (admin screen)' },
   { file: 'gunforma-admin-post.html', match: "selectPlatform(\\''+p.id+'\\')\">'+p.name+'</button>'", reason: 'p is a platform' },
   { file: 'gunforma-post-build.html', match: "selectPlatform(\\''+p.id+'\\')\">'+p.name+'</button>'", reason: 'p is a platform' },

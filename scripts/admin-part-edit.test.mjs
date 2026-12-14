@@ -67,6 +67,8 @@ const lifted = [
 
 const OC_BOX = {}; OC_BOX.window = OC_BOX; vm.createContext(OC_BOX);
 vm.runInContext(readFileSync(join(ROOT, 'js/optic-cuts.js'), 'utf8'), OC_BOX);
+const DN_BOX = {}; DN_BOX.window = DN_BOX; vm.createContext(DN_BOX);
+vm.runInContext(readFileSync(join(ROOT, 'js/display-name.js'), 'utf8'), DN_BOX);
 
 // Today's shape of a part, with obviously fake values.
 const PART = {
@@ -143,7 +145,8 @@ function page({ key = PART.slug, rpc, part = PART } = {}) {
     sb, calls, reads, changed, nav, els, panel: () => el('panel').innerHTML, app: () => el('app').innerHTML,
   };
   const window = { variantLabel: (x) => x.variant_label || x.color, variantSpecs: () => '', OpticCuts: OC_BOX.OpticCuts,
-    productPath: (c, s) => '/parts/' + c + '/' + s };
+    productPath: (c, s) => '/parts/' + c + '/' + s,
+    displayProductName: DN_BOX.displayProductName };
   const location = { search: key === null ? '' : '?edit' + (key ? '=' + encodeURIComponent(key) : '') };
   const fn = new Function('env', 'window', 'document', 'sb', 'location', `
     let S = env.S; const L = env.L; let uidSeq = 0;
@@ -242,6 +245,10 @@ test('the slug, the category and the id are locked with their reason; prices and
   assert.match(h, /data-locked="slug"><div class="field-label">Address \(slug\)<\/div><div class="pe-lock-val">edittest-p365-ledge<\/div><div class="field-note">Locked: the URL is permanent\./);
   assert.match(h, /data-locked="category"><div class="field-label">Category<\/div><div class="pe-lock-val">Other Part<\/div><div class="field-note">Locked: it decides which spec sheet exists\. To change it, retire the part and add a new one\./);
   assert.match(h, /data-locked="id">[\s\S]*?Locked: the id is the part\./);
+  // the title is the display name: a name that carries its brand is not prefixed twice
+  assert.match(h, /<div class="card-title">Edittest P365 Ledge<\/div>/);
+  const branded = await opened({ part: Object.assign({}, PART, { name: 'Edittest P365 Ledge' }) });
+  assert.match(branded.app(), /<div class="card-title">Edittest P365 Ledge<\/div>/);
   assert.match(h, /data-locked="sync">[\s\S]*?Locked: the nightly price sync owns prices, stock and the last-checked date\./);
   for (const k of ['slug', 'category']) assert.ok(!h.includes('data-pe="' + k + '"'), k + ' has an input');
 });

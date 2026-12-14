@@ -258,6 +258,7 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 
 <script src="js/supabase-client.js"></script>
 <script src="js/variant-label.js"></script>
+<script src="js/display-name.js"></script>
 <script src="js/optic-cuts.js"></script>
 <script src="js/category-map.js"></script>
 <script src="js/build-categories.js"></script>
@@ -1457,7 +1458,7 @@ function renderEditMode() {
   const fields = function (sec) { return PE_FIELDS.filter(function (d) { return d.sec === sec && peShown(d); }).map(peFieldHtml).join(''); };
   $('app').innerHTML =
     '<div class="layout"><div class="main-col pe">' +
-      '<div class="card"><div class="card-head"><div class="card-title">' + esc(p.brand) + ' ' + esc(p.name) + (p.is_discontinued ? ' <span class="tag">discontinued</span>' : '') + '</div>' +
+      '<div class="card"><div class="card-head"><div class="card-title">' + esc(window.displayProductName({ brand: p.brand, name: p.name })) + (p.is_discontinued ? ' <span class="tag">discontinued</span>' : '') + '</div>' +
         '<a class="card-hint" href="gunforma-admin-part.html?edit">Edit a different part</a></div>' +
         (path ? '<div class="field-note">Live at <a href="' + esc(path) + '" target="_blank" rel="noopener">' + esc(path) + '</a> · pages cache for up to an hour.</div>' : '') +
         (e.flash ? '<div class="banner good" style="margin-top:12px">' + esc(e.flash) + '</div>' : '') +
