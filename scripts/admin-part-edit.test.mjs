@@ -548,6 +548,19 @@ test('Retailers: every link per variant, editable, with the sync\'s columns show
   assert.equal(lkCalls(p).length, 0, 'opening a form sent something');
 });
 
+test('two options with one stored label are told apart by their address, in the heading and the form', async () => {
+  const p = await opened();
+  assert.match(links(p), /<div class="pe-lv-head"><strong>Black<\/strong>/, 'a unique label stays as it is');
+  const twin = p.S.target.variants.find((v) => v.id !== 'v-black') || p.S.target.retired.find((v) => v.id !== 'v-black');
+  twin.variant_label = 'Black';
+  p.renderEditMode();
+  const h = links(p);
+  assert.ok(h.includes('<strong>Black (edittest-p365-ledge-black)</strong>'), 'twin heading without its address');
+  assert.ok(h.includes('<strong>Black (' + twin.slug + ')</strong>'));
+  act(p, 'lk-add', 'v-black');
+  assert.ok(links(p).includes('New link for Black (edittest-p365-ledge-black)'));
+});
+
 test('Add a link: Check first, the tracked link is the database\'s (built, shown), then Save link sends the same', async () => {
   const built = 'https://www.awin1.com/cread.php?awinmid=99001&awinaffid=2959345&clickref=build-detail_edittest-p365-ledge&ued=https%3A%2F%2Fshop.example.com%2Fnew';
   const p = await opened({ rpc: lkDry([

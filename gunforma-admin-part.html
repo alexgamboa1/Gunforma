@@ -1469,8 +1469,14 @@ function lkLinks() { return S.pe.ro && Array.isArray(S.pe.ro.links) ? S.pe.ro.li
 function lkLink(id) { return lkLinks().find(function (l) { return l.id === id; }) || null; }
 function lkVariantLive(vid) { return !!(S.target && S.target.variants.some(function (x) { return x.id === vid; })); }
 function lkVariantName(vid) {
-  const x = S.target && S.target.variants.concat(S.target.retired).find(function (o) { return o.id === vid; });
-  return x ? (window.variantLabel(x) || x.slug) : vid;
+  const all = S.target ? S.target.variants.concat(S.target.retired) : [];
+  const x = all.find(function (o) { return o.id === vid; });
+  if (!x) return vid;
+  const name = window.variantLabel(x) || x.slug;
+  // Several options can carry one stored label ("Black · Anodized" on four
+  // EPS Core reticles); the address tells them apart.
+  const twin = all.some(function (o) { return o.id !== x.id && (window.variantLabel(o) || o.slug) === name; });
+  return twin && name !== x.slug ? name + ' (' + x.slug + ')' : name;
 }
 function lkFormOf(l) {
   const f = { partner_slug: l && l.partners ? l.partners.slug : '' };
@@ -1572,7 +1578,7 @@ function peRetailersHtml() {
       const links = ro.links.filter(function (l) { return l.variant_id === x.id; })
         .sort(function (a, b) { return (a.retired_at ? 1 : 0) - (b.retired_at ? 1 : 0); });
       const nLive = links.filter(function (l) { return !l.retired_at; }).length;
-      return '<div class="pe-lv" data-lv="' + esc(x.id) + '"><div class="pe-lv-head"><strong>' + esc(window.variantLabel(x) || x.slug) + '</strong>' +
+      return '<div class="pe-lv" data-lv="' + esc(x.id) + '"><div class="pe-lv-head"><strong>' + esc(lkVariantName(x.id)) + '</strong>' +
           (x.is_default ? ' <span class="tag">default</span>' : '') + (live ? '' : ' <span class="tag" style="background:#eee;color:#666">retired variant</span>') +
           ' · ' + nLive + ' live link' + (nLive === 1 ? '' : 's') + '</div>' +
         (links.length ? links.map(function (l) { return lkRowHtml(l, live, why); }).join('')
