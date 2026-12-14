@@ -178,6 +178,17 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-optic-cuts.sql
 
+      # Editing a variant: one field changes and nothing else; the audit row
+      # holds old and new; a twin of an active variant, a slide with no cut,
+      # 'none' beside a cut, a default with no replacement, a lost photo or
+      # MSRP without its waiver, a retired variant and an unknown key are
+      # refused by name; an admin's photo edit is recorded approved and a
+      # direct write is still flagged; non-admins refused.
+      - name: variants are edited only by the rules
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-edit.sql
+
       # Profile role guard: a signed-in non-admin cannot become admin by
       # INSERT (with their profile row missing) or by UPDATE / upsert; a
       # plain insert and a new signup through handle_new_user still work.

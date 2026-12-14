@@ -174,6 +174,17 @@ details.optional summary { font-size: 11px; font-weight: 700; color: #666; curso
 .vactions .btn.link.danger { color: #b03a2e; font-size: 11px; }
 .vactions .btn.link:disabled { color: #888; opacity: 1; }
 .vactions .why { font-size: 10px; color: #888; max-width: 220px; text-align: right; line-height: 1.4; }
+/* Change: one existing variant opened as a form (update_variant) */
+.vedit { border: 1px solid #1d6fb8; border-radius: 6px; padding: 14px; background: #fbfdff; }
+.vedit .variant { border: none; padding: 0; margin-bottom: 8px; }
+.vedit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.vedit-head .lbl { font-size: 13px; font-weight: 700; }
+.vedit .field.changed .field-input, .vedit .field.changed .field-select, .vedit .field.changed .field-textarea,
+.vedit .field.changed .cut-chips { background: #fff8e1; border-color: #b8860b; box-shadow: 0 0 0 1px #b8860b; }
+.vedit .field.changed > .field-label::after, .vedit .variant-default.changed::after { content: ' · changed'; color: #8a6100; font-weight: 600; }
+.vedit-list { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; }
+.vedit-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.vedit-msg { font-size: 12px; margin-top: 8px; line-height: 1.5; }
 .vm-back { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .vm { background: #fff; border-radius: 6px; max-width: 540px; width: 100%; padding: 20px 22px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
 .vm h3 { font-size: 15px; margin: 0 0 12px; }
@@ -679,7 +690,7 @@ async function loadBuildParam() {
 // through add_variants(). Existing variants are never edited here; they can
 // be retired, restored or deleted (retire_variant() / restore_variant() /
 // delete_variant(), below), never by a table write from this page.
-const VARIANT_COLS = 'id,slug,color,finish,sku,msrp,primary_image_url,variant_label,is_default,is_discontinued,retired_at,' + IDENTITY_COLS.slice(2).join(',');
+const VARIANT_COLS = 'id,slug,color,finish,sku,upc,msrp,notes,primary_image_url,variant_label,is_default,is_discontinued,retired_at,no_photo_ok,no_msrp_ok,' + IDENTITY_COLS.slice(2).join(',');
 async function loadTargetParam() {
   const slug = (new URLSearchParams(location.search).get('product') || '').trim();
   const { data: prod, error } = await sb.from('products').select('id,slug,name,category,brand_id,is_discontinued').eq('slug', slug).maybeSingle();
@@ -891,6 +902,202 @@ function renderVModal() {
 }
 
 // ============================================================
+// CHANGE — edit one existing ACTIVE variant through update_variant()
+// (20261214180000). The row opens as a form with the same fields as a new
+// variant (colour list, cut chips, photo fields) plus Label and Notes,
+// prefilled with what is saved. Only the fields that differ from the saved
+// values are sent; each changed field is highlighted. Check runs the
+// function's dry run (P0DRY) and lists exactly what will change, before ->
+// after, in the database's own words; Save changes is enabled only while the
+// form is what that Check saw. Cancel discards. Retired rows have no Change:
+// Restore first. The page writes no table.
+// ============================================================
+const VE_LABELS = { variant_label: 'Label', color: 'Colour', finish: 'Finish', sku: 'SKU', upc: 'UPC', msrp: 'MSRP', notes: 'Notes',
+  is_default: 'Default', optic_cuts: 'Optic cuts', image_url: 'Main photo', gallery: 'Extra photos' };
+function veLabel(k) { return VE_LABELS[k] || axisLabel(S.category, k); }
+// The option fields the form shows: the category's, plus any other option
+// this variant holds a value in (a stray "ambidextrous" can be seen and cleared).
+function veCols(x) {
+  const cols = (OPTION_COLS[S.category] || []).slice();
+  const shown = cols.map(function (c) { return c.key; });
+  IDENTITY_COLS.slice(2).forEach(function (k) {
+    if (shown.indexOf(k) !== -1 || k === 'optic_cut') return;
+    if (k === 'manual_safety_variant' ? x[k] == null : blank(x[k])) return;
+    cols.push(k === 'manual_safety_variant' ? { key: k, label: axisLabel(S.category, k), bool: true } : { key: k, label: axisLabel(S.category, k) });
+  });
+  return cols;
+}
+// A saved row as the form holds it (strings, as the inputs do).
+function veFormOf(x, gallery, cols) {
+  const v = newVariant();
+  v.color = x.color || ''; v.finish = x.finish || ''; v.sku = x.sku || ''; v.upc = x.upc || '';
+  v.msrp = x.msrp == null ? '' : Number(x.msrp).toFixed(2);
+  v.image_url = x.primary_image_url || ''; v.gallery = (gallery || []).join('\n');
+  v.variant_label = x.variant_label || ''; v.notes = x.notes || ''; v.is_default = !!x.is_default;
+  v.photo = v.image_url ? 'ok' : 'empty';            // saved photos are not re-judged unless changed
+  (gallery || []).forEach(function (u) { v.extras[u] = 'ok'; });
+  cols.forEach(function (c) {
+    if (c.multi) v.opts[c.key] = window.OpticCuts.cutsOf(x).slice();
+    else if (c.bool) v.opts[c.key] = x[c.key] === true ? 'true' : x[c.key] === false ? 'false' : '';
+    else v.opts[c.key] = x[c.key] == null ? '' : String(x[c.key]);
+  });
+  return v;
+}
+// The form as update_variant() reads it: text trimmed (blank = none), MSRP a
+// number, cuts and extra photos lists in order.
+function veValues(f, cols) {
+  const t = function (s) { return blank(s) ? null : String(s).trim(); };
+  const out = { variant_label: t(f.variant_label), color: t(f.color), finish: t(f.finish), sku: t(f.sku), upc: t(f.upc),
+    msrp: blank(f.msrp) ? null : Number(f.msrp), notes: t(f.notes), is_default: !!f.is_default };
+  cols.forEach(function (c) {
+    const val = f.opts[c.key];
+    if (c.multi) { out.optic_cuts = (Array.isArray(val) ? val : blank(val) ? [] : [String(val)]).slice(); return; }
+    out[c.key] = c.bool ? (val === 'true' ? true : val === 'false' ? false : null) : t(val);
+  });
+  out.image_url = t(f.image_url);
+  out.gallery = galleryUrls(f);
+  return out;
+}
+// Only what differs from the saved variant.
+function veChanges() {
+  const e = S.edit;
+  if (!e) return {};
+  const a = veValues(e.orig, e.cols), b = veValues(e.v, e.cols), out = {};
+  Object.keys(b).forEach(function (k) { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out[k] = b[k]; });
+  return out;
+}
+function veSig() { return S.edit ? JSON.stringify({ id: S.edit.id, changes: veChanges() }) : null; }
+// What stops a Check before it is sent. The database decides the rest
+// (duplicates, the default, photo and price waivers) and says so in words.
+function veProblems() {
+  const e = S.edit, ch = veChanges(), out = [];
+  if (!Object.keys(ch).length) out.push('Nothing differs from the saved variant yet.');
+  if (blank(e.v.color)) out.push('Choose a colour.');
+  if ('optic_cuts' in ch && S.category === 'slide' && !ch.optic_cuts.length) out.push('Choose an optic cut, or None if the slide is not milled. A slide variant keeps at least one.');
+  if ('msrp' in ch && ch.msrp != null && !(ch.msrp >= 0)) out.push('MSRP must be a number of dollars.');
+  if ('image_url' in ch && ch.image_url && e.v.photo !== 'ok') out.push(e.v.photo === 'loading' ? 'The new main photo is still loading.' : 'The new main photo does not load. Check the address.');
+  if ('gallery' in ch && ch.gallery.some(function (u) { return e.v.extras[u] !== 'ok'; })) out.push('An extra photo does not load, or is still loading. Fix or remove it.');
+  return out;
+}
+async function veOpen(id) {
+  if (S.edit || S.vm) return;
+  const x = S.target.variants.find(function (o) { return o.id === id; });
+  if (!x) return;   // only active variants open; a retired one is restored first
+  const g = await sb.from('variant_images').select('url,position').eq('variant_id', id).gt('position', 1).order('position');
+  if (g.error) { S.vmFlash = 'Could not read this variant\'s extra photos, so it was not opened: ' + g.error.message; renderTarget(); return; }
+  const gallery = (g.data || []).map(function (r) { return r.url; });
+  const cols = veCols(x);
+  S.vmFlash = null;
+  S.edit = { id: id, cols: cols, orig: veFormOf(x, gallery, cols), v: veFormOf(x, gallery, cols), check: null, busy: false };
+  renderTarget();
+}
+function veCancel() { S.edit = null; renderTarget(); }
+function veStrip(msg) { return String(msg || '').replace(/^update_variant: /, ''); }
+async function veCall(dry) {
+  const e = S.edit;
+  const { data, error } = await sb.rpc('update_variant', { p_variant_id: e.id, p_changes: veChanges(), p_dry_run: !!dry });
+  if (dry) {
+    if (error && error.code === 'P0DRY') {
+      let d = null; try { d = JSON.parse(error.details); } catch (x) { d = null; }
+      return d ? { ok: true, detail: d } : { ok: false, msg: 'The dry run answered, but its result could not be read. Nothing was written.' };
+    }
+    if (error && error.code === 'PGRST202') return { ok: false, msg: 'Not switched on yet: the variant edit migration (update_variant) is not applied.' };
+    return { ok: false, msg: error ? veStrip(error.message) : 'The dry run did not report back. Nothing was written.' };
+  }
+  if (error) return { ok: false, msg: veStrip(error.message) };
+  return { ok: true, detail: data };
+}
+async function veCheck() {
+  const e = S.edit;
+  if (!e || e.busy || veProblems().length) return;
+  const sig = veSig();
+  e.busy = 'check'; refreshEdit();
+  const r = await veCall(true);
+  if (S.edit !== e) return;
+  e.busy = false; e.check = Object.assign({ sig: sig }, r);
+  refreshEdit();
+}
+async function veSave() {
+  const e = S.edit;
+  if (!e || e.busy) return;
+  const sig = veSig();
+  if (!e.check || !e.check.ok || e.check.sig !== sig) { refreshEdit(); return; }
+  e.busy = 'save'; refreshEdit();
+  const r = await veCall(false);
+  if (S.edit !== e) return;
+  e.busy = false;
+  if (!r.ok) { e.check = { sig: sig, ok: false, msg: 'Save refused: ' + r.msg }; refreshEdit(); return; }
+  S.vmFlash = (r.detail && r.detail.message) || 'Saved.';
+  S.edit = null;
+  // re-read the part: labels, the default and the duplicate check all moved
+  const keepDefault = S.defaultUid;
+  await loadTargetParam();
+  S.defaultUid = keepDefault;
+  if (S.saved) renderTarget(); else renderTargetMode();
+}
+function veHtml(x) {
+  const e = S.edit;
+  const cur = S.target.variants.find(function (o) { return o.is_default; });
+  return '<div class="vedit" id="vedit">' +
+    '<div class="vedit-head"><div class="lbl">Change "' + esc(window.variantLabel(x) || x.slug) + '"' + (x.is_default ? ' <span class="tag">default</span>' : '') + '</div>' +
+      '<div class="field-note">' + esc(x.slug) + ' · the address stays the same</div></div>' +
+    '<label class="variant-default" data-efd="1"><input type="checkbox" data-vd="1"' + (e.v.is_default ? ' checked' : '') + (x.is_default ? ' disabled' : '') + '> ' +
+      (x.is_default ? 'This is the default. To move it, change the variant that should be the default and make it the default there.'
+                    : 'Make this the default' + (cur ? ' (instead of "' + esc(window.variantLabel(cur) || cur.slug) + '")' : '')) + '</label>' +
+    variantHtml(e.v, 0, e.cols, 'edit') +
+    '<div id="ve-status">' + veStatusHtml() + '</div>' +
+  '</div>';
+}
+function veStatusHtml() {
+  const e = S.edit, ch = veChanges(), keys = Object.keys(ch), probs = veProblems(), sig = veSig();
+  const checked = !!(e.check && e.check.ok && e.check.sig === sig);
+  const stale = !!(e.check && e.check.sig !== sig);
+  let body = '';
+  if (e.check && !stale) {
+    if (e.check.ok) {
+      const d = e.check.detail;
+      body = '<div class="outcome good"><strong>Check passed — dry run, nothing written.</strong> Save changes writes exactly this:</div>' +
+        '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
+        (d.old_default_id ? '<div class="vedit-msg">The current default stops being the default in the same step.</div>' : '') +
+        (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('');
+    } else {
+      body = '<div class="outcome bad"><strong>Refused.</strong> ' + esc(e.check.msg) + '</div>';
+    }
+  } else if (keys.length) {
+    body = '<div class="vedit-msg">Changed, not checked yet: ' + keys.map(function (k) { return esc(veLabel(k)); }).join(', ') + '.' +
+      (stale ? ' The form has changed since the last Check.' : '') + '</div>';
+  }
+  if (keys.length) body += probs.map(function (p) { return '<div class="vedit-msg bad-text">' + esc(p) + '</div>'; }).join('');
+  return body +
+    '<div class="vedit-buttons">' +
+      '<button class="btn" data-act="ve-check"' + (probs.length || e.busy ? ' disabled' : '') + '>' + (e.busy === 'check' ? 'Checking…' : 'Check') + '</button>' +
+      '<button class="btn primary" data-act="ve-save"' + (checked && !e.busy ? '' : ' disabled') + '>' + (e.busy === 'save' ? 'Saving…' : 'Save changes') + '</button>' +
+      '<button class="btn" data-act="ve-cancel"' + (e.busy === 'save' ? ' disabled' : '') + '>Cancel</button>' +
+    '</div>' +
+    '<div class="vedit-msg muted">' + (checked ? 'Save changes writes exactly the list above.' : 'Save changes is enabled after a Check of exactly what is on screen.') + '</div>';
+}
+// After any input in the form: highlight what differs, keep the cut field's
+// required mark, and redraw the status and buttons — never the inputs.
+function refreshEdit() {
+  const e = S.edit;
+  if (!e || !$('vedit')) return;
+  const ch = veChanges();
+  document.querySelectorAll('#vedit [data-ef]').forEach(function (f) { f.classList.toggle('changed', f.dataset.ef in ch); });
+  const d = document.querySelector('#vedit [data-efd]');
+  if (d) d.classList.toggle('changed', 'is_default' in ch);
+  const cutMiss = S.category === 'slide' && !(e.v.opts.optic_cut || []).length;
+  const chips = $('vcuts-' + e.v.uid + '-optic_cut'), note = $('vreq-' + e.v.uid + '-optic_cut');
+  if (chips) chips.classList.toggle('missing', cutMiss);
+  if (note) note.textContent = cutMiss ? 'Choose an optic cut, or None if the slide is not milled.' : '';
+  $('ve-status').innerHTML = veStatusHtml();
+}
+function veMounted() {
+  const e = S.edit;
+  if (!e || !$('vedit')) return;
+  refreshPhoto(e.v); refreshExtras(e.v); refreshEdit();
+}
+
+// ============================================================
 // RENDER
 // ============================================================
 function render() {
@@ -969,15 +1176,17 @@ function renderTarget() {
       ? '<h4 style="font-size:12px;margin:16px 0 8px;color:#777">Retired variants (' + t.retired.length + ')</h4>' +
         '<div class="existing">' + t.retired.map(function (x) { return existingRowHtml(x, true); }).join('') + '</div>'
       : '');
+  if (S.edit) veMounted();
 }
 // One existing variant: its photo, label, options, slug and SKU, and its
 // actions. Retire is the main control; Delete is quieter and enabled only for
 // a variant nothing uses (the reason shows when it is off).
 function existingRowHtml(x, retired) {
+  if (!retired && S.edit && S.edit.id === x.id) return veHtml(x);
   const label = window.variantLabel(x), specs = window.variantSpecs(x);
   const whyRetire = retired ? '' : vmWhyNot('retire', x);
   const whyDel = vmWhyNot('del', x);
-  const off = !S.target.refs;
+  const off = !S.target.refs || !!S.edit;   // one thing at a time: nothing else while a Change form is open
   return '<div class="existing-row' + (retired ? ' retired' : '') + '">' +
     '<div class="photo-box">' + (x.primary_image_url ? '<img src="' + esc(x.primary_image_url) + '" alt="">' : 'No photo') + '</div>' +
     '<div><div class="lbl">' + esc(label || x.slug) + (specs ? ' <span style="font-weight:400;color:#666">— ' + esc(specs) + '</span>' : '') +
@@ -989,9 +1198,10 @@ function existingRowHtml(x, retired) {
       '<div class="vactions">' +
         (retired
           ? '<button class="btn small" data-act="vm-restore" data-id="' + esc(x.id) + '"' + (off ? ' disabled' : '') + '>Restore</button>'
-          : '<button class="btn small" data-act="vm-retire" data-id="' + esc(x.id) + '"' + (off || whyRetire ? ' disabled title="' + esc(whyRetire) + '"' : '') + '>Retire variant</button>' +
+          : '<button class="btn small" data-act="ve-open" data-id="' + esc(x.id) + '"' + (S.edit ? ' disabled' : '') + '>Change</button>' +
+            '<button class="btn small" data-act="vm-retire" data-id="' + esc(x.id) + '"' + (off || whyRetire ? ' disabled title="' + esc(whyRetire) + '"' : '') + '>Retire variant</button>' +
             (whyRetire && !off ? '<div class="why">' + esc(whyRetire) + '</div>' : '')) +
-        '<button class="btn link danger" data-act="vm-del" data-id="' + esc(x.id) + '"' + (whyDel ? ' disabled title="' + esc(whyDel) + '"' : '') + '>Delete permanently</button>' +
+        '<button class="btn link danger" data-act="vm-del" data-id="' + esc(x.id) + '"' + (whyDel || S.edit ? ' disabled' : '') + (whyDel ? ' title="' + esc(whyDel) + '"' : '') + '>Delete permanently</button>' +
         (whyDel ? '<div class="why">' + esc(whyDel) + '</div>' : '') +
       '</div></div>' +
   '</div>';
@@ -1581,12 +1791,18 @@ function renderVariants() {
   refreshRequiredMarks();
   annotateLinks();
 }
-function variantHtml(v, idx, cols) {
+// mode 'edit' is the Change form for an EXISTING variant (update_variant()):
+// the same fields, plus Label and Notes, without the default radio, the
+// duplicate / remove buttons or retailers (links are not edited here). Every
+// field carries data-ef=<the key update_variant() takes>, so a changed one
+// can be highlighted.
+function variantHtml(v, idx, cols, mode) {
   const u = v.uid;
+  const edit = mode === 'edit';
   const opt = cols.map(function (c) {
     const val = v.opts[c.key] == null ? '' : v.opts[c.key];
     if (c.bool) {
-      return '<div class="field"><div class="field-label">' + esc(c.label) + '</div><div class="yn">' +
+      return '<div class="field" data-ef="' + c.key + '"><div class="field-label">' + esc(c.label) + '</div><div class="yn">' +
         '<label><input type="radio" name="vo-' + u + '-' + c.key + '" data-vo="' + u + '|' + c.key + '" value="true"' + (val === 'true' ? ' checked' : '') + '> Yes</label>' +
         '<label><input type="radio" name="vo-' + u + '-' + c.key + '" data-vo="' + u + '|' + c.key + '" value="false"' + (val === 'false' ? ' checked' : '') + '> No</label></div></div>';
     }
@@ -1595,7 +1811,7 @@ function variantHtml(v, idx, cols) {
       // the footprints preview under it has room
       const list = Array.isArray(val) ? val : blank(val) ? [] : [String(val)];
       const miss = c.required && !list.length;
-      return '<div class="field cut-field" style="grid-column: 1 / -1"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') +
+      return '<div class="field cut-field" data-ef="optic_cuts" style="grid-column: 1 / -1"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') +
         ' <span class="field-hint">tick every cut the slide is milled for; the first ticked is the primary</span></div>' +
         '<div class="cut-chips' + (miss ? ' missing' : '') + '" id="vcuts-' + u + '-' + c.key + '">' +
         lookupOptions(c.lookup).map(function (o) {
@@ -1608,12 +1824,12 @@ function variantHtml(v, idx, cols) {
       // a required option starts on "Choose…" (never a pre-selected value) and
       // is marked red until one is picked; refreshRequiredMarks() keeps it so
       const miss = c.required && blank(val);
-      return '<div class="field"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') + '</div>' +
+      return '<div class="field" data-ef="' + c.key + '"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') + '</div>' +
         '<select class="field-select' + (miss ? ' missing' : '') + '" data-vo="' + u + '|' + c.key + '"><option value="">' + (c.required ? 'Choose…' : '—') + '</option>' +
         lookupOptions(c.lookup).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (val === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
         (c.required ? '<div class="field-note bad" id="vreq-' + u + '-' + c.key + '">' + (miss ? esc(requiredOptionMessage(v, c)) : '') + '</div>' : '') + '</div>';
     }
-    return '<div class="field"><div class="field-label">' + esc(c.label) + '</div>' + input('data-vo="' + u + '|' + c.key + '" list="dl-v-' + c.key + '" autocomplete="off"', val) + '</div>';
+    return '<div class="field" data-ef="' + c.key + '"><div class="field-label">' + esc(c.label) + '</div>' + input('data-vo="' + u + '|' + c.key + '" list="dl-v-' + c.key + '" autocomplete="off"', val) + '</div>';
   }).join('');
   const links = v.links.map(function (l, i) {
     return '<div class="rowbox"><button class="btn-x" data-act="l-del" data-u="' + u + '" data-i="' + i + '" title="Remove">✕</button><div class="rowbox-grid">' +
@@ -1622,31 +1838,36 @@ function variantHtml(v, idx, cols) {
       '<div class="field" style="grid-column: span 2"><div class="field-label">Retailer URL</div>' + input('data-vl="' + u + '|' + i + '|url" type="url" placeholder="https://"', l.url) + '</div>' +
     '</div></div>';
   }).join('');
-  return '<div class="variant" id="v-' + u + '">' +
+  return '<div class="variant" id="v-' + u + '">' + (edit ? '' :
     '<div class="variant-head"><label class="variant-default"><input type="radio" name="v-default" data-default="' + u + '"' + (S.defaultUid === u ? ' checked' : '') + '> ' +
       (S.target ? 'Make this the new default' : 'Default variant') + '</label>' +
       '<div class="variant-actions"><button class="btn small" data-act="v-dup" data-u="' + u + '">⧉ Duplicate row</button>' +
       (S.variants.length > 1 ? '<button class="btn small" data-act="v-del" data-u="' + u + '">Remove</button>' : '') + '</div></div>' +
-    '<div class="variant-label" id="vlabel-' + u + '"></div>' +
+    '<div class="variant-label" id="vlabel-' + u + '"></div>') +
     '<div class="rowbox-grid">' +
-      '<div class="field"><div class="field-label">Colour<span class="req">*</span></div><select class="field-select" data-v="' + u + '|color">' + colorOptions(v.color) + '</select></div>' +
-      '<div class="field"><div class="field-label">Finish</div>' + input('data-v="' + u + '|finish" autocomplete="off"' + (S.target ? ' list="dl-v-finish"' : ''), v.finish) + '</div>' +
-      '<div class="field"><div class="field-label">SKU</div>' + input('data-v="' + u + '|sku" autocomplete="off"', v.sku) + '</div>' +
-      '<div class="field"><div class="field-label">UPC</div>' + input('data-v="' + u + '|upc" autocomplete="off"', v.upc) + '</div>' +
-      '<div class="field"><div class="field-label">MSRP ($)<span class="req">*</span></div>' + input('data-v="' + u + '|msrp" type="number" step="0.01" min="0"', v.msrp) + '</div>' +
+      (edit ? '<div class="field" data-ef="variant_label" style="grid-column: 1 / -1"><div class="field-label">Label</div>' + input('data-v="' + u + '|variant_label" autocomplete="off"', v.variant_label) +
+        '<div class="field-note">What visitors read. A label that is still "colour · finish" follows a colour or finish change; one typed by hand stays.</div></div>' : '') +
+      '<div class="field" data-ef="color"><div class="field-label">Colour<span class="req">*</span></div><select class="field-select" data-v="' + u + '|color">' + colorOptions(v.color) + '</select></div>' +
+      '<div class="field" data-ef="finish"><div class="field-label">Finish</div>' + input('data-v="' + u + '|finish" autocomplete="off"' + (S.target ? ' list="dl-v-finish"' : ''), v.finish) + '</div>' +
+      '<div class="field" data-ef="sku"><div class="field-label">SKU</div>' + input('data-v="' + u + '|sku" autocomplete="off"', v.sku) + '</div>' +
+      '<div class="field" data-ef="upc"><div class="field-label">UPC</div>' + input('data-v="' + u + '|upc" autocomplete="off"', v.upc) + '</div>' +
+      '<div class="field" data-ef="msrp"><div class="field-label">MSRP ($)<span class="req">*</span></div>' + input('data-v="' + u + '|msrp" type="number" step="0.01" min="0"', v.msrp) + '</div>' +
       opt +
     '</div>' +
-    '<div class="field" style="margin-top:12px"><div class="field-label">Photo URL<span class="req">*</span></div><div class="photo-wrap">' +
+    '<div class="field" data-ef="image_url" style="margin-top:12px"><div class="field-label">Photo URL<span class="req">*</span></div><div class="photo-wrap">' +
       '<div>' + input('data-v="' + u + '|image_url" type="url" placeholder="https://"', v.image_url) + '<div class="field-note" id="vphoto-note-' + u + '"></div></div>' +
       '<div class="photo-box" id="vphoto-' + u + '">No photo</div></div></div>' +
-    '<div class="field"><div class="field-label">Extra photo URLs</div><textarea class="field-textarea" data-v="' + u + '|gallery" placeholder="One https:// address per line">' + esc(v.gallery) + '</textarea>' +
+    '<div class="field" data-ef="gallery"><div class="field-label">Extra photo URLs</div><textarea class="field-textarea" data-v="' + u + '|gallery" placeholder="One https:// address per line">' + esc(v.gallery) + '</textarea>' +
       '<div class="extras" id="vextras-' + u + '"></div><div class="field-note" id="vextras-note-' + u + '"></div></div>' +
+    (edit ? '<div class="field" data-ef="notes"><div class="field-label">Notes</div><textarea class="field-textarea" data-v="' + u + '|notes" placeholder="Not shown to visitors">' + esc(v.notes) + '</textarea></div></div>' :
     '<div class="links-head"><span class="card-step" style="display:inline-flex;margin-right:6px">6</span>Retailers (optional)</div>' + links +
     '<button class="btn small" data-act="l-add" data-u="' + u + '">+ Add retailer</button>' +
     '<div class="field-note" style="margin-top:6px">For Awin retailers the tracked link is built automatically. A part with no retailer saves fine; it just has no buy link.</div>' +
-  '</div>';
+  '</div>');
 }
-function variantByUid(u) { return S.variants.find(function (v) { return v.uid === Number(u); }); }
+function variantByUid(u) {
+  return S.variants.find(function (v) { return v.uid === Number(u); }) || (S.edit && S.edit.v.uid === Number(u) ? S.edit.v : undefined);
+}
 
 // Required variant options (today only a slide's Optic cut). One sentence per
 // blank, naming the row the admin sees: "Variant 2 (Black): choose an optic
@@ -2356,6 +2577,7 @@ async function addColour() {
 // EVENTS
 // ============================================================
 function afterChange() {
+  if (S.edit) refreshEdit();
   if (S.saved) return;
   renderPanel();
   annotateLinks();
@@ -2370,7 +2592,9 @@ function afterChange() {
 }
 function onInput(e) {
   const t = e.target;
-  if (S.saved) return;
+  // the Change form works after an add-Save too: it acts on a saved row
+  if (S.saved && !(S.edit && t.closest && t.closest('#vedit'))) return;
+  if (t.dataset.vd) { if (S.edit) { S.edit.v.is_default = t.checked; refreshEdit(); } return; }
   if (t.dataset.platform != null) {
     S.platforms = togglePlatform(S.platforms, t.dataset.platform, t.checked, S.category);
     // answers that only meant something on the old platform choice go
@@ -2443,6 +2667,11 @@ function onClick(e) {
   if (!b || b.disabled) return;
   const act = b.dataset.act;
   // the existing-variant controls work after a Save too: they act on saved rows
+  if (act === 've-open') { veOpen(b.dataset.id); return; }
+  if (act === 've-cancel') { veCancel(); return; }
+  if (act === 've-check') { veCheck(); return; }
+  if (act === 've-save') { veSave(); return; }
+  if (S.edit && /^vm-(retire|restore|del)$/.test(act)) return;   // one thing at a time
   if (act === 'vm-retire') { vmOpen('retire', b.dataset.id); return; }
   if (act === 'vm-restore') { vmOpen('restore', b.dataset.id); return; }
   if (act === 'vm-del') { vmOpen('del', b.dataset.id); return; }
@@ -2486,7 +2715,7 @@ function onClick(e) {
       await loadTargetParam();
       $('page-eyebrow').textContent = 'Admin — Add a variant';
       $('page-title').textContent = S.target ? 'Add a variant to ' + S.target.name : 'Add a variant';
-      $('page-sub').innerHTML = 'Writes through <code>add_variants()</code>. An existing variant is never edited here; it can be retired, restored or (when nothing uses it) deleted, each through its own function after a dry run. <strong>Check</strong> runs it as a dry run and writes nothing; <strong>Save</strong> is enabled only after a clean Check of exactly what is on screen.';
+      $('page-sub').innerHTML = 'Writes through <code>add_variants()</code>. An existing variant can be changed (<code>update_variant()</code>), retired, restored or (when nothing uses it) deleted, each through its own function after a dry run. <strong>Check</strong> runs it as a dry run and writes nothing; <strong>Save</strong> is enabled only after a clean Check of exactly what is on screen.';
       document.title = 'Admin — Add a variant — Gunforma';
     } else {
       await loadBuildParam();
