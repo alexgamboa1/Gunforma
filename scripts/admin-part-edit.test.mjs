@@ -61,7 +61,8 @@ const lifted = [
   F('peKey'), F('peStrip'), F('peList'), F('peField'), F('peShown'), F('peSearchKey'), F('peSearch'), AF('peLoadSearch'), F('peResultsHtml'),
   F('renderEditSearch'), F('peFormOf'), F('peValues'), F('peChanges'), F('peSig'), F('peProblems'), AF('peLoadPart'), AF('peLoadReadonly'),
   AF('peLoadHistory'), F('peMarkNav'), F('peSecHtml'), F('peFieldHtml'), F('peLockedHtml'), F('peSpecHtml'), F('peFitsHtml'),
-  F('peRetailersHtml'), F('peHistoryHtml'), F('renderEditMode'), F('peRefresh'), F('pePanel'), AF('peCall'), AF('peCheck'), AF('peSave'),
+  F('peRetailersHtml'), F('peWhen'), F('peSameSubject'), F('peNorm'), F('peRvText'), F('peRevertWhy'), F('peEntryWhy'), F('peRvButton'), F('peHistoryHtml'),
+  F('peRefreshHistory'), F('peRvStart'), AF('peRvCall'), F('peRvMoved'), AF('peRvCheck'), AF('peRvSave'), F('peRvCancel'), F('peRvPanelHtml'), F('renderEditMode'), F('peRefresh'), F('pePanel'), AF('peCall'), AF('peCheck'), AF('peSave'),
   F('peCancel'), AF('peReload'), F('peInput'), F('peClick'), AF('initEditMode'), F('onInput'), F('onClick'), F('renderPanel'), F('afterChange'),
 ].join('\n');
 
@@ -91,7 +92,7 @@ const VARIANT_ROWS = [
   { product_id: 'p-2', sku: 'NRC-RMR-BLK', retired_at: null }, { product_id: 'p-2', sku: 'NRC-2', retired_at: null },
 ];
 
-function page({ key = PART.slug, rpc, part = PART } = {}) {
+function page({ key = PART.slug, rpc, part = PART, history } = {}) {
   const calls = [], reads = [], els = {}, changed = {};
   const nav = ['gunforma-admin-queue.html', 'gunforma-admin-part.html', 'gunforma-admin-part.html?edit', 'gunforma-admin-data.html'].map((href) => {
     const cls = new Set(href === 'gunforma-admin-part.html' ? ['nav-right-link', 'here'] : ['nav-right-link']);
@@ -118,8 +119,8 @@ function page({ key = PART.slug, rpc, part = PART } = {}) {
     rpc: async (fn, args) => {
       calls.push({ fn, args: JSON.parse(JSON.stringify(args)) });
       if (rpc) { const r = await rpc(fn, args); if (r) return r; }
-      if (fn === 'part_history') return { data: [{ at: '2026-12-14T09:00:00Z', kind: 'part', action: 'edit', who: 'test_admin', changes: [{ text: 'Name "A" → "B"' }] }], error: null };
-      if (fn !== 'update_product') throw new Error('unexpected rpc ' + fn);
+      if (fn === 'part_history') return { data: history || [{ at: '2026-12-14T09:00:00Z', kind: 'part', action: 'edit', who: 'test_admin', changes: [{ text: 'Name "A" → "B"' }] }], error: null };
+      if (fn !== 'update_product' && fn !== 'update_variant') throw new Error('unexpected rpc ' + fn);
       const changes = Object.keys(args.p_changes).map((k) => ({ field: k, text: k + ' old → new' }));
       return args.p_dry_run
         ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes, warnings: [], impact: [], approved: true, missing: [] }) } }
@@ -167,7 +168,7 @@ function page({ key = PART.slug, rpc, part = PART } = {}) {
     function vmOpen() {} function vmClose() {} function vmConfirm() {} function runCheck() { env.addCheck = true; } function runSave() {} function addColour() {}
     function annotateLinks() {} function refreshRequiredMarks() {} function currentSig() { return null; } function renderVModal() {}
     ${lifted}
-    return { peSearch, peResultsHtml, renderEditMode, initEditMode, onInput, onClick, peChanges, peProblems, peValues, get S() { return S; } };`);
+    return { peSearch, peResultsHtml, renderEditMode, peRefreshHistory, initEditMode, onInput, onClick, peChanges, peProblems, peValues, get S() { return S; } };`);
   const api = fn(env, window, document, sb, location);
   return Object.assign(env, api);
 }
@@ -371,3 +372,126 @@ test('the add page links to Edit part; add-a-variant mode and the catalog hits l
   const data = readFileSync(join(ROOT, 'gunforma-admin-data.html'), 'utf8');
   assert.match(data, /href="gunforma-admin-part\.html\?edit=' \+ encodeURIComponent\(p\.slug\) \+ '">Edit<\/a>/);
 });
+
+// ---------------------------------------------------------------- Revert
+// History as part_history() returns it, newest first.
+const H_WARN = { id: 7, at: '2026-12-14T20:47:16Z', kind: 'part', action: 'edit', who: 'test_admin',
+  changes: [{ field: 'build_warning', label: 'Build warning', from: 'Even older.', to: 'Old warning.', text: 'Build warning "Even older." → "Old warning."' }] };
+const H_TWO = { id: 6, at: '2026-12-13T10:00:00Z', kind: 'part', action: 'edit', who: 'test_admin',
+  changes: [{ field: 'description', label: 'Description', from: 'First.', to: 'Old description.', text: 'Description "First." → "Old description."' },
+            { field: 'weight_oz', label: 'Weight', from: 0.5, to: 0.4, text: 'Weight 0.5 oz → 0.4 oz' }] };
+const H_OLD_WARN = { id: 5, at: '2026-12-12T08:00:00Z', kind: 'part', action: 'edit', who: 'test_builder_a',
+  changes: [{ field: 'build_warning', label: 'Build warning', from: null, to: 'Even older.', text: 'Build warning (none) → "Even older."' }] };
+const H_VAR = { id: 3, at: '2026-12-11T08:00:00Z', kind: 'variant', action: 'edit', who: 'test_admin', subject: 'Black', variant_id: 'v-black', variant_slug: BLACK.slug,
+  changes: [{ field: 'msrp', label: 'MSRP', from: 38, to: 40, text: 'MSRP $38.00 → $40.00' }] };
+const HISTORY = [H_WARN, H_TWO, H_OLD_WARN, H_VAR];
+const hist = (p) => p.els['pe-hist-body'] ? p.els['pe-hist-body'].innerHTML : p.app();
+const rvClick = (p, i, field) => p.onClick({ target: { closest: () => ({ dataset: { act: 'pe-rv', rv: i + '|' + field }, disabled: false }) } });
+const rvCalls = (p) => p.calls.filter((c) => c.fn === 'update_product' || c.fn === 'update_variant');
+
+test('History: a Revert per field, "Revert this edit" for an entry of several, and the reason where it cannot', async () => {
+  const p = await opened({ history: HISTORY });
+  const h = hist(p);
+  assert.match(h, /Build warning &quot;Even older\.&quot; → &quot;Old warning\.&quot; <button class="btn small" data-act="pe-rv" data-rv="0\|build_warning">Revert<\/button>/);
+  assert.match(h, /data-act="pe-rv" data-rv="1\|description">Revert Description<\/button>/);
+  assert.match(h, /data-act="pe-rv" data-rv="1\|weight_oz">Revert Weight<\/button>/);
+  assert.match(h, /data-act="pe-rv" data-rv="1\|\*">Revert this edit<\/button>/);
+  // the older warning edit was overwritten by the newer one: its button is off and says why
+  assert.match(h, /<button class="btn small" disabled title="Changed again on 2026-12-14 20:47 UTC by test_admin; revert that edit first\.">Revert<\/button> <span class="pe-rv-why">Changed again on 2026-12-14 20:47 UTC by test_admin; revert that edit first\.<\/span>/);
+  assert.match(h, /data-act="pe-rv" data-rv="3\|msrp">Revert<\/button>/);
+  assert.equal(rvCalls(p).length, 0, 'drawing History sent something');
+});
+
+test('Revert runs a Check first: the old value through update_product, the before → after list, then Save revert', async () => {
+  const p = await opened({ history: HISTORY, rpc: (fn, a) => fn === 'update_product' && a.p_dry_run && { data: null, error: { code: 'P0DRY',
+    details: JSON.stringify({ changes: [{ field: 'build_warning', from: 'Old warning.', to: 'Even older.', text: 'Build warning "Old warning." → "Even older."' }], warnings: [], impact: [] }) } } });
+  rvClick(p, 0, 'build_warning'); await settle();
+  assert.deepEqual(rvCalls(p).map((c) => c.args), [{ p_product_id: PART.id, p_changes: { build_warning: 'Even older.' }, p_expected_updated_at: PART.updated_at, p_dry_run: true }]);
+  assert.match(p.panel(), /<h3>Revert an edit<\/h3>/);
+  assert.match(p.panel(), /put back Build warning &quot;Even older\.&quot;/);
+  assert.match(p.panel(), /Check passed — dry run, nothing written\.<\/strong> Save revert writes exactly this, as a new edit:<\/div><ul class="vedit-list"><li>Build warning &quot;Old warning\.&quot; → &quot;Even older\.&quot;<\/li>/);
+  assert.match(p.panel(), /data-act="pe-rv-save">Save revert</);
+  p.onClick({ target: { closest: () => ({ dataset: { act: 'pe-rv-save' }, disabled: false }) } }); await settle();
+  const save = rvCalls(p).filter((c) => !c.args.p_dry_run);
+  assert.equal(save.length, 1);
+  assert.deepEqual(save[0].args.p_changes, { build_warning: 'Even older.' });
+  assert.match(p.app(), /banner good" style="margin-top:12px">Reverted\. /);
+  assert.equal(p.S.pe.rv, null);
+});
+
+test('"Revert this edit" sends every field of the entry at once', async () => {
+  const p = await opened({ history: HISTORY });
+  rvClick(p, 1, '*'); await settle();
+  assert.deepEqual(rvCalls(p)[0].args.p_changes, { description: 'First.', weight_oz: 0.5 });
+});
+
+test('a variant entry reverts through update_variant on ITS variant', async () => {
+  const p = await opened({ history: HISTORY });
+  rvClick(p, 3, 'msrp'); await settle();
+  assert.deepEqual(rvCalls(p).map((c) => [c.fn, c.args]), [['update_variant', { p_variant_id: 'v-black', p_changes: { msrp: 38 }, p_dry_run: true }]]);
+});
+
+test('refused when the field changed again: a newer entry, the value now, or the database\'s current value', async () => {
+  // the value now (the form as loaded) is not what the entry set
+  const moved = await opened({ history: [Object.assign({}, H_WARN, { changes: [Object.assign({}, H_WARN.changes[0], { to: 'Something else.' })] })] });
+  assert.match(hist(moved), /disabled title="It is now &quot;Old warning\.&quot;, not what this edit set; it was changed outside this page\."/);
+  rvClick(moved, 0, 'build_warning'); await settle();
+  assert.equal(rvCalls(moved).length, 0, 'a blocked revert was sent');
+  // the database's "from" (the value now) differs from the entry's "to": the Check refuses, Save stays off
+  const p = await opened({ history: [H_VAR], rpc: (fn, a) => fn === 'update_variant' && a.p_dry_run && { data: null, error: { code: 'P0DRY',
+    details: JSON.stringify({ changes: [{ field: 'msrp', from: 45, to: 38, text: 'MSRP $45.00 → $38.00' }], warnings: [] }) } } });
+  rvClick(p, 0, 'msrp'); await settle();
+  assert.match(p.panel(), /<strong>Refused\.<\/strong> MSRP is now 45, not what this edit set \(40\); it was changed again\. Revert that edit first\./);
+  assert.match(p.panel(), /data-act="pe-rv-save" disabled>Save revert</);
+});
+
+test('the database\'s refusals come back in its words; a stale part offers Reload', async () => {
+  for (const [msg, code, want] of [
+    ['update_product: Name is required and cannot be blank. Change it instead of clearing it.', '23502', /Refused\.<\/strong> Name is required and cannot be blank\./],
+    ['update_product: these fields cannot be changed here: slug (a part\'s address and identity are permanent: the URL never changes).', 'P0001', /Refused\.<\/strong> these fields cannot be changed here: slug/],
+    ['update_product: "P365 Ledge" changed since you opened it (saved again at 2026-12-14 10:05:00 UTC). Reload the page to see the change, then make your edit again.', '40001', /changed since you opened it[\s\S]*data-act="pe-reload">Reload this part</],
+  ]) {
+    const p = await opened({ history: HISTORY, rpc: (fn) => fn === 'update_product' && { data: null, error: { code, message: msg } } });
+    rvClick(p, 0, 'build_warning'); await settle();
+    assert.match(p.panel(), want);
+    assert.ok(!p.panel().includes('update_product:'));
+    assert.match(p.panel(), /data-act="pe-rv-save" disabled>/);
+  }
+});
+
+test('Revert is off, with the reason, while a form is open; entries that cannot be reverted say why', async () => {
+  const p = await opened({ history: HISTORY });
+  type(p, 'name', 'Something else');
+  assert.match(hist(p), /disabled title="Save or cancel the changes in the form first\."/);
+  assert.match(hist(p), /data-act="pe-rv" data-rv="3\|msrp">Revert</, 'a variant revert does not wait on the part form');
+  p.S.edit = { id: 'v-black' };
+  p.peRefreshHistory();
+  assert.match(hist(p), /disabled title="Close the open Change form first\."/);
+  const q = await opened({ history: [
+    { id: 9, at: '2026-12-14T00:00:00Z', kind: 'variant', action: 'retire', subject: 'Red', variant_id: 'v-old', changes: [] },
+    { id: 8, at: '2026-12-13T00:00:00Z', kind: 'variant', action: 'delete', subject: 'Blue', variant_id: 'v-gone', changes: [] },
+    { id: 4, at: '2026-12-12T00:00:00Z', kind: 'variant', action: 'edit', subject: 'Red', variant_id: 'v-old', changes: [{ field: 'msrp', label: 'MSRP', from: 30, to: 40, text: 'MSRP' }] },
+    { id: 2, at: '2026-12-11T00:00:00Z', kind: 'variant', action: 'edit', subject: 'Blue', variant_id: 'v-gone', changes: [{ field: 'sku', label: 'SKU', from: 'A', to: 'B', text: 'SKU' }] },
+    { id: 1, at: '2026-12-10T00:00:00Z', kind: 'variant', action: 'edit', subject: 'Black', variant_id: 'v-black', changes: [{ field: 'is_default', label: 'Default', from: false, to: true, text: 'Default no → yes' }] },
+    { at: '2026-12-09T00:00:00Z', kind: 'variant', action: 'edit', subject: 'Black', changes: [{ field: 'sku', label: 'SKU', from: 'X', to: 'Y', text: 'SKU' }] },
+    { id: 0, at: '2026-12-08T00:00:00Z', kind: 'part', action: 'edit', changes: [{ field: 'spec.housing_material', label: 'Spec sheet housing material', from: 'A', to: 'B', text: 'Spec' }] },
+  ] });
+  const h = hist(q);
+  for (const why of ['Undo with Restore on the variant row.', 'A deleted variant cannot be brought back.', 'This variant is retired: Restore it first.',
+    'This variant no longer exists.', 'To move the default, use Change on the variant that should have it.',
+    'Which variant this was is not recorded in History yet (the history update is not applied).', 'Follows Material: revert the Material change instead.']) {
+    assert.ok(h.includes(esc(why)), 'reason missing: ' + why);
+  }
+  assert.doesNotMatch(h, /data-act="pe-rv"/, 'a button that cannot work was offered');
+});
+
+test('Cancel drops the revert and sends nothing more', async () => {
+  const p = await opened({ history: HISTORY });
+  rvClick(p, 0, 'build_warning'); await settle();
+  const n = rvCalls(p).length;
+  p.onClick({ target: { closest: () => ({ dataset: { act: 'pe-rv-cancel' }, disabled: false }) } });
+  assert.equal(p.S.pe.rv, null);
+  assert.doesNotMatch(p.panel(), /Revert an edit/);
+  assert.equal(rvCalls(p).length, n);
+});
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
