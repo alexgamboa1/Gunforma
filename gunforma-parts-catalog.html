@@ -685,6 +685,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <!-- slide-fit: the P365 tier rule — where the factory slide ends against the
      grip. Same three readers as frame-fit, through slideFitTag(). -->
 <script src="js/slide-fit.js"></script>
+<script src="js/optic-cuts.js"></script>
 <script src="js/display-name.js"></script>
 <script src="js/option-price.js"></script>
 <script src="js/affiliate.js"></script>
@@ -785,6 +786,12 @@ var MATERIAL_SORT = {};
 // options render Cerakote … Uncoated, alphabetical when the read failed.
 // Keyed by finish_family.
 var FINISH_FAMILY_SORT = {};
+// A slide variant's optic cuts (variant_optic_cuts, 2026-12-14) and the cut
+// names, for the detail panel's Optic cut row through js/optic-cuts.js.
+// Read on their own: before the table exists the read fails and every slide
+// variant is its one product_variants.optic_cut.
+var CAT_VARIANT_CUTS = {};
+var CAT_CUT_NAMES = {};
 var SPEC_UNIVERSAL_FILTERS = [
   // Material is a PRODUCT fact (products.material_family), not a variant
   // axis — a grip module is polymer in every colour — so its source is
@@ -944,6 +951,15 @@ async function loadEverything() {
       });
     }
   } catch (e) { /* tiers unavailable — the frame-fit path stands */ }
+
+  try {
+    var cutRes = await Promise.all([
+      sb.from('variant_optic_cuts').select('variant_id, optic_cut, position'),
+      sb.from('optic_cuts').select('optic_cut, display_name'),
+    ]);
+    if (!cutRes[0].error) CAT_VARIANT_CUTS = window.OpticCuts.indexRows(cutRes[0].data || []);
+    if (!cutRes[1].error) CAT_CUT_NAMES = window.OpticCuts.vocab(cutRes[1].data || []);
+  } catch (e) { /* the one-cut column stands */ }
 
   BSR_BY_BARREL = {};
   BSR_BY_SLIDE  = {};
@@ -2449,8 +2465,23 @@ function detailSpecRows(p) {
     push('Dot size',  os.dot_size_moa, { suffix: ' MOA' });
     push('Battery',   os.battery_type);
   }
+  // A slide's optic cut(s), per option: one set across the options reads
+  // "RMR, DeltaPoint Pro"; options that differ read "Varies by option: …".
+  // (This row used to read slide_specs.optic_cut, a column that does not
+  // exist, so it never rendered.)
+  if (p.category === 'slide' && window.OpticCuts) {
+    var sets = [], union = [];
+    (p.variants || []).forEach(function (v) {
+      var cs = window.OpticCuts.cutsOf(v, CAT_VARIANT_CUTS);
+      if (!cs.length) return;
+      var k = cs.slice().sort().join('+');
+      if (sets.indexOf(k) === -1) sets.push(k);
+      cs.forEach(function (c) { if (union.indexOf(c) === -1) union.push(c); });
+    });
+    if (sets.length === 1) push(union.length > 1 ? 'Optic cuts' : 'Optic cut', window.OpticCuts.listLabel(union, CAT_CUT_NAMES));
+    else if (sets.length > 1) push('Optic cut', 'Varies by option: ' + window.OpticCuts.listLabel(union, CAT_CUT_NAMES));
+  }
   if (p.slide_specs) {
-    push('Optic cut',        p.slide_specs.optic_cut);
     push('Barrel length',    p.slide_specs.barrel_length_in, { suffix: '"' });
     push('Slide length',     p.slide_specs.slide_length_in,  { suffix: '"' });
     push('Integrated comp',  p.slide_specs.integrated_comp);

@@ -72,6 +72,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .field-select.missing { border-color: #c0392b; box-shadow: 0 0 0 1px #c0392b; background: #fffafa; }
 .field-note.good { color: #1d6b43; }
 .bad-text { color: #b03a2e; }
+.cut-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid transparent; border-radius: 6px; }
+.cut-chips.missing { border-color: #c0392b; box-shadow: 0 0 0 1px #c0392b; background: #fffafa; }
+.cut-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid #d6d3cc; border-radius: 999px; font-size: 13px; background: #fff; cursor: pointer; }
+.cut-chip:has(input:checked) { border-color: #1d6fb8; background: #eaf4fc; }
+.cut-fps { font-size: 12.5px; color: #444; margin-top: 6px; }
+.cut-fp { padding: 2px 0; }
+.cut-fps .muted, .field-label .field-hint { color: #777; font-weight: 400; }
 .good-text { color: #1d6b43; }
 .warn-text-inline { color: #8a6a2a; }
 .field-input, .field-select, .field-textarea { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border: 0.5px solid #ccc; border-radius: 4px; background: #fff; color: #1a1a1a; }
@@ -213,6 +220,7 @@ details.optional summary { font-size: 11px; font-weight: 700; color: #666; curso
 
 <script src="js/supabase-client.js"></script>
 <script src="js/variant-label.js"></script>
+<script src="js/optic-cuts.js"></script>
 <script src="js/category-map.js"></script>
 <script src="js/build-categories.js"></script>
 <script>
@@ -364,7 +372,14 @@ const OPTION_COLS = {
   // be saved — 'none' (un-milled) has to be picked on purpose. The page holds
   // Check and Save until every row has one (requiredOptionProblems), and
   // create_variants_for_product() refuses a blank slide cut server-side.
-  slide: [{ key: 'optic_cut', label: 'Optic cut', lookup: 'optic_cuts', required: true,
+  // SEVERAL cuts per variant (2026-12-14): a multi-pattern slide (the
+  // Killer Innovations V1, RMR + DeltaPoint Pro) is one variant with two
+  // cuts, never two variants. `multi` draws checkbox chips and keeps the
+  // value as a list in the order ticked — the first is the primary
+  // (product_variants.optic_cut). 'none' is exclusive: ticking it clears
+  // the others, ticking another clears it. One cut is sent as optic_cut,
+  // several as optic_cuts (variant_optic_cuts, 20261214120000).
+  slide: [{ key: 'optic_cut', label: 'Optic cut(s)', lookup: 'optic_cuts', required: true, multi: true,
             missing: 'choose an optic cut, or None if the slide is not milled' }],
   frame: [{ key: 'manual_safety_variant', label: 'Manual safety', bool: true }, { key: 'handedness', label: 'Handedness' }],
   mag_release: [{ key: 'handedness', label: 'Handedness' }],   // left / right versions exist; ambidextrous = leave blank
@@ -426,7 +441,8 @@ function newVariant(from) {
   };
   if (from) {
     ['color', 'finish', 'msrp', 'image_url', 'gallery'].forEach(function (k) { v[k] = from[k]; });
-    v.opts = Object.assign({}, from.opts);
+    v.opts = {};
+    Object.keys(from.opts).forEach(function (k) { v.opts[k] = Array.isArray(from.opts[k]) ? from.opts[k].slice() : from.opts[k]; });
     v.links = from.links.map(function (l) { return Object.assign({}, l); });
     // photo state is NOT copied: the source's own load check may still be in
     // flight. The caller re-checks the copy's photos (photoChanged / extrasChanged).
@@ -556,6 +572,19 @@ async function loadLookups() {
     products: d[16], productPlatforms: d[17], optic_cuts: d[18],
   });
   SUGGEST['product.material'] = suggestValues(L.products, 'material', 'id');
+  // The optic-cut footprints preview (which footprints each cut takes, and
+  // how many catalog optics carry each), and whether variant_optic_cuts
+  // exists. All non-fatal: without them the chips still work, the preview
+  // says less, and several cuts on one variant wait for the migration.
+  const extra = await Promise.all([
+    sb.from('optic_cut_footprints').select('optic_cut,footprint_id,fit'),
+    sb.from('optic_specs').select('product_id,footprint_id'),
+    sb.from('variant_optic_cuts').select('variant_id').limit(1),
+  ]);
+  L.cutFootprints = extra[0].error ? null : (extra[0].data || []);
+  L.opticFootprintCount = {};
+  if (!extra[1].error) (extra[1].data || []).forEach(function (r) { L.opticFootprintCount[r.footprint_id] = (L.opticFootprintCount[r.footprint_id] || 0) + 1; });
+  L.multiCut = !extra[2].error;
 }
 
 // Free-text suggestions for one category: its spec table, the variant option
@@ -668,6 +697,16 @@ async function loadTargetParam() {
   const { data: allVars, error: vErr } = await sb.from('product_variants').select(VARIANT_COLS)
     .eq('product_id', prod.id).order('is_default', { ascending: false }).order('slug');
   if (vErr) throw new Error(vErr.message);
+  // A slide variant's full cut set (variant_optic_cuts), read on its own:
+  // before that table exists the read fails and each variant is its one
+  // optic_cut, as before.
+  if (prod.category === 'slide' && (allVars || []).length) {
+    const cr = await sb.from('variant_optic_cuts').select('variant_id,optic_cut,position').in('variant_id', allVars.map(function (x) { return x.id; }));
+    if (!cr.error) {
+      const idx = window.OpticCuts.indexRows(cr.data || []);
+      allVars.forEach(function (x) { if (idx[x.id]) x.optic_cuts = idx[x.id]; });
+    }
+  }
   const vars = (allVars || []).filter(function (x) { return !x.retired_at; });
   const retired = (allVars || []).filter(function (x) { return x.retired_at; })
     .sort(function (a, b) { return String(b.retired_at).localeCompare(String(a.retired_at)); });
@@ -738,10 +777,14 @@ function vmVariant(id) {
   return t.variants.concat(t.retired).find(function (x) { return x.id === id; }) || null;
 }
 function vmCutName(x) {
-  if (blank(x.optic_cut)) return 'not set';
-  const hit = lookupOptions('optic_cuts').find(function (o) { return o[0] === x.optic_cut; });
-  return hit ? hit[1] : x.optic_cut;
+  const cuts = window.OpticCuts.cutsOf(x);
+  if (!cuts.length) return 'not set';
+  return cuts.map(function (c) {
+    const hit = lookupOptions('optic_cuts').find(function (o) { return o[0] === c; });
+    return hit ? hit[1] : c;
+  }).join(' + ');
 }
+function cutNames() { return window.OpticCuts.vocab(L.optic_cuts || []); }
 function vmStrip(msg) { return String(msg || '').replace(/^(retire_variant|restore_variant|delete_variant): /, ''); }
 // Why a button is off, in the words the database uses.
 function vmWhyNot(kind, x) {
@@ -896,6 +939,11 @@ function existingOptsHtml(x) {
     return !blank(x[k]);
   }).map(function (k) {
     if (required.indexOf(k) !== -1 && blank(x[k])) return '<b>' + esc(axisLabel(S.category, k)) + ':</b> <span class="bad-text">not set</span>';
+    if (k === 'optic_cut') {
+      const cuts = window.OpticCuts.cutsOf(x);
+      return '<b>' + esc(cuts.length > 1 ? 'Optic cuts' : axisLabel(S.category, k)) + ':</b> ' +
+        esc(cuts.map(function (c) { return nameOf(k, c); }).join(', '));
+    }
     return '<b>' + esc(axisLabel(S.category, k)) + ':</b> ' + esc(k === 'manual_safety_variant' ? 'yes' : nameOf(k, x[k]));
   }).join(' · ');
 }
@@ -1542,6 +1590,20 @@ function variantHtml(v, idx, cols) {
         '<label><input type="radio" name="vo-' + u + '-' + c.key + '" data-vo="' + u + '|' + c.key + '" value="true"' + (val === 'true' ? ' checked' : '') + '> Yes</label>' +
         '<label><input type="radio" name="vo-' + u + '-' + c.key + '" data-vo="' + u + '|' + c.key + '" value="false"' + (val === 'false' ? ' checked' : '') + '> No</label></div></div>';
     }
+    if (c.multi) {
+      // checkbox chips, nothing ticked to start; the field spans the row so
+      // the footprints preview under it has room
+      const list = Array.isArray(val) ? val : blank(val) ? [] : [String(val)];
+      const miss = c.required && !list.length;
+      return '<div class="field cut-field" style="grid-column: 1 / -1"><div class="field-label">' + esc(c.label) + (c.required ? '<span class="req">*</span>' : '') +
+        ' <span class="field-hint">tick every cut the slide is milled for; the first ticked is the primary</span></div>' +
+        '<div class="cut-chips' + (miss ? ' missing' : '') + '" id="vcuts-' + u + '-' + c.key + '">' +
+        lookupOptions(c.lookup).map(function (o) {
+          return '<label class="cut-chip"><input type="checkbox" data-vom="' + u + '|' + c.key + '" value="' + esc(o[0]) + '"' + (list.indexOf(o[0]) !== -1 ? ' checked' : '') + '> ' + esc(o[1]) + '</label>';
+        }).join('') + '</div>' +
+        '<div class="cut-fps" id="vfps-' + u + '-' + c.key + '">' + cutFootprintsHtml(list) + '</div>' +
+        (c.required ? '<div class="field-note bad" id="vreq-' + u + '-' + c.key + '">' + (miss ? esc(requiredOptionMessage(v, c)) : '') + '</div>' : '') + '</div>';
+    }
     if (c.lookup) {
       // a required option starts on "Choose…" (never a pre-selected value) and
       // is marked red until one is picked; refreshRequiredMarks() keeps it so
@@ -1599,13 +1661,53 @@ function requiredOptionProblems() {
   const out = [];
   S.variants.forEach(function (v) {
     cols.forEach(function (c) { if (blank(v.opts[c.key])) out.push(requiredOptionMessage(v, c)); });
+    // several cuts on one variant need variant_optic_cuts (20261214120000)
+    (OPTION_COLS[S.category] || []).filter(function (c) { return c.multi; }).forEach(function (c) {
+      const list = v.opts[c.key];
+      if (Array.isArray(list) && list.length > 1 && !L.multiCut) {
+        out.push((S.target ? 'New variant ' : 'Variant ') + (S.variants.indexOf(v) + 1) + ' (' + (v.color || 'no colour yet') +
+          '): several optic cuts on one variant need the variant_optic_cuts migration, which is not applied yet. Choose one for now.');
+      }
+    });
   });
   return out;
+}
+// A cut chip ticked or unticked -> the new list, in the order ticked.
+// Idempotent; 'none' is exclusive both ways.
+function toggleCut(current, cut, checked) {
+  let list = Array.isArray(current) ? current.slice() : blank(current) ? [] : [String(current)];
+  if (checked) {
+    if (cut === 'none') return ['none'];
+    list = list.filter(function (c) { return c !== 'none'; });
+    if (list.indexOf(cut) === -1) list.push(cut);
+    return list;
+  }
+  return list.filter(function (c) { return c !== cut; });
+}
+// The footprints each ticked cut takes, under the chips: "RMR (primary):
+// Trijicon RMR (12 optics)". 'none' says no red dot mounts.
+function cutFootprintsHtml(list) {
+  if (!list || !list.length) return '';
+  const names = cutNames();
+  const fpName = {};
+  (L.footprints || []).forEach(function (f) { fpName[f.id] = f.common_name || f.slug; });
+  return list.map(function (cut, i) {
+    const head = '<b>' + esc(window.OpticCuts.label(cut, names)) + '</b>' + (list.length > 1 && i === 0 ? ' <span class="muted">(primary)</span>' : '');
+    if (cut === 'none') return '<div class="cut-fp">' + head + ': no red dot mounts on this slide.</div>';
+    if (!L.cutFootprints) return '<div class="cut-fp">' + head + ': footprints not available.</div>';
+    const rows = L.cutFootprints.filter(function (r) { return r.optic_cut === cut; });
+    if (!rows.length) return '<div class="cut-fp">' + head + ': <span class="bad-text">no footprint is recorded for this cut</span>, so no optic will be listed as fitting.</div>';
+    return '<div class="cut-fp">' + head + ': ' + rows.map(function (r) {
+      const n = L.opticFootprintCount ? (L.opticFootprintCount[r.footprint_id] || 0) : null;
+      return esc(fpName[r.footprint_id] || r.footprint_id) + (r.fit === 'direct' ? '' : ' (with adapter plate)') +
+        (n == null ? '' : ' <span class="muted">' + n + ' optic' + (n === 1 ? '' : 's') + '</span>');
+    }).join(' · ') + '</div>';
+  }).join('');
 }
 function refreshRequiredMarks() {
   (OPTION_COLS[S.category] || []).filter(function (c) { return c.required; }).forEach(function (c) {
     S.variants.forEach(function (v) {
-      const sel = document.querySelector('[data-vo="' + v.uid + '|' + c.key + '"]');
+      const sel = c.multi ? $('vcuts-' + v.uid + '-' + c.key) : document.querySelector('[data-vo="' + v.uid + '|' + c.key + '"]');
       const note = $('vreq-' + v.uid + '-' + c.key);
       const miss = blank(v.opts[c.key]);
       if (sel) sel.classList.toggle('missing', miss);
@@ -1718,6 +1820,13 @@ function variantsPayload() {
     cols.forEach(function (c) {
       const val = v.opts[c.key];
       if (blank(val)) return;
+      // one cut goes as optic_cut (what the server always took), several as
+      // optic_cuts in the order ticked
+      if (c.multi) {
+        const list = Array.isArray(val) ? val : [String(val)];
+        if (list.length > 1) o.optic_cuts = list.slice(); else o[c.key] = list[0];
+        return;
+      }
       o[c.key] = c.bool ? val === 'true' : String(val).trim();
     });
     // Retailer and URL only. op_merchant_product_id / op_mpn / op_gtin are
@@ -1741,10 +1850,17 @@ function identityOf(o) {
   return IDENTITY_COLS.map(function (k) {
     const raw = o[k];
     if (k === 'manual_safety_variant') return String(raw === true || raw === 'true');
+    if (k === 'optic_cut') return cutSetKey(o.optic_cuts && o.optic_cuts.length ? o.optic_cuts : raw);
     let x = raw == null ? '' : String(raw).trim().toLowerCase();
-    if (k === 'optic_cut' && x === 'none') x = '';
     return x;
   }).join('\u001f');
+}
+// Mirror of public.optic_cut_set_key(): the SET of cuts, order ignored,
+// 'none' = none — so RMR + DeltaPoint Pro and DeltaPoint Pro + RMR are one.
+function cutSetKey(val) {
+  const list = Array.isArray(val) ? val : blank(val) ? [] : [val];
+  return Array.from(new Set(list.map(function (c) { return String(c).trim().toLowerCase(); })
+    .filter(function (c) { return c && c !== 'none'; }))).sort().join('+');
 }
 function variantIdentity(v) { return identityOf(Object.assign({}, S.target ? S.target.inherit : {}, v.opts, { color: v.color, finish: v.finish })); }
 // add-a-variant mode: the live variant of this part a new row is identical to
@@ -2301,6 +2417,17 @@ function onInput(e) {
     if (a[1] === 'gallery') extrasChanged(v);
     if (a[1] === 'color' || a[1] === 'finish') refreshLabels();
     afterChange(); return;
+  }
+  if (t.dataset.vom) {
+    // a cut chip. Idempotent (input and change both reach here): the list
+    // follows the box. 'none' clears the rest; another cut clears 'none'.
+    const a = t.dataset.vom.split('|'); const v = variantByUid(a[0]);
+    const list = toggleCut(v.opts[a[1]], t.value, t.checked);
+    v.opts[a[1]] = list;
+    document.querySelectorAll('[data-vom="' + a[0] + '|' + a[1] + '"]').forEach(function (b) { b.checked = list.indexOf(b.value) !== -1; });
+    const fps = $('vfps-' + a[0] + '-' + a[1]);
+    if (fps) fps.innerHTML = cutFootprintsHtml(list);
+    refreshRequiredMarks(); refreshLabels(); afterChange(); return;
   }
   if (t.dataset.vo) {
     const a = t.dataset.vo.split('|'); const v = variantByUid(a[0]);

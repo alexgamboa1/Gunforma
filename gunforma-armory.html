@@ -575,6 +575,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <script src="js/site-url.js"></script>
 <script src="js/slide-fit.js"></script>
 <script src="js/comp-label.js"></script>
+<script src="js/optic-cuts.js"></script>
 <script src="js/armory-fit.js"></script>
 <script src="js/armory-share.js"></script>
 <script src="js/nav.js"></script>
@@ -683,6 +684,8 @@ var MAG_FITS = {};                  // magazine pid -> { housing_class: {fit, no
 var GUN_CUTS = {};                  // gun id -> [gun_optic_cuts rows]
 var OPTIC_CUT_FOOTPRINTS = {};      // optic_cut -> { footprint_id: 'direct'|'via-plate' }
 var FOOTPRINT_NAME = {};            // footprint id -> common_name
+var VARIANT_CUTS = {};              // slide variant id -> its optic cuts, primary first (variant_optic_cuts)
+var CUT_NAMES = {};                 // optic_cut -> display_name
 // Facet/spec rows per category the part pages filter and compare on, one
 // table each. A failed read means no facets for that category, never a
 // broken page.
@@ -1020,6 +1023,11 @@ async function loadFitData() {
         if (map[m.footprint_id] !== 'direct') map[m.footprint_id] = m.fit;
       });
     }],
+    // A multi-pattern slide's cuts (variant_optic_cuts, 2026-12-14). Before
+    // that table exists the read fails and every slide is its one
+    // product_variants.optic_cut — the page as it was.
+    ['variant_optic_cuts', 'variant_id, optic_cut, position', function (rows) { if (window.OpticCuts) VARIANT_CUTS = window.OpticCuts.indexRows(rows); }],
+    ['optic_cuts', 'optic_cut, display_name', function (rows) { if (window.OpticCuts) CUT_NAMES = window.OpticCuts.vocab(rows); }],
     ['footprints', 'id, common_name', function (rows) {
       rows.forEach(function (f) { FOOTPRINT_NAME[f.id] = f.common_name || null; });
     }],
@@ -1234,6 +1242,7 @@ function slideRefFor() {
   if (slide) {
     var pv = STATE.picks.slide && STATE.picks.slide.variantId;
     var variant = pv ? slide.variants.find(function (x) { return x.id === pv; }) || null : null;
+    if (variant && VARIANT_CUTS[variant.id]) variant = Object.assign({}, variant, { optic_cuts: VARIANT_CUTS[variant.id] });
     return window.ArmoryFit.slideRef(slide, SPEC.slide[slide.id] || null,
       FIT.supported === true ? (FIT.slide[slide.id] || null) : null, variant);
   }
@@ -1268,6 +1277,7 @@ function buildCtx() {
     comp: comp ? { spec: SPEC.compensator[comp.id] || {}, fitRow: FIT.supported === true ? (FIT.comp[comp.id] || null) : null } : null,
     optics: {
       cutFootprints: OPTIC_CUT_FOOTPRINTS,
+      cutNames: CUT_NAMES,
       footprintName: function (id) { return FOOTPRINT_NAME[id] || null; },
     },
     platform: STATE.platform ? STATE.platform.slug : null,

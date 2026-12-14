@@ -1,5 +1,5 @@
 {
- "_source": "Production rows read 2026-12-10 (read-only), for scripts/armory-fit-p320.test.mjs. gun_optic_cuts is as AFTER 20261210200000_p320_optic_cut_fixes.sql (the Compact's 'none' is 'sig-pro'; the pre-migration 'none' is tested separately). Lights: every light either has a 1913 light_compatibility row for all five P320 guns or has no P320 row at all (as read); p320=1 marks the former.",
+ "_source": "Production rows read 2026-12-10 (read-only), for scripts/armory-fit-p320.test.mjs. gun_optic_cuts is as AFTER 20261210200000_p320_optic_cut_fixes.sql (the Compact's 'none' is 'sig-pro'; the pre-migration 'none' is tested separately). Lights: every light either has a 1913 light_compatibility row for all five P320 guns or has no P320 row at all (as read); p320=1 marks the former. Refreshed 2026-12-14 (read-only): optic_cut_footprints is every row (the 2026-12-10 eight are unchanged; acro, delta-point, holosun-k, ki-multi, rmrcc and shield added), optic_cuts names, and the live P320 slide variants with their cut set as AFTER 20261214120000_variant_optic_cuts.sql's backfill (one cut each, the column's).",
  "guns": [
   {
    "id": "562010bc-179d-4a99-ba24-bf4a6eb9d61c",
@@ -76,8 +76,48 @@
  ],
  "optic_cut_footprints": [
   {
+   "optic_cut": "acro",
+   "footprint_id": "b29659ce-151b-4a06-ab99-f28cbd724e0a",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "delta-point",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "holosun-k",
+   "footprint_id": "9755f5fd-6201-407d-9f76-eb57495e1fd3",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "ki-multi",
+   "footprint_id": "5557248a-ef8b-41c5-909c-a68798edcb61",
+   "fit": "via-plate"
+  },
+  {
+   "optic_cut": "ki-multi",
+   "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97",
+   "fit": "via-plate"
+  },
+  {
+   "optic_cut": "ki-multi",
+   "footprint_id": "b29659ce-151b-4a06-ab99-f28cbd724e0a",
+   "fit": "via-plate"
+  },
+  {
+   "optic_cut": "ki-multi",
+   "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028",
+   "fit": "via-plate"
+  },
+  {
    "optic_cut": "rmr",
    "footprint_id": "7f029c2e-9551-4a2f-b9c3-81ce51e10a97",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "rmrcc",
+   "footprint_id": "180aa603-ef67-4bc6-813b-7ab34bca5dee",
    "fit": "direct"
   },
   {
@@ -88,6 +128,11 @@
   {
    "optic_cut": "rmsc",
    "footprint_id": "b94fda1b-282e-4725-aa59-05b6f6a9d028",
+   "fit": "direct"
+  },
+  {
+   "optic_cut": "shield",
+   "footprint_id": "67d7a218-3854-41aa-a4e3-ab06f91cd3c1",
    "fit": "direct"
   },
   {
@@ -607,5 +652,101 @@
   "vortex-defender-st-enclosed",
   "vortex-defender-xl",
   "vortex-venom-enclosed"
+ ],
+ "optic_cuts": [
+  {
+   "optic_cut": "acro",
+   "display_name": "ACRO"
+  },
+  {
+   "optic_cut": "delta-point",
+   "display_name": "DeltaPoint Pro"
+  },
+  {
+   "optic_cut": "holosun-k",
+   "display_name": "Holosun K"
+  },
+  {
+   "optic_cut": "ki-multi",
+   "display_name": "Killer Innovations Multi-Optic"
+  },
+  {
+   "optic_cut": "none",
+   "display_name": "No cut (un-milled)"
+  },
+  {
+   "optic_cut": "rmr",
+   "display_name": "RMR"
+  },
+  {
+   "optic_cut": "rmrcc",
+   "display_name": "Trijicon RMRcc"
+  },
+  {
+   "optic_cut": "rmsc",
+   "display_name": "RMSc"
+  },
+  {
+   "optic_cut": "shield",
+   "display_name": "Shield RMS"
+  },
+  {
+   "optic_cut": "sig-loc-compact",
+   "display_name": "SIG-LOC Compact"
+  },
+  {
+   "optic_cut": "sig-pro",
+   "display_name": "SIG PRO cut (P320)"
+  }
+ ],
+ "p320_slide_variants": [
+  {
+   "id": "1d42f27b-2f52-4e10-9859-1d71c39c47a1",
+   "product": "killer-innovations-v1-p320c-3-9-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  },
+  {
+   "id": "c8826e7d-3dfb-4d82-829f-fc8f6474d6d6",
+   "product": "killer-innovations-v1-p320c-3-9-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  },
+  {
+   "id": "e0472aaf-2b36-4eef-9c8d-19ef7a5f672e",
+   "product": "norsso-reptile-c-compact-3-9-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  },
+  {
+   "id": "5c915a52-8bf5-4801-8757-140afb604241",
+   "product": "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  },
+  {
+   "id": "e83c2ff5-13f4-4dc7-81ed-4e2ad6f46657",
+   "product": "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  },
+  {
+   "id": "651909f8-6257-400a-adaa-db1e692a5d3a",
+   "product": "norsso-spec-ops-compact-3-9-slide-p320",
+   "optic_cut": "rmr",
+   "optic_cuts": [
+    "rmr"
+   ]
+  }
  ]
 }

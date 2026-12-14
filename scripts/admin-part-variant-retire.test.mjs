@@ -23,6 +23,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +64,11 @@ const lifted = [
   liftBlock('function', 'onClick'),
 ].join('\n');
 
-const OPTIC_CUTS = [['none', 'No cut (un-milled)'], ['rmr', 'RMR']].map(([optic_cut, display_name]) => ({ optic_cut, display_name }));
+// js/optic-cuts.js, which the page loads (a variant's cut set, by name)
+const OC_BOX = {}; OC_BOX.window = OC_BOX; vm.createContext(OC_BOX);
+vm.runInContext(readFileSync(join(ROOT, 'js/optic-cuts.js'), 'utf8'), OC_BOX);
+const OC = OC_BOX.OpticCuts;
+const OPTIC_CUTS = [['none', 'No cut (un-milled)'], ['rmr', 'RMR'], ['delta-point', 'DeltaPoint Pro']].map(([optic_cut, display_name]) => ({ optic_cut, display_name }));
 
 // The Reptile C as production held it on 2026-12-13.
 const OLD = { id: 'v-old', slug: 'norsso-reptile-c-sub-compact-3-6-slide-p320-black', color: 'Black', variant_label: 'Black',
@@ -87,7 +92,7 @@ function page({ variants = [OLD, NEW], retired = [], refs, refsError = null, rpc
       variants, retired, refs: refs === undefined ? Object.fromEntries(variants.concat(retired).map((x) => [x.id, { id: x.id, photos: 2, delete_blockers: [] }])) : refs, refsError } },
     L: { optic_cuts: OPTIC_CUTS }, sb, calls, els, reloads: 0, renders: [],
   };
-  const window = { variantLabel: (x) => x.variant_label || x.color, variantSpecs: () => '' };
+  const window = { variantLabel: (x) => x.variant_label || x.color, variantSpecs: () => '', OpticCuts: OC };
   const fn = new Function('env', 'window', 'document', 'sb', `
     let S = env.S; const L = env.L;
     function $(id) { return id === 'app' ? env.app : env.els[id] || null; }
@@ -242,4 +247,7 @@ test('a retired variant leaves the catalog, the product page and the Armory (eac
   assert.match(productPage, /'&product_variants\.retired_at=is\.null' \+/);
   const fieldNoteView = read('supabase/migrations/20261213140000_variant_retire_restore_delete.sql');
   assert.match(fieldNoteView, /JOIN public\.product_variants v ON \(\(\(v\.optic_cut IS NOT NULL\) AND \(v\.retired_at IS NULL\)\)\)/);
+  // 20261214120000 rebuilds the view over the cut SET; it keeps the filter
+  const multiView = read('supabase/migrations/20261214120000_variant_optic_cuts.sql');
+  assert.match(multiView, /JOIN public\.product_variants v ON \(\(\(v\.id = vc\.variant_id\) AND \(v\.retired_at IS NULL\)\)\)/);
 });
