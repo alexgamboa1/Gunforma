@@ -232,6 +232,7 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 .pe-link .vactions { margin-top: 6px; display: flex; flex-direction: row; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
 .pe-link-form { border: 1px solid #1d6fb8; border-radius: 6px; padding: 12px; margin-bottom: 8px; background: #f7fafd; }
 .pe-code { font-size: 11px; word-break: break-all; background: #f4f3ee; padding: 1px 4px; border-radius: 3px; }
+.pe-suggest { color: #1d6b43; }
 .pe-sync { color: #777; }
 </style>
 </head>
@@ -269,6 +270,7 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 
 <script src="js/supabase-client.js"></script>
 <script src="js/variant-label.js"></script>
+<script src="js/gtin-norm.js"></script>
 <script src="js/display-name.js"></script>
 <script src="js/optic-cuts.js"></script>
 <script src="js/category-map.js"></script>
@@ -1450,16 +1452,81 @@ function peFitsHtml() {
 // sync's: shown, never sent. Every action lands in History, and a change is
 // revertable there like any other edit.
 const LK_COLS = 'id,variant_id,url,affiliate_url,notes,op_mpn,op_gtin,op_merchant_product_id,op_last_matched_by,retired_at,street_price,in_stock,last_checked,created_at,partners(slug,name)';
-const LK_PIN_NOTE = 'Optional. The nightly sync fills an empty pin from the retailer\'s feed and never overwrites one: clear a pin to let the next sync match the link afresh.';
+const LK_PIN_NOTE = 'Part number, barcode and retailer item number are what the nightly price sync finds this listing by. It fills an empty one from the retailer\'s feed and never overwrites one: clear one to let the next sync match the link afresh.';
 const LK_FIELDS = [
   { k: 'partner_slug', label: 'Retailer', req: true },
   { k: 'url', label: 'Retailer URL', req: true, url: true, note: 'The part\'s own page at the retailer, as a shopper sees it.' },
   { k: 'affiliate_url', label: 'Tracked link', url: true },
   { k: 'notes', label: 'Notes', note: 'Not shown publicly.' },
-  { k: 'op_mpn', label: 'Sync pin: MPN', note: LK_PIN_NOTE },
-  { k: 'op_gtin', label: 'Sync pin: GTIN' },
-  { k: 'op_merchant_product_id', label: 'Sync pin: merchant product id' },
+  { k: 'op_mpn', label: 'Manufacturer part number (MPN)', pin: true },
+  { k: 'op_gtin', label: 'Barcode (UPC / GTIN)', pin: true },
+  { k: 'op_merchant_product_id', label: 'Retailer item number (optional)', pin: true },
 ];
+// The nightly price sync (scripts/refresh-affiliate-prices.mjs) re-finds an
+// OpticsPlanet link every night by its stored MPN (stored_op_mpn: 459 of
+// 498 live links on 2026-12-15); a first match needs the retailer page AND
+// the variant's SKU to line up, which is why 34 of the 35 never-matched
+// OpticsPlanet links had no MPN. Olight's feed carries no MPN at all (it
+// pins on the barcode), so none of this is said for any other retailer.
+// The partner is known by its slug: awin-optics-planet is merchant 46059 in
+// the sync's PARTNER_CONFIG, and partners.awin_merchant_id is not readable
+// from the browser. The non-Awin "optics-planet" row is never synced.
+const LK_MPN_SYNC_PARTNERS = ['awin-optics-planet'];
+function lkMpnSync(slug) { return LK_MPN_SYNC_PARTNERS.indexOf(String(slug || '')) >= 0; }
+const LK_OP_HELP = {
+  op_mpn: 'OpticsPlanet\'s nightly price sync matches on this. Without it this listing will usually never show a price. It is on the OpticsPlanet product page, not always on the maker\'s site.',
+  op_gtin: 'Tells two OpticsPlanet listings apart when they share a part number. Add it if you have it.',
+  op_merchant_product_id: 'Optional. When two OpticsPlanet listings share a part number and barcode (an item and a bundle of it), the price sync picks the one with this number. The sync fills it on its first match.',
+};
+const LK_OP_WARN = {
+  mpn: 'No manufacturer part number (MPN). OpticsPlanet\'s nightly price sync matches on it, so this listing will probably not get a price. It is on the OpticsPlanet product page.',
+  gtin: 'No barcode (UPC / GTIN). If another OpticsPlanet listing shares this part number, the price sync will refuse to guess between them and this listing gets no price.',
+};
+// Warnings, never refusals: a link with no price beats no link.
+function lkSyncWarnings() {
+  const lk = S.pe.lk;
+  if (!lk || (lk.mode !== 'add' && lk.mode !== 'change') || !lkMpnSync(lk.form.partner_slug)) return [];
+  const t = function (k) { return String(lk.form[k] == null ? '' : lk.form[k]).trim(); };
+  if (!t('op_mpn')) return [{ kind: 'warning', text: LK_OP_WARN.mpn }];
+  if (!t('op_gtin')) return [{ kind: 'note', text: LK_OP_WARN.gtin }];
+  return [];
+}
+// What the variant itself could supply: its SKU as the MPN, its UPC in the
+// sync's own GTIN shape (js/gtin-norm.js, held to the sync's gtinNorm()).
+function lkVariantPins(vid) {
+  const x = S.target && S.target.variants.concat(S.target.retired).find(function (o) { return o.id === vid; });
+  const sku = x && x.sku != null ? String(x.sku).trim() : '';
+  const upc = x && x.upc != null ? window.gtinNorm(x.upc) : null;
+  return { op_mpn: sku || '', op_gtin: upc || '', from: { op_mpn: 'SKU', op_gtin: 'UPC' }, raw: { op_mpn: sku, op_gtin: x && x.upc != null ? String(x.upc).trim() : '' } };
+}
+// Adding an OpticsPlanet link fills an EMPTY, untouched MPN / barcode from
+// the variant, shown as a suggestion; leaving OpticsPlanet takes back any
+// suggestion still as filled. A typed value is never replaced. A Change
+// never fills: it offers "Use …" instead, so an existing link is never
+// edited by opening it.
+function lkSuggest() {
+  const lk = S.pe.lk;
+  if (!lk || lk.mode !== 'add') return;
+  lk.suggested = lk.suggested || {}; lk.touched = lk.touched || {};
+  const pins = lkVariantPins(lk.vid), on = lkMpnSync(lk.form.partner_slug);
+  ['op_mpn', 'op_gtin'].forEach(function (k) {
+    const cur = String(lk.form[k] == null ? '' : lk.form[k]);
+    if (on && !cur && !lk.touched[k] && pins[k]) { lk.form[k] = pins[k]; lk.suggested[k] = pins[k]; }
+    else if (!on && lk.suggested[k] && cur === lk.suggested[k]) { lk.form[k] = ''; delete lk.suggested[k]; }
+  });
+}
+function lkPinNote(k) {
+  const lk = S.pe.lk, on = lkMpnSync(lk.form.partner_slug);
+  const parts = [];
+  if (on && LK_OP_HELP[k]) parts.push(esc(LK_OP_HELP[k]));
+  if (k === 'op_mpn' || k === 'op_gtin') {
+    const pins = lkVariantPins(lk.vid), cur = String(lk.form[k] == null ? '' : lk.form[k]).trim();
+    const what = 'this option\'s ' + pins.from[k] + ' (' + esc(pins.raw[k]) + ')';
+    if (lk.suggested && lk.suggested[k] && cur === lk.suggested[k]) parts.push('<span class="pe-suggest">Suggested from ' + what + '. Keep it, change it or clear it.</span>');
+    else if (on && lk.mode === 'change' && !cur && pins[k]) parts.push('<button class="btn small" data-act="lk-use" data-id="' + k + '">Use ' + esc(pins[k]) + '</button> from ' + what);
+  }
+  return parts.length ? '<div class="field-note">' + parts.join(' ') + '</div>' : '';
+}
 const LK_AFF_NOTE = {
   add: 'Leave it blank: the database builds it for an Awin retailer (a retailer without an Awin id gets none, and the link earns no commission).',
   change: 'Leave it to keep it. A new retailer or URL rebuilds it; empty it to rebuild it. Typed by hand, an Awin link must carry the retailer\'s own merchant id.',
@@ -1531,22 +1598,23 @@ function lkFormHtml() {
   const lk = S.pe.lk, f = lk.form, ch = lk.mode === 'change' ? lkChanges() : {};
   return '<div class="pe-link-form" id="lk-form"><div class="field-label">' + (lk.mode === 'add' ? 'New link for ' + esc(lkVariantName(lk.vid)) : 'Change this link') + '</div>' +
     '<div class="readonly-grid">' + LK_FIELDS.map(function (d) {
-      const ctl = d.k === 'partner_slug'
+      const opReq = d.pin && d.k !== 'op_merchant_product_id' && lkMpnSync(f.partner_slug);
+    const ctl = d.k === 'partner_slug'
         ? '<select class="field-select" data-lk="partner_slug"><option value="">Choose…</option>' + (L.partners || []).map(function (p) {
             return '<option value="' + esc(p.slug) + '"' + (p.slug === f.partner_slug ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'
         : '<input class="field-input" data-lk="' + d.k + '" autocomplete="off"' + (d.url ? ' inputmode="url" placeholder="https://"' : '') + ' value="' + esc(f[d.k]) + '">';
       const note = d.k === 'affiliate_url' ? LK_AFF_NOTE[lk.mode] : d.note;
       return '<div class="field' + (d.k in ch ? ' changed' : '') + '" data-lkf="' + d.k + '"' + (d.url || d.k === 'notes' ? ' style="grid-column: 1 / -1"' : '') + '>' +
-        '<div class="field-label">' + esc(d.label) + (d.req ? '<span class="req">*</span>' : '') + '</div>' + ctl +
-        (note ? '<div class="field-note">' + esc(note) + '</div>' : '') + '</div>';
-    }).join('') + '</div></div>';
+        '<div class="field-label">' + esc(d.label) + (d.req || opReq ? '<span class="req">*</span>' : '') + '</div>' + ctl +
+        (d.pin ? '<div data-pin-note="' + d.k + '">' + lkPinNote(d.k) + '</div>' : note ? '<div class="field-note">' + esc(note) + '</div>' : '') + '</div>';
+    }).join('') + '<div class="field-note" style="grid-column: 1 / -1">' + esc(LK_PIN_NOTE) + '</div></div></div>';
 }
 function lkRowHtml(l, vLive, why) {
   const lk = S.pe.lk;
   if (lk && lk.mode === 'change' && lk.id === l.id) return lkFormHtml();
   const on = lk && lk.id === l.id;
   const name = l.partners ? l.partners.name : 'No retailer';
-  const pins = [['MPN', l.op_mpn], ['GTIN', l.op_gtin], ['merchant product id', l.op_merchant_product_id]]
+  const pins = [['Part number (MPN)', l.op_mpn], ['Barcode', l.op_gtin], ['Retailer item number', l.op_merchant_product_id]]
     .map(function (p) { return p[0] + ' ' + (p[1] || '—'); }).join(' · ');
   const sync = [l.street_price != null ? '$' + Number(l.street_price).toFixed(2) : 'no price',
     l.in_stock == null ? 'stock unknown' : l.in_stock ? 'in stock' : 'out of stock',
@@ -1559,7 +1627,7 @@ function lkRowHtml(l, vLive, why) {
       (l.retired_at ? ' <span class="tag" style="background:#eee;color:#666">retired ' + esc(String(l.retired_at).slice(0, 10)) + '</span>' : '') + '</div>' +
     '<div class="field-note">Tracked link: ' + (l.affiliate_url ? '<code class="pe-code">' + esc(l.affiliate_url) + '</code>' : '<strong>none</strong>: this link earns no commission.') + '</div>' +
     (l.notes ? '<div class="field-note">Notes: ' + esc(l.notes) + '</div>' : '') +
-    '<div class="field-note">Sync pins: ' + esc(pins) + '</div>' +
+    '<div class="field-note">Found by the price sync with: ' + esc(pins) + '</div>' +
     '<div class="field-note pe-sync">' + esc(sync) + ' · <em>the nightly sync\'s</em></div>' +
     '<div class="vactions">' + btns + '</div></div>';
 }
@@ -1596,7 +1664,7 @@ function lkStart(mode, id) {
   if (lkWhyNot()) { peRefreshLinks(); return; }
   if (mode === 'add') {
     if (!lkVariantLive(id)) return;
-    S.pe.lk = { mode: mode, vid: id, id: null, form: lkFormOf(null), orig: lkFormOf(null), check: null, busy: false };
+    S.pe.lk = { mode: mode, vid: id, id: null, form: lkFormOf(null), orig: lkFormOf(null), check: null, busy: false, suggested: {}, touched: {} };
   } else {
     const l = lkLink(id);
     if (!l || !lkVariantLive(l.variant_id)) return;
@@ -1614,6 +1682,12 @@ function lkInput(t) {
   const lk = S.pe.lk;
   if (!lk || lk.busy === 'save' || !(t.dataset.lk in lk.form)) return;
   lk.form[t.dataset.lk] = t.value;
+  if (t.dataset.lk === 'partner_slug') { lkSuggest(); lkRedraw(); return; }
+  if (lk.touched) { lk.touched[t.dataset.lk] = true; if (lk.suggested) delete lk.suggested[t.dataset.lk]; }
+  // a pin's note follows its value as it is typed: a suggestion edited or
+  // cleared stops saying "Suggested", an emptied one offers "Use …" again
+  const pn = document.querySelector('[data-pin-note="' + t.dataset.lk + '"]');
+  if (pn) pn.innerHTML = lkPinNote(t.dataset.lk);
   const ch = lk.mode === 'change' ? lkChanges() : {};
   document.querySelectorAll('[data-lkf]').forEach(function (el) { el.classList.toggle('changed', el.dataset.lkf in ch); });
   pePanel();
@@ -1629,6 +1703,15 @@ async function lkCall(dry) {
   if (error) return { ok: false, msg: String(error.message || '').replace(/^update_variant_links: /, '') };
   if (dry) return { ok: false, msg: 'The dry run did not report back. Nothing was written.' };
   return { ok: true, detail: data };
+}
+// "Use …" on a Change: the variant's value goes into the field, visibly,
+// and is sent only if the Check that follows is saved.
+function lkUse(k) {
+  const lk = S.pe.lk;
+  if (!lk || lk.busy || (k !== 'op_mpn' && k !== 'op_gtin')) return;
+  const v = lkVariantPins(lk.vid)[k];
+  if (!v || String(lk.form[k] || '').trim()) return;
+  lk.form[k] = v; lkRedraw();
 }
 async function lkCheck() {
   const lk = S.pe.lk;
@@ -1675,7 +1758,11 @@ function lkPanelHtml() {
       const d = lk.check.detail;
       body += '<div class="outcome good"><strong>Check passed — dry run, nothing written.</strong> ' + esc(LK_SAVE[lk.mode]) + ' writes exactly this:</div>' +
         '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
-        (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('');
+        (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('') +
+        lkSyncWarnings().map(function (w) {
+          return w.kind === 'warning' ? '<div class="outcome warning" data-sync-warn="mpn"><span class="outcome-tag">Warning</span>' + esc(w.text) + '</div>'
+            : '<div class="outcome warn" data-sync-warn="gtin"><span class="outcome-tag">Note</span>' + esc(w.text) + '</div>';
+        }).join('');
     } else body += '<div class="outcome bad"><strong>Refused.</strong> ' + esc(lk.check.msg) + '</div>';
   } else if (stale) body += '<div class="vedit-msg">The form has changed since the last Check.</div>';
   body += probs.map(function (p) { return '<div class="vedit-msg bad-text">' + esc(p) + '</div>'; }).join('');
@@ -2060,6 +2147,7 @@ function peClick(act, b) {
   if (act === 'lk-change') { lkStart('change', b.dataset.id); return; }
   if (act === 'lk-retire') { lkStart('retire', b.dataset.id); return; }
   if (act === 'lk-restore') { lkStart('restore', b.dataset.id); return; }
+  if (act === 'lk-use') { lkUse(b.dataset.id); return; }
   if (act === 'lk-check') { lkCheck(); return; }
   if (act === 'lk-save') { lkSave(); return; }
   if (act === 'lk-cancel') { lkCancel(); return; }
