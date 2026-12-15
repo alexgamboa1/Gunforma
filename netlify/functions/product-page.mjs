@@ -31,7 +31,7 @@
 // that js/category-map.js still requires.
 import { CATEGORY_META } from './_category-meta.mjs';
 import { compLabel } from './_comp-label.mjs';
-import { variantLabel } from './_variant-label.mjs';
+import { variantLabel, variantOptionLabels } from './_variant-label.mjs';
 // Fit-guide links. An optic that fits a pistol we have a guide for should
 // say so: before this, the /fit/ cluster had no inbound link from anywhere
 // on the site and the sitemap was its only discovery path.
@@ -1215,6 +1215,14 @@ function buyRowsFor(product) {
   // a build page, where the same label gets written into parts_snapshot.
   partnerRows.forEach((r) => { r.label = variantLabel(r.v); });
   otherRows.forEach((r) => { r.label = variantLabel(r.v); });
+  // Optics: show what differs between the options (dot colour, reticle), not
+  // "Black · Anodized" on every row. Computed over every live option, so a
+  // row reads the same here as in the catalog panel.
+  {
+    const optLabels = variantOptionLabels(variants, product.category);
+    const byId = new Map(variants.map((v, i) => [v.id, optLabels[i]]));
+    partnerRows.concat(otherRows).forEach((r) => { r.label = byId.get(r.v.id) || r.label; });
+  }
   // Fresh-and-priced first, so the top buy row is the one the headline
   // price quotes; the shared comparator keeps equal listings in a stable
   // order. Full ordering documented in _listing-rules.mjs. The unlisted
@@ -1774,7 +1782,7 @@ BUY_BTN_CSS +
       ? discontinuedHtml(disc) +
         (variants.length
           ? '<div class="section-title">Options</div>' +
-            variants.map((v) => ({ v, label: variantLabel(v) }))
+            (() => { const ol = variantOptionLabels(variants, product.category); return variants.map((v, i) => ({ v, label: ol[i] || variantLabel(v) })); })()
               .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
               .map((o) => '<div class="variant-row"><div class="variant-left">' + variantMediaHtml(o.v, o.label) +
                 '<div class="variant-info"><span class="variant-label">' + esc(o.label) + '</span></div></div></div>').join('')

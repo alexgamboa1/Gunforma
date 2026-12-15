@@ -157,7 +157,8 @@
       if (!byProduct[v.product_id]) byProduct[v.product_id] = { partner: [], maker: [] };
       // The label function takes the variant row itself — {variant_label,
       // color, finish} — so the row travels instead of a derived axes bag.
-      var variant = { variant_label: v.variant_label, color: v.color, finish: v.finish };
+      var variant = { variant_label: v.variant_label, color: v.color, finish: v.finish,
+                      reticle: v.reticle, reticle_color: v.reticle_color };
       var msrp = v.msrp != null ? Number(v.msrp) : null;
       if (!links.length) {
         byProduct[v.product_id].maker.push({
@@ -204,6 +205,18 @@
       // so it no longer changes when a sibling variant is added or retired.
       partner.forEach(function (l) { l.variantLabel = global.variantLabel(l.variant); });
       makers.forEach(function (l) { l.variantLabel = global.variantLabel(l.variant); });
+      // Optics: the rows sit in one list, so show what differs between them
+      // (dot colour, reticle) instead of "Black · Anodized" on every row.
+      // One entry per variant — a variant with two retailers has two rows.
+      if (global.variantOptionLabels) {
+        var uniq = [], idxOf = {};
+        partner.concat(makers).forEach(function (l) {
+          if (idxOf[l.variantId] == null) { idxOf[l.variantId] = uniq.length; uniq.push(l); }
+        });
+        var cat = uniq.length ? uniq[0].category : null;
+        var opt = global.variantOptionLabels(uniq.map(function (l) { return l.variant; }), cat);
+        partner.concat(makers).forEach(function (l) { l.variantLabel = opt[idxOf[l.variantId]] || l.variantLabel; });
+      }
       // Fresh price first, then in-stock, then cheapest, then a DETERMINISTIC
       // tiebreak. PostgREST returns embedded rows in arbitrary order, so
       // without that last key two equally-priced listings swap hero between

@@ -2350,8 +2350,11 @@ function renderDetail(p) {
     var nColors = Object.keys(colorSet).length;
     vTitle.textContent = variants.length + ' options' +
       (nColors > 1 ? ' · ' + nColors + ' colors' : '');
+    // Optics list only what differs between options (dot colour, reticle),
+    // not "Black · Anodized" on every row — js/variant-label.js.
+    var optionLabels = window.variantOptionLabels ? window.variantOptionLabels(variants, p.category) : [];
     vRows.innerHTML = variants.map(function (v, i) {
-      var label = (window.variantLabel ? window.variantLabel(v) : '') || v.color || 'Option ' + (i + 1);
+      var label = optionLabels[i] || (window.variantLabel ? window.variantLabel(v) : '') || v.color || 'Option ' + (i + 1);
       var media = window.variantMediaHtml
         ? window.variantMediaHtml(v, 'detail-variant-media', p.brand)
         : '<div class="detail-variant-media"></div>';

@@ -64,3 +64,36 @@ export function variantSpecs(v) {
   }
   return out.join(' · ');
 }
+
+// Mirror of variantOptionLabels in js/variant-label.js — see the reasoning
+// there. scripts/variant-label.test.mjs runs both over the same inputs.
+function distinctCount(list, key) {
+  const seen = new Set();
+  for (const v of list) seen.add(clean(v && v[key]).toLowerCase());
+  return seen.size;
+}
+
+export function variantOptionLabels(variants, category) {
+  const list = variants || [];
+  const absolute = list.map((v) => variantLabel(v));
+  if (category !== 'optic' || list.length < 2) return absolute;
+  const bodyVaries = distinctCount(list, 'color') > 1 || distinctCount(list, 'finish') > 1;
+  const finishVaries = distinctCount(list, 'finish') > 1;
+  const dotVaries = distinctCount(list, 'reticle') > 1 || distinctCount(list, 'reticle_color') > 1;
+  if (!bodyVaries && !dotVaries) return absolute;
+  const out = list.map((v, i) => {
+    const parts = [];
+    if (bodyVaries) {
+      const color = clean(v.color), finish = clean(v.finish);
+      const body = (finishVaries && finish && !(color && finishAddsNothing(color, finish)))
+        ? [color, finish].filter(Boolean).join(' · ') : color;
+      if (body) parts.push(body);
+    }
+    if (dotVaries) {
+      const dot = [clean(v.reticle_color), clean(v.reticle)].filter(Boolean).join(' ');
+      if (dot) parts.push(dot);
+    }
+    return parts.join(' · ') || absolute[i];
+  });
+  return new Set(out).size === out.length ? out : absolute;
+}

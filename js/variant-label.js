@@ -137,6 +137,62 @@
     return out.join(' · ');
   };
 
+  // variantOptionLabels — labels for a product's options when they are shown
+  // SIDE BY SIDE, as a list someone is choosing from.
+  //
+  // Optics only. Every optic option reads "Black · Anodized" in the data, so a
+  // Holosun 507C X3's three rows (Red, Green and Gold MRS) were
+  // indistinguishable on the page. The rule: drop what every option shares,
+  // lead with what differs.
+  //   - body (colour, plus finish when finish differs) shown only if the
+  //     options disagree on colour or finish
+  //   - reticle unit ("Red MRS", "Green 3 MOA") shown if they disagree on
+  //     reticle OR dot colour — shown whole, so it always reads as one fact
+  // This is DIFFERENTIAL, which variantLabel's header warns against for a
+  // build page — so it is used only where options sit in one list (catalog
+  // panel, buy rows, product page). Build pages and parts_snapshot keep the
+  // absolute variantLabel.
+  // Returns one label per input, same order. Any other category, a single
+  // option, an empty result or two options that come out identical all fall
+  // back to variantLabel, so a row is never blank or ambiguous.
+  function distinctCount(list, key) {
+    var seen = {}, n = 0;
+    for (var i = 0; i < list.length; i++) {
+      var k = clean(list[i] && list[i][key]).toLowerCase();
+      if (!seen[k]) { seen[k] = 1; n++; }
+    }
+    return n;
+  }
+  global.variantOptionLabels = function (variants, category) {
+    var list = variants || [];
+    var absolute = list.map(function (v) { return global.variantLabel(v); });
+    if (category !== 'optic' || list.length < 2) return absolute;
+    var bodyVaries = distinctCount(list, 'color') > 1 || distinctCount(list, 'finish') > 1;
+    var finishVaries = distinctCount(list, 'finish') > 1;
+    var dotVaries = distinctCount(list, 'reticle') > 1 || distinctCount(list, 'reticle_color') > 1;
+    if (!bodyVaries && !dotVaries) return absolute;
+    var out = list.map(function (v, i) {
+      var parts = [];
+      if (bodyVaries) {
+        var color = clean(v.color), finish = clean(v.finish);
+        var body = (finishVaries && finish && !(color && finishAddsNothing(color, finish)))
+          ? [color, finish].filter(Boolean).join(' · ') : color;
+        if (body) parts.push(body);
+      }
+      if (dotVaries) {
+        var dot = [clean(v.reticle_color), clean(v.reticle)].filter(Boolean).join(' ');
+        if (dot) parts.push(dot);
+      }
+      return parts.join(' · ') || absolute[i];
+    });
+    var seenLabels = {};
+    for (var j = 0; j < out.length; j++) {
+      if (seenLabels[out[j]]) return absolute;
+      seenLabels[out[j]] = 1;
+    }
+    return out;
+  };
+
   // What a row reads as when variantLabel() returns ''. Separate from the
   // formula so a caller that would rather render nothing can tell the two
   // apart, instead of every caller inventing its own placeholder.
