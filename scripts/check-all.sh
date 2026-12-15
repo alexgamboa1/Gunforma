@@ -133,6 +133,7 @@ check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
 check "no real builder in the repo" scripts/check-real-builders.mjs
 check "add-a-part: one platform"   scripts/admin-part-platforms.test.mjs
 check "add-a-part: slide cut + spring" scripts/admin-part-slide.test.mjs
+check "add-a-part: optic label preview from the database" scripts/admin-part-optic-label.test.mjs
 check "add-a-variant: retire/restore/delete" scripts/admin-part-variant-retire.test.mjs
 check "add-a-variant: change an existing variant" scripts/admin-part-variant-edit.test.mjs
 check "edit part: search, prefill, only changed fields, Check before Save" scripts/admin-part-edit.test.mjs

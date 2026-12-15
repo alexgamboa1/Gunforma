@@ -2928,7 +2928,9 @@ function variantHtml(v, idx, cols, mode) {
     '<div class="variant-label" id="vlabel-' + u + '"></div>') +
     '<div class="rowbox-grid">' +
       (edit ? '<div class="field" data-ef="variant_label" style="grid-column: 1 / -1"><div class="field-label">Label</div>' + input('data-v="' + u + '|variant_label" autocomplete="off"', v.variant_label) +
-        '<div class="field-note">What visitors read. A label that is still "colour · finish" follows a colour or finish change; one typed by hand stays.</div></div>' : '') +
+        '<div class="field-note">' + (S.category === 'optic'
+          ? 'What visitors read. A label that is still "body colour · dot colour + reticle · bundle" is rebuilt when the colour, dot colour, reticle or bundle changes; one typed by hand stays.'
+          : 'What visitors read. A label that is still "colour · finish" follows a colour or finish change; one typed by hand stays.') + '</div></div>' : '') +
       '<div class="field" data-ef="color"><div class="field-label">Colour<span class="req">*</span></div><select class="field-select" data-v="' + u + '|color">' + colorOptions(v.color) + '</select></div>' +
       '<div class="field" data-ef="finish"><div class="field-label">Finish</div>' + input('data-v="' + u + '|finish" autocomplete="off"' + (S.target ? ' list="dl-v-finish"' : ''), v.finish) + '</div>' +
       '<div class="field" data-ef="sku"><div class="field-label">SKU</div>' + input('data-v="' + u + '|sku" autocomplete="off"', v.sku) + '</div>' +
@@ -3091,8 +3093,48 @@ function refreshExtras(v) {
 // is variantLabel() over THAT stored value. The one line below mirrors the
 // coalesce; every Check compares it with the labels the server returns.
 function storedLabel(v) { return v.color ? v.color + (blank(v.finish) ? '' : ' · ' + v.finish.trim()) : ''; }
+// An OPTIC's stored label is the database's optic rule (2026-12-15,
+// public.optic_variant_label: colour · dot colour + reticle · bundle, never
+// the finish). The rule exists once, in SQL, so the preview ASKS it — one
+// rpc per distinct (colour, dot, reticle, bundle), cached — and never holds
+// a copy. Until the answer arrives, or if the function is not there yet (the
+// page ships before the migration), the preview is storedLabel() as before,
+// and the server, without the migration, stores exactly that.
+const OPTIC_LABELS = {};          // key -> the rule's label; a key that is absent or false: not known
+let opticLabelRpc = 'unknown';    // 'missing' once the function is known not to exist
+function opticLabelKey(v) {
+  return JSON.stringify([v.color || '', (v.opts && v.opts.reticle_color) || '', (v.opts && v.opts.reticle) || '', (v.opts && v.opts.bundle) || '']);
+}
+function opticLabelPending(v) {
+  return S.category === 'optic' && opticLabelRpc !== 'missing' && !blank(v.color) && typeof OPTIC_LABELS[opticLabelKey(v)] !== 'string';
+}
+function previewLabel(v) {
+  if (S.category !== 'optic' || opticLabelRpc === 'missing' || blank(v.color)) return storedLabel(v);
+  const k = opticLabelKey(v);
+  if (typeof OPTIC_LABELS[k] === 'string') return OPTIC_LABELS[k];
+  if (OPTIC_LABELS[k] === undefined) requestOpticLabel(v, k);
+  return storedLabel(v);
+}
+async function requestOpticLabel(v, k) {
+  OPTIC_LABELS[k] = false;   // asked: one request per key
+  const o = v.opts || {}, t = function (x) { return blank(x) ? null : String(x).trim(); };
+  let res;
+  try {
+    res = await sb.rpc('optic_variant_label', { p_color: t(v.color), p_reticle_color: t(o.reticle_color), p_reticle: t(o.reticle), p_bundle: t(o.bundle) });
+  } catch (e) { res = { error: e }; }
+  if (res.error || typeof res.data !== 'string') {
+    // not there yet (PGRST202 / 42883 / 404): today's preview, silently, from now on
+    const c = res.error && (res.error.code || res.error.status);
+    if (c === 'PGRST202' || c === '42883' || c === 404 || /optic_variant_label/.test(String(res.error && res.error.message))) opticLabelRpc = 'missing';
+    else delete OPTIC_LABELS[k];   // a passing failure: asked again on the next refresh
+  } else {
+    OPTIC_LABELS[k] = res.data;
+    opticLabelRpc = 'ok';
+  }
+  refreshLabels();
+}
 function visitorLabel(v) {
-  const label = window.variantLabel({ variant_label: storedLabel(v), color: v.color, finish: v.finish });
+  const label = window.variantLabel({ variant_label: previewLabel(v), color: v.color, finish: v.finish });
   const specs = window.variantSpecs(Object.assign({}, v.opts));
   return { label: label, specs: specs, key: label + '\u0000' + specs };
 }
@@ -3499,7 +3541,9 @@ function statusHtml(d) {
 function labelCheckHtml(d) {
   // the server's labels against the preview, as a multiset
   const server = (d.variants || []).map(function (v) { return v.label || ''; }).sort();
-  const preview = S.variants.map(function (v) { return window.variantLabel({ variant_label: storedLabel(v) }); }).sort();
+  // an optic label still being asked is not a disagreement: say nothing
+  if (S.variants.some(opticLabelPending)) return '';
+  const preview = S.variants.map(function (v) { return window.variantLabel({ variant_label: previewLabel(v) }); }).sort();
   if (JSON.stringify(server) === JSON.stringify(preview)) return '';
   return '<div class="banner bad">The labels the server will store (' + server.map(esc).join(', ') + ') differ from this page\'s preview (' + preview.map(esc).join(', ') + '). Report this; the preview is wrong.</div>';
 }
