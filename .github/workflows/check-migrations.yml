@@ -178,6 +178,16 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/variant-optic-cuts.sql
 
+      # Optic option labels: colour · dot · bundle, never the finish, held in
+      # one function; create_product / add_variants / create_variant store
+      # it for optics only; update_variant follows a colour, dot or bundle
+      # change unless the label was typed by hand; sights and slides keep
+      # colour · finish; the backup table is private.
+      - name: optic option labels follow the optic rule, optics only
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/optic-variant-labels.sql
+
       # Editing a variant: one field changes and nothing else; the audit row
       # holds old and new; a twin of an active variant, a slide with no cut,
       # 'none' beside a cut, a default with no replacement, a lost photo or

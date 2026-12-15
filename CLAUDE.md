@@ -2171,6 +2171,18 @@ not a sixteenth nav copy; it has no analytics tag (the guard exempts
   "Colour · Finish", not the formula's "Colour / Finish". The page mirrors
   that one coalesce, and every Check compares it with the labels the server
   returns.
+  **Except optics** (2026-12-15, `*_optic_variant_labels.sql`): an optic
+  with no label sent stores `optic_variant_label(color, reticle_color,
+  reticle, bundle)` — "Black · Red MRS", "FDE · Red 2.5 MOA · Night
+  Vision"; body colour always, never the finish, the dot colour once, `NV`
+  read "Night Vision". That SQL function is the one copy of the rule
+  (`create_variant()` stores the colour, `create_variants_for_product()`
+  completes it once the dot and bundle are written). The page's
+  `storedLabel()` still mirrors colour · finish, so a Check on an optic
+  shows the "labels differ" banner until the preview reads the server's
+  labels — logged, not fixed. The test is the CATEGORY: a sight carries
+  reticle data and keeps colour · finish. `_bak_optic_labels_20261215`
+  holds the 160 labels the backfill replaced.
 - **Adding a colour** inserts into `colors` and needs
   `supabase/migrations_archive/colors_admin_insert.sql`. Without it the database refuses and
   the page says so.
@@ -2380,7 +2392,10 @@ Innovations Gray at two prices (12-14).
   `no_msrp_ok`; a variant without both is never made the default.
 - **The label is stored**, so no label formula moved: a label that still
   reads `colour · finish` (what `create_variant()` stored) follows a colour
-  or finish change; one typed by hand stays, with a warning.
+  or finish change; one typed by hand stays, with a warning. On an optic
+  the rule is `optic_variant_label()` instead: a label that is still the
+  rule's for the old values follows a colour, dot colour, reticle or bundle
+  change (a finish change moves nothing); a blank label is the rule's.
 - **Photos**: `primary_image_url`, plus its `variant_images` position-1 row
   only while that still holds the old main photo; extra photos are rewritten
   position by position (an unchanged one writes nothing). The
