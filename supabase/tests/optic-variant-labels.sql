@@ -94,8 +94,8 @@ begin
   end if;
 
   -- ------------------------------------------------ update_variant(), optic
-  r := public.update_variant(v_red, '{"reticle_color":"Gold"}');
-  if (select variant_label from public.product_variants where id = v_red) is distinct from 'Black · Gold MRS' then
+  r := public.update_variant(v_red, '{"reticle_color":"Amber"}');
+  if (select variant_label from public.product_variants where id = v_red) is distinct from 'Black · Amber MRS' then
     raise exception 'optic label did not follow a dot change: %', (select variant_label from public.product_variants where id = v_red);
   end if;
   if not exists (select 1 from jsonb_array_elements(r->'changes') c where c->>'field' = 'variant_label') then
@@ -104,7 +104,7 @@ begin
   perform public.update_variant(v_red, '{"reticle":"2 MOA"}');
   perform public.update_variant(v_red, '{"bundle":"NV"}');
   perform public.update_variant(v_red, '{"color":"FDE"}');
-  if (select variant_label from public.product_variants where id = v_red) is distinct from 'FDE · Gold 2 MOA · Night Vision' then
+  if (select variant_label from public.product_variants where id = v_red) is distinct from 'FDE · Amber 2 MOA · Night Vision' then
     raise exception 'optic label after reticle, bundle, colour: %', (select variant_label from public.product_variants where id = v_red);
   end if;
   -- a finish change moves nothing on an optic
