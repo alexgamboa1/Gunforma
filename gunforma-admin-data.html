@@ -85,7 +85,7 @@ details summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #44
 <div class="page-header">
   <div class="page-eyebrow">Admin — Needs data</div>
   <div class="page-title">Catalog parts that need something</div>
-  <p class="page-sub">Read-only. <strong>Editing an existing product is the next project</strong>, so these rows do not link to an editor yet — they say what is missing, and where each part is used.</p>
+  <p class="page-sub">Read-only. Each row says what is missing and where the part is used; <strong>Edit</strong> opens the part on the Edit part page, where it is fixed.</p>
 </div>
 
 <!-- Nothing below renders until requireAdmin() passes. -->
@@ -133,6 +133,11 @@ const STATUS_LABELS = {
   variant: 'A variant', 'light compatibility': 'Light compatibility',
 };
 let platformFilter = '';
+// The retailers whose nightly price sync re-finds a link by its stored part
+// number (MPN) — OpticsPlanet only, the same list as LK_MPN_SYNC_PARTNERS in
+// gunforma-admin-part.html (scripts/admin-data.test.mjs holds the two
+// equal). Olight's feed carries no MPN; its links pin on the barcode.
+const MPN_SYNC_PARTNERS = ['awin-optics-planet'];
 
 async function load() {
   const q = await Promise.all([
@@ -144,7 +149,7 @@ async function load() {
     sb.from('manufacturers').select('id,name'),
     sb.from('product_platforms').select('product_id,platform_id'),
     sb.from('platforms').select('id,slug,name,is_live').order('name'),
-    sb.from('product_variants').select('id,product_id').is('retired_at', null),
+    sb.from('product_variants').select('id,product_id,slug,variant_label,color,finish,sku').is('retired_at', null),
     sb.from('affiliate_links').select('variant_id').is('retired_at', null),
     sb.from('spec_field_rules').select('category,field,label'),
   ]);
@@ -168,8 +173,20 @@ async function load() {
   const unapproved = {}; needing.forEach(function (n) { unapproved[n.product_id] = 1; });
   const ruleLabel = {}; rules.forEach(function (r) { ruleLabel[r.category + '.' + r.field] = r.label; });
 
+  // 4. OpticsPlanet links with no part number: rows of their own, links
+  // not products, so they move none of the counts above. Read on its own
+  // and tolerated: a failure here says so in its card and nothing else.
+  let noMpn = null;
+  try {
+    const r = await sb.from('affiliate_links').select('id,variant_id,url,op_gtin,partners!inner(slug,name)')
+      .is('retired_at', null).is('op_mpn', null).in('partners.slug', MPN_SYNC_PARTNERS);
+    if (!r.error) noMpn = r.data || [];
+  } catch (e) { noMpn = null; }
+  const variantById = {}; variants.forEach(function (v) { variantById[v.id] = v; });
+
   Object.assign(D, { needing: needing, usage: usage, products: products, brandName: brandName, platformSlugs: platformSlugs,
-                     platforms: platforms, withLink: withLink, unapproved: unapproved, ruleLabel: ruleLabel });
+                     platforms: platforms, withLink: withLink, unapproved: unapproved, ruleLabel: ruleLabel,
+                     noMpn: noMpn, variantById: variantById });
 }
 
 function missingLabel(category, m) {
@@ -212,6 +229,17 @@ function render() {
   const unspec = D.products.filter(function (p) { return p.material_family === 'Unspecified' && onPlatform(p.id); })
     .map(function (p) { return Object.assign({}, p, { brand: D.brandName[p.brand_id] || '' }); });
 
+  // 4. OpticsPlanet links the price sync cannot re-find: no part number.
+  // A link on a retired variant is retired with it, so every row here is
+  // on a live option.
+  const byId = {}; D.products.forEach(function (p) { byId[p.id] = p; });
+  const mpnRows = (D.noMpn || []).map(function (l) {
+    const v = D.variantById[l.variant_id], p = v && byId[v.product_id];
+    return v && p ? { l: l, v: v, p: Object.assign({}, p, { brand: D.brandName[p.brand_id] || '' }) } : null;
+  }).filter(function (x) { return x && onPlatform(x.p.id); })
+    .sort(function (a, b) { return (D.usage[b.p.id] || 0) - (D.usage[a.p.id] || 0) || a.p.name.localeCompare(b.p.name) || a.v.slug.localeCompare(b.v.slug); });
+  const vName = function (v) { return v.variant_label || [v.color, v.finish].filter(Boolean).join(' · ') || v.slug; };
+
   $('app').innerHTML =
     '<div class="toolbar"><label>Platform <select id="pf"><option value="">All</option>' +
       D.platforms.map(function (pl) { return '<option value="' + esc(pl.slug) + '"' + (platformFilter === pl.slug ? ' selected' : '') + '>' + esc(pl.name) + (pl.is_live ? '' : ' (not live)') + '</option>'; }).join('') +
@@ -242,6 +270,19 @@ function render() {
       (unspec.length ? '<table><tbody>' + unspec.map(function (p) {
         return '<tr><td>' + partLine(p) + '</td><td>' + used(p.id) + '</td><td>' + (D.unapproved[p.id] ? '<span class="miss">not approved</span>' : 'approved') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="empty">None.</div>') +
+    '</div>' +
+
+    '<div class="card" id="card-no-mpn"><div class="card-title">OpticsPlanet links with no part number <span class="count" id="count-no-mpn">' + (D.noMpn ? mpnRows.length : '?') + '</span></div>' +
+      '<div class="card-hint">OpticsPlanet\'s nightly price sync re-finds a listing by its manufacturer part number (MPN), so these usually never show a price. The MPN is on the OpticsPlanet product page; Edit opens the part, then Change on the link. Links, not parts: they move none of the counts above.</div>' +
+      (D.noMpn === null ? '<div class="empty">Could not read the retailer links just now. The rest of this page is unaffected.</div>'
+        : mpnRows.length ? '<table><thead><tr><th>Part</th><th>Option</th><th class="hide-sm">Listing</th><th>Used</th></tr></thead><tbody>' + mpnRows.map(function (x) {
+          return '<tr data-no-mpn="' + esc(x.l.id) + '"><td>' + partLine(x.p) + '</td>' +
+            '<td>' + esc(vName(x.v)) + '<br><span class="slug">' + esc(x.v.slug) + '</span>' +
+              (x.v.sku ? '<br><span class="slug">its SKU ' + esc(x.v.sku) + ' may be the MPN</span>' : '') + '</td>' +
+            '<td class="hide-sm"><a class="slug" href="' + esc(x.l.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.l.partners ? x.l.partners.name : 'OpticsPlanet') + ' page</a>' +
+              (x.l.op_gtin ? '' : '<br><span class="slug">no barcode either</span>') + '</td>' +
+            '<td>' + used(x.p.id) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="empty">None.</div>') +
     '</div>';
 
   $('pf').onchange = function (e) { platformFilter = e.target.value; render(); };

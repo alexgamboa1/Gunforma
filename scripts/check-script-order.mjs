@@ -148,6 +148,11 @@ const RULES = [
   // missing tag throws there and the parts list or the export never draws.
   { global: 'LiveVariant', defines: 'js/live-variant.js', consumers: ['js/armory-share.js'],
     pattern: /\bLiveVariant\s*\./ },
+  // The price sync's barcode shape (2026-12-15): Edit part suggests an
+  // OpticsPlanet link's barcode from the variant's UPC through
+  // window.gtinNorm. A missing tag throws when the retailer is chosen.
+  { global: 'gtinNorm', defines: 'js/gtin-norm.js', consumers: [],
+    pattern: /\bgtinNorm\s*\(/ },
 ];
 
 const html = (await readdir(ROOT)).filter((f) => f.endsWith('.html'));
