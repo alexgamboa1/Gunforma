@@ -126,7 +126,7 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
         dataset: { lkf: m[1] }, classList: { toggle: (c, on) => { changed['lk.' + m[1]] = on; } } }));
       return [];
     },
-    querySelector: (sel) => (sel === '[data-pe-search]' ? { focus() {} } : null),
+    querySelector: (sel) => (sel === '[data-pe-search]' ? { focus() {} } : /^\[data-pin-note=/.test(sel) ? el('pin-note:' + sel.slice(16, -2)) : null),
   };
   const table = (t) => {
     if (t === 'products') return reads.filter((r) => r.t === 'products').length === 1 && key === '' ? SEARCH_ROWS : [part];
@@ -793,8 +793,11 @@ test('adding an OpticsPlanet link suggests the MPN from the SKU and the barcode 
   assert.equal(p.S.pe.lk.form.op_mpn, 'MY-OWN');
   assert.equal(p.S.pe.lk.form.op_gtin, '719104541233');
   assert.doesNotMatch(field(links(p), 'op_mpn'), /Suggested/);
-  // a suggestion cleared stays cleared, and an edited one is no longer a suggestion
+  // a suggestion cleared stays cleared, and its note stops saying "Suggested" at once
   lkType(p, 'op_gtin', '');
+  assert.ok(p.els['pin-note:op_gtin'], 'the barcode note was not redrawn as it was typed');
+  assert.doesNotMatch(p.els['pin-note:op_gtin'].innerHTML, /Suggested/);
+  assert.ok(p.els['pin-note:op_gtin'].innerHTML.includes(OP_GTIN_HELP));
   lkType(p, 'partner_slug', 'example-shop'); lkType(p, 'partner_slug', OPS);
   assert.equal(p.S.pe.lk.form.op_gtin, '', 'a cleared suggestion came back');
   assert.equal(p.S.pe.lk.form.op_mpn, 'MY-OWN', 'a typed value was taken back with the retailer');

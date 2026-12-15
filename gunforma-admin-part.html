@@ -1606,7 +1606,7 @@ function lkFormHtml() {
       const note = d.k === 'affiliate_url' ? LK_AFF_NOTE[lk.mode] : d.note;
       return '<div class="field' + (d.k in ch ? ' changed' : '') + '" data-lkf="' + d.k + '"' + (d.url || d.k === 'notes' ? ' style="grid-column: 1 / -1"' : '') + '>' +
         '<div class="field-label">' + esc(d.label) + (d.req || opReq ? '<span class="req">*</span>' : '') + '</div>' + ctl +
-        (d.pin ? lkPinNote(d.k) : note ? '<div class="field-note">' + esc(note) + '</div>' : '') + '</div>';
+        (d.pin ? '<div data-pin-note="' + d.k + '">' + lkPinNote(d.k) + '</div>' : note ? '<div class="field-note">' + esc(note) + '</div>' : '') + '</div>';
     }).join('') + '<div class="field-note" style="grid-column: 1 / -1">' + esc(LK_PIN_NOTE) + '</div></div></div>';
 }
 function lkRowHtml(l, vLive, why) {
@@ -1684,6 +1684,10 @@ function lkInput(t) {
   lk.form[t.dataset.lk] = t.value;
   if (t.dataset.lk === 'partner_slug') { lkSuggest(); lkRedraw(); return; }
   if (lk.touched) { lk.touched[t.dataset.lk] = true; if (lk.suggested) delete lk.suggested[t.dataset.lk]; }
+  // a pin's note follows its value as it is typed: a suggestion edited or
+  // cleared stops saying "Suggested", an emptied one offers "Use …" again
+  const pn = document.querySelector('[data-pin-note="' + t.dataset.lk + '"]');
+  if (pn) pn.innerHTML = lkPinNote(t.dataset.lk);
   const ch = lk.mode === 'change' ? lkChanges() : {};
   document.querySelectorAll('[data-lkf]').forEach(function (el) { el.classList.toggle('changed', el.dataset.lkf in ch); });
   pePanel();
