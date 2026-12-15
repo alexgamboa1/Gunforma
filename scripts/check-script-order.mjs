@@ -151,6 +151,8 @@ const RULES = [
   // The price sync's barcode shape (2026-12-15): Edit part suggests an
   // OpticsPlanet link's barcode from the variant's UPC through
   // window.gtinNorm. A missing tag throws when the retailer is chosen.
+  { global: 'SyncPins', defines: 'js/sync-pins.js', consumers: [],
+    pattern: /\bSyncPins\s*\./ },
   { global: 'gtinNorm', defines: 'js/gtin-norm.js', consumers: [],
     pattern: /\bgtinNorm\s*\(/ },
 ];

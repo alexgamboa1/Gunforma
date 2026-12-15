@@ -61,7 +61,7 @@ const lifted = [
   F('peKey'), F('peStrip'), F('peList'), F('peField'), F('peShown'), F('peSearchKey'), F('peSearch'), AF('peLoadSearch'), F('peResultsHtml'),
   F('renderEditSearch'), F('peFormOf'), F('peValues'), F('peChanges'), F('peSig'), F('peProblems'), AF('peLoadPart'), AF('peLoadReadonly'),
   AF('peLoadHistory'), F('peMarkNav'), F('peSecHtml'), F('peFieldHtml'), F('peLockedHtml'), F('peSpecHtml'), F('peFitsHtml'),
-  line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), C('LK_MPN_SYNC_PARTNERS'), F('lkMpnSync'), C('LK_OP_HELP'), C('LK_OP_WARN'), F('lkSyncWarnings'), F('lkVariantPins'), F('lkSuggest'), F('lkPinNote'), F('lkUse'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
+  line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), F('lkSync'), F('lkSyncWarnings'), F('lkVariantPins'), F('lkSuggest'), F('lkPinNote'), F('lkUse'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
   F('lkLinks'), F('lkLink'), F('lkVariantLive'), F('lkVariantName'), F('lkFormOf'), F('lkUrlBad'), F('lkWhyNot'), F('lkChanges'), F('lkPayload'),
   F('lkSig'), F('lkProblems'), F('lkBtn'), F('lkFormHtml'), F('lkRowHtml'), F('peRetailersHtml'), F('peRefreshLinks'), F('lkStart'), F('lkRedraw'),
   F('lkInput'), AF('lkCall'), AF('lkCheck'), AF('lkSave'), F('lkCancel'), F('lkPanelHtml'), F('peIsEdit'),
@@ -76,6 +76,8 @@ const DN_BOX = {}; DN_BOX.window = DN_BOX; vm.createContext(DN_BOX);
 vm.runInContext(readFileSync(join(ROOT, 'js/display-name.js'), 'utf8'), DN_BOX);
 const GN_BOX = {}; GN_BOX.window = GN_BOX; vm.createContext(GN_BOX);
 vm.runInContext(readFileSync(join(ROOT, 'js/gtin-norm.js'), 'utf8'), GN_BOX);
+const SP_BOX = {}; SP_BOX.window = SP_BOX; vm.createContext(SP_BOX);
+vm.runInContext(readFileSync(join(ROOT, 'js/sync-pins.js'), 'utf8'), SP_BOX);
 
 // Today's shape of a part, with obviously fake values.
 const PART = {
@@ -167,7 +169,7 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
   };
   const window = { variantLabel: (x) => x.variant_label || x.color, variantSpecs: () => '', OpticCuts: OC_BOX.OpticCuts,
     productPath: (c, s) => '/parts/' + c + '/' + s,
-    displayProductName: DN_BOX.displayProductName, gtinNorm: GN_BOX.gtinNorm };
+    displayProductName: DN_BOX.displayProductName, gtinNorm: GN_BOX.gtinNorm, SyncPins: SP_BOX.SyncPins };
   const location = { search: key === null ? '' : '?edit' + (key ? '=' + encodeURIComponent(key) : '') };
   const fn = new Function('env', 'window', 'document', 'sb', 'location', `
     let S = env.S; const L = env.L; let uidSeq = 0;
@@ -760,7 +762,7 @@ test('the pins read in plain English; OpticsPlanet marks MPN and barcode with an
   assert.match(field(h, 'op_mpn'), OP_MPN_HELP_RX);
   assert.ok(field(h, 'op_gtin').includes(OP_GTIN_HELP));
   assert.match(field(h, 'op_merchant_product_id'), /the price sync picks the one with this number/);
-  for (const other of ['awin-olight', 'example-shop', 'plain-shop']) {
+  for (const other of ['example-shop', 'plain-shop']) {
     lkType(p, 'partner_slug', other);
     h = links(p);
     assert.equal(label(h, 'op_mpn'), 'Manufacturer part number (MPN)', other + ' got an asterisk');
@@ -784,8 +786,8 @@ test('adding an OpticsPlanet link suggests the MPN from the SKU and the barcode 
   assert.equal(p.S.pe.lk.form.op_gtin, '719104541233', 'the UPC 0719104541233 not normalised the sync\'s way');
   assert.match(field(links(p), 'op_mpn'), /<span class="pe-suggest">Suggested from this option(&#39;|')s SKU \(ETL-BLK\)\. Keep it, change it or clear it\.<\/span>/);
   assert.match(field(links(p), 'op_gtin'), /Suggested from this option(&#39;|')s UPC \(0719104541233\)/);
-  // another retailer takes the untouched suggestions back
-  lkType(p, 'partner_slug', 'awin-olight');
+  // a retailer the sync does not pin takes the untouched suggestions back
+  lkType(p, 'partner_slug', 'example-shop');
   assert.equal(p.S.pe.lk.form.op_mpn, ''); assert.equal(p.S.pe.lk.form.op_gtin, '');
   // typed first: kept through choosing OpticsPlanet
   lkType(p, 'op_mpn', 'MY-OWN');
@@ -838,8 +840,8 @@ test('an OpticsPlanet link with no MPN saves, with a warning naming the field', 
   lkType(p, 'url', 'https://www.opticsplanet.com/ledge.html');
   assert.match(p.panel(), /data-act="lk-check">Check</, 'a missing MPN blocked Check');
   act(p, 'lk-check'); await settle();
-  assert.match(p.panel(), /<div class="outcome warning" data-sync-warn="mpn"><span class="outcome-tag">Warning<\/span>No manufacturer part number \(MPN\)\. OpticsPlanet(&#39;|')s nightly price sync matches on it, so this listing will probably not get a price\./);
-  assert.doesNotMatch(p.panel(), /data-sync-warn="gtin"/, 'both warnings at once');
+  assert.match(p.panel(), /<div class="outcome warning" data-sync-warn="op_mpn"><span class="outcome-tag">Warning<\/span>No manufacturer part number \(MPN\)\. OpticsPlanet(&#39;|')s nightly price sync matches on it, so this listing will probably not get a price\./);
+  assert.doesNotMatch(p.panel(), /data-sync-note="op_gtin"/, 'both warnings at once');
   assert.match(p.panel(), /data-act="lk-save">Save link</, 'the warning blocked Save');
   act(p, 'lk-save'); await settle();
   assert.deepEqual(lkCalls(p).filter((c) => !c.args.p_dry_run)[0].args.p_changes, { add: [{ partner_slug: OPS, url: 'https://www.opticsplanet.com/ledge.html' }] });
@@ -851,20 +853,83 @@ test('an MPN with no barcode gets the lighter note and saves; Olight with no MPN
   lkType(p, 'partner_slug', OPS); lkType(p, 'op_gtin', '');
   lkType(p, 'url', 'https://www.opticsplanet.com/ledge.html');
   act(p, 'lk-check'); await settle();
-  assert.match(p.panel(), /<div class="outcome warn" data-sync-warn="gtin"><span class="outcome-tag">Note<\/span>No barcode \(UPC \/ GTIN\)\. If another OpticsPlanet listing shares this part number, the price sync will refuse to guess between them/);
-  assert.doesNotMatch(p.panel(), /data-sync-warn="mpn"/);
+  assert.match(p.panel(), /<div class="outcome warn" data-sync-note="op_gtin"><span class="outcome-tag">Note<\/span>No barcode \(UPC \/ GTIN\)\. If another OpticsPlanet listing shares this part number, the price sync will refuse to guess between them/);
+  assert.doesNotMatch(p.panel(), /data-sync-warn="op_mpn"/);
   assert.match(p.panel(), /data-act="lk-save">Save link</);
   // both pins: no warning
   lkType(p, 'op_gtin', '719104541233'); act(p, 'lk-check'); await settle();
   assert.doesNotMatch(p.panel(), /data-sync-warn/);
-  // Olight, no MPN, no barcode: no warning, and it saves
+  // Olight with a barcode and no MPN: no warning, no note (its feed has no MPN)
   const q = await opened({ rpc: lkDryOk });
   act(q, 'lk-add', 'v-black');
   lkType(q, 'partner_slug', 'awin-olight');
   lkType(q, 'url', 'https://www.olight.com/store/ledge');
   act(q, 'lk-check'); await settle();
   assert.match(q.panel(), /Check passed/);
-  assert.doesNotMatch(q.panel(), /data-sync-warn|part number|Barcode/);
+  assert.equal(q.S.pe.lk.form.op_mpn, '');
+  assert.equal(q.S.pe.lk.form.op_gtin, '719104541233');
+  assert.doesNotMatch(q.panel(), /data-sync-warn|data-sync-note|part number/);
   act(q, 'lk-save'); await settle();
   assert.equal(lkCalls(q).filter((c) => !c.args.p_dry_run).length, 1);
 });
+
+const OL = 'awin-olight';
+const OL_GTIN_HELP = /Olight(&#39;|')s feed carries no part number, so the barcode is the only way the nightly price sync can match this listing\./;
+
+test('Olight marks the BARCODE with an asterisk and says why; its MPN and item number stay plain', async () => {
+  const p = await opened();
+  act(p, 'lk-add', 'v-black');
+  lkType(p, 'partner_slug', OL);
+  const h = links(p);
+  assert.equal(label(h, 'op_gtin'), 'Barcode (UPC / GTIN)<span class="req">*</span>');
+  assert.equal(label(h, 'op_mpn'), 'Manufacturer part number (MPN)', 'Olight starred the MPN');
+  assert.equal(label(h, 'op_merchant_product_id'), 'Retailer item number (optional)');
+  assert.match(field(h, 'op_gtin'), OL_GTIN_HELP);
+  assert.doesNotMatch(field(h, 'op_mpn'), /field-note/, 'help text on the Olight MPN');
+  assert.doesNotMatch(field(h, 'op_merchant_product_id'), /field-note/);
+  assert.doesNotMatch(h, /OpticsPlanet(&#39;|')s nightly|OpticsPlanet listings|OpticsPlanet product page/);
+  // the OpticsPlanet form carries no Olight wording
+  lkType(p, 'partner_slug', OPS);
+  assert.doesNotMatch(links(p), OL_GTIN_HELP);
+});
+
+test('adding an Olight link suggests only the barcode, from the UPC in the sync\'s shape; a typed barcode is never replaced', async () => {
+  const p = await opened();
+  act(p, 'lk-add', 'v-black');
+  lkType(p, 'partner_slug', OL);
+  assert.equal(p.S.pe.lk.form.op_gtin, '719104541233', 'the UPC 0719104541233 not normalised the sync\'s way');
+  assert.equal(p.S.pe.lk.form.op_mpn, '', 'the SKU was suggested as an Olight MPN');
+  assert.match(field(links(p), 'op_gtin'), /Suggested from this option(&#39;|')s UPC \(0719104541233\)/);
+  const q = await opened();
+  act(q, 'lk-add', 'v-black');
+  lkType(q, 'op_gtin', '6972378121165');
+  lkType(q, 'partner_slug', OL);
+  assert.equal(q.S.pe.lk.form.op_gtin, '6972378121165', 'a typed barcode was replaced');
+  // a Change offers, never fills
+  const r = await opened({ links: [Object.assign({}, LINK_A, { id: 'l-ol', url: 'https://www.olight.com/store/ledge', op_mpn: null, op_gtin: null, partners: { slug: OL, name: 'Olight (Awin)' } })] });
+  act(r, 'lk-change', 'l-ol');
+  assert.equal(r.S.pe.lk.form.op_gtin, '');
+  assert.match(field(links(r), 'op_gtin'), /data-act="lk-use" data-id="op_gtin">Use 719104541233</);
+  assert.doesNotMatch(field(links(r), 'op_mpn'), /lk-use/, 'a Change offered the SKU as an Olight MPN');
+  assert.equal(lkCalls(p).length + lkCalls(q).length + lkCalls(r).length, 0);
+});
+
+test('an Olight link with no barcode saves, with a warning naming the barcode', async () => {
+  const p = await opened({ rpc: lkDryOk });
+  act(p, 'lk-add', 'v-black');
+  lkType(p, 'partner_slug', OL); lkType(p, 'op_gtin', '');
+  lkType(p, 'url', 'https://www.olight.com/store/ledge');
+  act(p, 'lk-check'); await settle();
+  assert.match(p.panel(), /<div class="outcome warning" data-sync-warn="op_gtin"><span class="outcome-tag">Warning<\/span>No barcode \(UPC \/ GTIN\)\. Olight(&#39;|')s feed carries no part number, so the barcode is the only way the nightly price sync can match this listing/);
+  assert.doesNotMatch(p.panel(), /data-sync-warn="op_mpn"|data-sync-note/, 'Olight warned about the MPN');
+  assert.match(p.panel(), /data-act="lk-save">Save link</, 'the warning blocked Save');
+  act(p, 'lk-save'); await settle();
+  assert.deepEqual(lkCalls(p).filter((c) => !c.args.p_dry_run)[0].args.p_changes, { add: [{ partner_slug: OL, url: 'https://www.olight.com/store/ledge' }] });
+});
+
+test('Edit part names no retailer itself: the mapping is js/sync-pins.js', () => {
+  assert.match(SRC, /<script src="js\/sync-pins\.js"><\/script>/);
+  const script = SRC.slice(SRC.indexOf('<script>'));
+  assert.doesNotMatch(script, /'awin-optics-planet'|'awin-olight'|nightly price sync matches on this|feed carries no part number/, 'a retailer or its wording in the page');
+});
+

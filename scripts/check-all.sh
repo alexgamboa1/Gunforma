@@ -138,6 +138,7 @@ check "add-a-variant: change an existing variant" scripts/admin-part-variant-edi
 check "edit part: search, prefill, only changed fields, Check before Save" scripts/admin-part-edit.test.mjs
 check "needs data: OpticsPlanet links with no part number, other counts unmoved" scripts/admin-data.test.mjs
 check "browser GTIN rule is the price sync's gtinNorm" scripts/gtin-norm-browser.test.mjs
+check "one retailer → price-sync pin mapping (js/sync-pins.js)" scripts/sync-pins.test.mjs
 check "optic cuts: slide + optic pages" scripts/optic-cuts.test.mjs
 check "saved parts show the live variant" scripts/live-variant.test.mjs
 check "P320 fit rules"             scripts/armory-fit-p320.test.mjs

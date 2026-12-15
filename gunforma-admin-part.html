@@ -271,6 +271,7 @@ details.pe-sec:not([open]) > summary { margin-bottom: 0; }
 <script src="js/supabase-client.js"></script>
 <script src="js/variant-label.js"></script>
 <script src="js/gtin-norm.js"></script>
+<script src="js/sync-pins.js"></script>
 <script src="js/display-name.js"></script>
 <script src="js/optic-cuts.js"></script>
 <script src="js/category-map.js"></script>
@@ -1462,33 +1463,18 @@ const LK_FIELDS = [
   { k: 'op_gtin', label: 'Barcode (UPC / GTIN)', pin: true },
   { k: 'op_merchant_product_id', label: 'Retailer item number (optional)', pin: true },
 ];
-// The nightly price sync (scripts/refresh-affiliate-prices.mjs) re-finds an
-// OpticsPlanet link every night by its stored MPN (stored_op_mpn: 459 of
-// 498 live links on 2026-12-15); a first match needs the retailer page AND
-// the variant's SKU to line up, which is why 34 of the 35 never-matched
-// OpticsPlanet links had no MPN. Olight's feed carries no MPN at all (it
-// pins on the barcode), so none of this is said for any other retailer.
-// The partner is known by its slug: awin-optics-planet is merchant 46059 in
-// the sync's PARTNER_CONFIG, and partners.awin_merchant_id is not readable
-// from the browser. The non-Awin "optics-planet" row is never synced.
-const LK_MPN_SYNC_PARTNERS = ['awin-optics-planet'];
-function lkMpnSync(slug) { return LK_MPN_SYNC_PARTNERS.indexOf(String(slug || '')) >= 0; }
-const LK_OP_HELP = {
-  op_mpn: 'OpticsPlanet\'s nightly price sync matches on this. Without it this listing will usually never show a price. It is on the OpticsPlanet product page, not always on the maker\'s site.',
-  op_gtin: 'Tells two OpticsPlanet listings apart when they share a part number. Add it if you have it.',
-  op_merchant_product_id: 'Optional. When two OpticsPlanet listings share a part number and barcode (an item and a bundle of it), the price sync picks the one with this number. The sync fills it on its first match.',
-};
-const LK_OP_WARN = {
-  mpn: 'No manufacturer part number (MPN). OpticsPlanet\'s nightly price sync matches on it, so this listing will probably not get a price. It is on the OpticsPlanet product page.',
-  gtin: 'No barcode (UPC / GTIN). If another OpticsPlanet listing shares this part number, the price sync will refuse to guess between them and this listing gets no price.',
-};
+// Which pin each retailer's nightly price sync needs, its help text and
+// its warning live in js/sync-pins.js (window.SyncPins), the one copy that
+// Needs data reads too. A retailer it does not list gets none of this.
+function lkSync(slug) { return window.SyncPins.forPartner(slug); }
 // Warnings, never refusals: a link with no price beats no link.
 function lkSyncWarnings() {
   const lk = S.pe.lk;
-  if (!lk || (lk.mode !== 'add' && lk.mode !== 'change') || !lkMpnSync(lk.form.partner_slug)) return [];
+  const sp = lk && (lk.mode === 'add' || lk.mode === 'change') ? lkSync(lk.form.partner_slug) : null;
+  if (!sp) return [];
   const t = function (k) { return String(lk.form[k] == null ? '' : lk.form[k]).trim(); };
-  if (!t('op_mpn')) return [{ kind: 'warning', text: LK_OP_WARN.mpn }];
-  if (!t('op_gtin')) return [{ kind: 'note', text: LK_OP_WARN.gtin }];
+  if (!t(sp.pin)) return [{ kind: 'warning', field: sp.pin, text: sp.warn }];
+  if (sp.note && !t(sp.note.field)) return [{ kind: 'note', field: sp.note.field, text: sp.note.text }];
   return [];
 }
 // What the variant itself could supply: its SKU as the MPN, its UPC in the
@@ -1499,26 +1485,28 @@ function lkVariantPins(vid) {
   const upc = x && x.upc != null ? window.gtinNorm(x.upc) : null;
   return { op_mpn: sku || '', op_gtin: upc || '', from: { op_mpn: 'SKU', op_gtin: 'UPC' }, raw: { op_mpn: sku, op_gtin: x && x.upc != null ? String(x.upc).trim() : '' } };
 }
-// Adding an OpticsPlanet link fills an EMPTY, untouched MPN / barcode from
-// the variant, shown as a suggestion; leaving OpticsPlanet takes back any
-// suggestion still as filled. A typed value is never replaced. A Change
+// Adding a link for a retailer in js/sync-pins.js fills each EMPTY,
+// untouched pin it lists under `suggest` from the variant (OpticsPlanet:
+// MPN and barcode; Olight: barcode only), shown as a suggestion; switching
+// retailer takes back any suggestion still as filled that the new one does
+// not ask for. A typed value is never replaced. A Change
 // never fills: it offers "Use …" instead, so an existing link is never
 // edited by opening it.
 function lkSuggest() {
   const lk = S.pe.lk;
   if (!lk || lk.mode !== 'add') return;
   lk.suggested = lk.suggested || {}; lk.touched = lk.touched || {};
-  const pins = lkVariantPins(lk.vid), on = lkMpnSync(lk.form.partner_slug);
+  const pins = lkVariantPins(lk.vid), sp = lkSync(lk.form.partner_slug);
   ['op_mpn', 'op_gtin'].forEach(function (k) {
-    const cur = String(lk.form[k] == null ? '' : lk.form[k]);
+    const cur = String(lk.form[k] == null ? '' : lk.form[k]), on = !!sp && sp.suggest.indexOf(k) >= 0;
     if (on && !cur && !lk.touched[k] && pins[k]) { lk.form[k] = pins[k]; lk.suggested[k] = pins[k]; }
     else if (!on && lk.suggested[k] && cur === lk.suggested[k]) { lk.form[k] = ''; delete lk.suggested[k]; }
   });
 }
 function lkPinNote(k) {
-  const lk = S.pe.lk, on = lkMpnSync(lk.form.partner_slug);
+  const lk = S.pe.lk, sp = lkSync(lk.form.partner_slug), on = !!sp && sp.suggest.indexOf(k) >= 0;
   const parts = [];
-  if (on && LK_OP_HELP[k]) parts.push(esc(LK_OP_HELP[k]));
+  if (sp && sp.help[k]) parts.push(esc(sp.help[k]));
   if (k === 'op_mpn' || k === 'op_gtin') {
     const pins = lkVariantPins(lk.vid), cur = String(lk.form[k] == null ? '' : lk.form[k]).trim();
     const what = 'this option\'s ' + pins.from[k] + ' (' + esc(pins.raw[k]) + ')';
@@ -1598,7 +1586,7 @@ function lkFormHtml() {
   const lk = S.pe.lk, f = lk.form, ch = lk.mode === 'change' ? lkChanges() : {};
   return '<div class="pe-link-form" id="lk-form"><div class="field-label">' + (lk.mode === 'add' ? 'New link for ' + esc(lkVariantName(lk.vid)) : 'Change this link') + '</div>' +
     '<div class="readonly-grid">' + LK_FIELDS.map(function (d) {
-      const opReq = d.pin && d.k !== 'op_merchant_product_id' && lkMpnSync(f.partner_slug);
+      const sp = d.pin ? lkSync(f.partner_slug) : null, opReq = !!sp && sp.starred.indexOf(d.k) >= 0;
     const ctl = d.k === 'partner_slug'
         ? '<select class="field-select" data-lk="partner_slug"><option value="">Choose…</option>' + (L.partners || []).map(function (p) {
             return '<option value="' + esc(p.slug) + '"' + (p.slug === f.partner_slug ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'
@@ -1708,7 +1696,8 @@ async function lkCall(dry) {
 // and is sent only if the Check that follows is saved.
 function lkUse(k) {
   const lk = S.pe.lk;
-  if (!lk || lk.busy || (k !== 'op_mpn' && k !== 'op_gtin')) return;
+  const sp = lk && lkSync(lk.form.partner_slug);
+  if (!lk || lk.busy || !sp || sp.suggest.indexOf(k) < 0) return;
   const v = lkVariantPins(lk.vid)[k];
   if (!v || String(lk.form[k] || '').trim()) return;
   lk.form[k] = v; lkRedraw();
@@ -1760,8 +1749,8 @@ function lkPanelHtml() {
         '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
         (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('') +
         lkSyncWarnings().map(function (w) {
-          return w.kind === 'warning' ? '<div class="outcome warning" data-sync-warn="mpn"><span class="outcome-tag">Warning</span>' + esc(w.text) + '</div>'
-            : '<div class="outcome warn" data-sync-warn="gtin"><span class="outcome-tag">Note</span>' + esc(w.text) + '</div>';
+          return w.kind === 'warning' ? '<div class="outcome warning" data-sync-warn="' + w.field + '"><span class="outcome-tag">Warning</span>' + esc(w.text) + '</div>'
+            : '<div class="outcome warn" data-sync-note="' + w.field + '"><span class="outcome-tag">Note</span>' + esc(w.text) + '</div>';
         }).join('');
     } else body += '<div class="outcome bad"><strong>Refused.</strong> ' + esc(lk.check.msg) + '</div>';
   } else if (stale) body += '<div class="vedit-msg">The form has changed since the last Check.</div>';

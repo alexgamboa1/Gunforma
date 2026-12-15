@@ -94,6 +94,7 @@ details summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #44
 
 <script src="js/supabase-client.js"></script>
 <script src="js/category-map.js"></script>
+<script src="js/sync-pins.js"></script>
 <script>
 var sb = window.sb;
 
@@ -133,11 +134,9 @@ const STATUS_LABELS = {
   variant: 'A variant', 'light compatibility': 'Light compatibility',
 };
 let platformFilter = '';
-// The retailers whose nightly price sync re-finds a link by its stored part
-// number (MPN) — OpticsPlanet only, the same list as LK_MPN_SYNC_PARTNERS in
-// gunforma-admin-part.html (scripts/admin-data.test.mjs holds the two
-// equal). Olight's feed carries no MPN; its links pin on the barcode.
-const MPN_SYNC_PARTNERS = ['awin-optics-planet'];
+// Which pin each retailer's price sync needs (OpticsPlanet: the part
+// number; Olight: the barcode) is js/sync-pins.js, the one copy Edit part
+// reads too. One card per pin below, from SyncPins.pins().
 
 async function load() {
   const q = await Promise.all([
@@ -149,7 +148,7 @@ async function load() {
     sb.from('manufacturers').select('id,name'),
     sb.from('product_platforms').select('product_id,platform_id'),
     sb.from('platforms').select('id,slug,name,is_live').order('name'),
-    sb.from('product_variants').select('id,product_id,slug,variant_label,color,finish,sku').is('retired_at', null),
+    sb.from('product_variants').select('id,product_id,slug,variant_label,color,finish,sku,upc').is('retired_at', null),
     sb.from('affiliate_links').select('variant_id').is('retired_at', null),
     sb.from('spec_field_rules').select('category,field,label'),
   ]);
@@ -173,20 +172,24 @@ async function load() {
   const unapproved = {}; needing.forEach(function (n) { unapproved[n.product_id] = 1; });
   const ruleLabel = {}; rules.forEach(function (r) { ruleLabel[r.category + '.' + r.field] = r.label; });
 
-  // 4. OpticsPlanet links with no part number: rows of their own, links
-  // not products, so they move none of the counts above. Read on its own
-  // and tolerated: a failure here says so in its card and nothing else.
-  let noMpn = null;
-  try {
-    const r = await sb.from('affiliate_links').select('id,variant_id,url,op_gtin,partners!inner(slug,name)')
-      .is('retired_at', null).is('op_mpn', null).in('partners.slug', MPN_SYNC_PARTNERS);
-    if (!r.error) noMpn = r.data || [];
-  } catch (e) { noMpn = null; }
+  // 4. Live links missing the pin their retailer's price sync needs, one
+  // read per pin: rows of their own, links not products, so they move none
+  // of the counts above. Each read is tolerated on its own: a failure says
+  // so in its card and nothing else.
+  const noPin = {};
+  await Promise.all(window.SyncPins.pins().map(async function (x) {
+    noPin[x.pin] = null;
+    try {
+      const r = await sb.from('affiliate_links').select('id,variant_id,url,op_mpn,op_gtin,partners!inner(slug,name)')
+        .is('retired_at', null).is(x.pin, null).in('partners.slug', x.slugs);
+      if (!r.error) noPin[x.pin] = r.data || [];
+    } catch (e) { noPin[x.pin] = null; }
+  }));
   const variantById = {}; variants.forEach(function (v) { variantById[v.id] = v; });
 
   Object.assign(D, { needing: needing, usage: usage, products: products, brandName: brandName, platformSlugs: platformSlugs,
                      platforms: platforms, withLink: withLink, unapproved: unapproved, ruleLabel: ruleLabel,
-                     noMpn: noMpn, variantById: variantById });
+                     noPin: noPin, variantById: variantById });
 }
 
 function missingLabel(category, m) {
@@ -229,16 +232,39 @@ function render() {
   const unspec = D.products.filter(function (p) { return p.material_family === 'Unspecified' && onPlatform(p.id); })
     .map(function (p) { return Object.assign({}, p, { brand: D.brandName[p.brand_id] || '' }); });
 
-  // 4. OpticsPlanet links the price sync cannot re-find: no part number.
+  // 4. Links the price sync cannot pin: one card per pin (js/sync-pins.js).
   // A link on a retired variant is retired with it, so every row here is
   // on a live option.
   const byId = {}; D.products.forEach(function (p) { byId[p.id] = p; });
-  const mpnRows = (D.noMpn || []).map(function (l) {
-    const v = D.variantById[l.variant_id], p = v && byId[v.product_id];
-    return v && p ? { l: l, v: v, p: Object.assign({}, p, { brand: D.brandName[p.brand_id] || '' }) } : null;
-  }).filter(function (x) { return x && onPlatform(x.p.id); })
-    .sort(function (a, b) { return (D.usage[b.p.id] || 0) - (D.usage[a.p.id] || 0) || a.p.name.localeCompare(b.p.name) || a.v.slug.localeCompare(b.v.slug); });
+  const pinRows = function (links) {
+    return (links || []).map(function (l) {
+      const v = D.variantById[l.variant_id], p = v && byId[v.product_id];
+      return v && p ? { l: l, v: v, p: Object.assign({}, p, { brand: D.brandName[p.brand_id] || '' }) } : null;
+    }).filter(function (x) { return x && onPlatform(x.p.id); })
+      .sort(function (a, b) { return (D.usage[b.p.id] || 0) - (D.usage[a.p.id] || 0) || a.p.name.localeCompare(b.p.name) || a.v.slug.localeCompare(b.v.slug); });
+  };
   const vName = function (v) { return v.variant_label || [v.color, v.finish].filter(Boolean).join(' · ') || v.slug; };
+  const PIN_CARD = {
+    op_mpn: { id: 'no-mpn', hint: function (names) { return names.join(' and ') + '\'s nightly price sync re-finds a listing by its manufacturer part number (MPN), so these usually never show a price. The MPN is on the ' + names.join(' and ') + ' product page; Edit opens the part, then Change on the link.'; },
+              hintRow: function (x) { return (x.v.sku ? '<br><span class="slug">its SKU ' + esc(x.v.sku) + ' may be the MPN</span>' : ''); },
+              extra: function (x) { return x.l.op_gtin ? '' : '<br><span class="slug">no barcode either</span>'; } },
+    op_gtin: { id: 'no-gtin', hint: function (names) { return names.join(' and ') + '\'s feed carries no part number, so the barcode (UPC / GTIN) is the only way the nightly price sync can match these listings. Edit opens the part, then Change on the link.'; },
+               hintRow: function (x) { return x.v.upc ? '<br><span class="slug">its UPC ' + esc(x.v.upc) + ' may be the barcode</span>' : '<br><span class="slug">the option has no UPC</span>'; },
+               extra: function () { return ''; } },
+  };
+  const pinCards = window.SyncPins.pins().map(function (x) {
+    const c = PIN_CARD[x.pin], links = D.noPin ? D.noPin[x.pin] : null, rows = pinRows(links);
+    return '<div class="card" id="card-' + c.id + '"><div class="card-title">' + esc(x.names.join(' and ')) + ' links with no ' + esc(x.noun) + ' <span class="count" id="count-' + c.id + '">' + (links ? rows.length : '?') + '</span></div>' +
+      '<div class="card-hint">' + esc(c.hint(x.names)) + ' Links, not parts: they move none of the counts above.</div>' +
+      (links == null ? '<div class="empty">Could not read the retailer links just now. The rest of this page is unaffected.</div>'
+        : rows.length ? '<table><thead><tr><th>Part</th><th>Option</th><th class="hide-sm">Listing</th><th>Used</th></tr></thead><tbody>' + rows.map(function (r) {
+          return '<tr data-' + c.id + '="' + esc(r.l.id) + '"><td>' + partLine(r.p) + '</td>' +
+            '<td>' + esc(vName(r.v)) + '<br><span class="slug">' + esc(r.v.slug) + '</span>' + c.hintRow(r) + '</td>' +
+            '<td class="hide-sm"><a class="slug" href="' + esc(r.l.url) + '" target="_blank" rel="noopener nofollow">' + esc(r.l.partners ? r.l.partners.name : 'Retailer') + ' page</a>' + c.extra(r) + '</td>' +
+            '<td>' + used(r.p.id) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="empty">None.</div>') +
+    '</div>';
+  }).join('');
 
   $('app').innerHTML =
     '<div class="toolbar"><label>Platform <select id="pf"><option value="">All</option>' +
@@ -272,18 +298,7 @@ function render() {
       }).join('') + '</tbody></table>' : '<div class="empty">None.</div>') +
     '</div>' +
 
-    '<div class="card" id="card-no-mpn"><div class="card-title">OpticsPlanet links with no part number <span class="count" id="count-no-mpn">' + (D.noMpn ? mpnRows.length : '?') + '</span></div>' +
-      '<div class="card-hint">OpticsPlanet\'s nightly price sync re-finds a listing by its manufacturer part number (MPN), so these usually never show a price. The MPN is on the OpticsPlanet product page; Edit opens the part, then Change on the link. Links, not parts: they move none of the counts above.</div>' +
-      (D.noMpn === null ? '<div class="empty">Could not read the retailer links just now. The rest of this page is unaffected.</div>'
-        : mpnRows.length ? '<table><thead><tr><th>Part</th><th>Option</th><th class="hide-sm">Listing</th><th>Used</th></tr></thead><tbody>' + mpnRows.map(function (x) {
-          return '<tr data-no-mpn="' + esc(x.l.id) + '"><td>' + partLine(x.p) + '</td>' +
-            '<td>' + esc(vName(x.v)) + '<br><span class="slug">' + esc(x.v.slug) + '</span>' +
-              (x.v.sku ? '<br><span class="slug">its SKU ' + esc(x.v.sku) + ' may be the MPN</span>' : '') + '</td>' +
-            '<td class="hide-sm"><a class="slug" href="' + esc(x.l.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.l.partners ? x.l.partners.name : 'OpticsPlanet') + ' page</a>' +
-              (x.l.op_gtin ? '' : '<br><span class="slug">no barcode either</span>') + '</td>' +
-            '<td>' + used(x.p.id) + '</td></tr>';
-        }).join('') + '</tbody></table>' : '<div class="empty">None.</div>') +
-    '</div>';
+    pinCards;
 
   $('pf').onchange = function (e) { platformFilter = e.target.value; render(); };
 }
