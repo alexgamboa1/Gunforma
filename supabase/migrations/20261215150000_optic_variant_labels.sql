@@ -70,7 +70,10 @@ as $$
     case when btrim(p_bundle) = 'NV' then 'Night Vision' else nullif(btrim(p_bundle), '') end), '')
 $$;
 alter function public.optic_variant_label(text, text, text, text) owner to postgres;
-revoke all on function public.optic_variant_label(text, text, text, text) from public, anon, authenticated;
+-- authenticated may call it: the add-a-part page asks it for an optic's
+-- label preview (pure, reads nothing) instead of holding a JS copy
+revoke all on function public.optic_variant_label(text, text, text, text) from public, anon;
+grant execute on function public.optic_variant_label(text, text, text, text) to authenticated, service_role;
 comment on function public.optic_variant_label(text, text, text, text) is
   'The one copy of the optic option label rule: colour · dot colour + reticle (dot colour once) · bundle (NV = Night Vision). Never the finish.';
 

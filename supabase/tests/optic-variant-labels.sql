@@ -21,7 +21,8 @@
 --     rule's; on a sight a reticle change moves nothing and a colour change
 --     follows colour · finish; on a slide a finish change follows colour ·
 --     finish exactly as before;
---   - the backup table exists, private: anon and authenticated cannot read it.
+--   - the backup table exists, private: anon and authenticated cannot read it;
+--   - authenticated (the add-a-part preview) may call optic_variant_label, anon may not.
 
 begin;
 
@@ -158,6 +159,9 @@ begin
   end if;
   if has_function_privilege('anon', 'public.optic_variant_label(text, text, text, text)', 'execute') then
     raise exception 'anon can execute optic_variant_label';
+  end if;
+  if not has_function_privilege('authenticated', 'public.optic_variant_label(text, text, text, text)', 'execute') then
+    raise exception 'authenticated cannot execute optic_variant_label (the add-a-part preview asks it)';
   end if;
 end;
 $$;
