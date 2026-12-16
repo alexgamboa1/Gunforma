@@ -45,7 +45,7 @@ clickref tracking, distinct from the feed's `aw_deep_link`). Not
 ```
 cd scripts
 npm ci
-AWIN_FEED_URL='https://productdata.awin.com/datafeed/download/apikey/…' \
+AWIN_FEED_URL_V2='https://productdata.awin.com/datafeed/download/apikey/…' \
 SUPABASE_SERVICE_ROLE_KEY='eyJhbGciOi…' \
 DRY_RUN=true \
 node refresh-affiliate-prices.mjs
@@ -59,8 +59,10 @@ to write.
 
 Both live in **GitHub → repo Settings → Secrets and variables → Actions**:
 
-- `AWIN_FEED_URL` — the Create-a-Feed URL from the Awin publisher UI.
-  Contains an API key in the path; treat as a credential.
+- `AWIN_FEED_URL_V2` — the combined Create-a-Feed URL from the Awin
+  publisher UI (OpticsPlanet + Olight). Contains an API key in the path;
+  treat as a credential. (The single-merchant `AWIN_FEED_URL` this README
+  used to name is gone from the repo's secrets.)
 - `SUPABASE_SERVICE_ROLE_KEY` — from Supabase Dashboard → Project
   Settings → API. Bypasses RLS; do NOT put this in any site-runtime
   function or client-side code.
@@ -72,3 +74,10 @@ never appear in logs.
 
 `Actions` tab → `Refresh affiliate prices` → `Run workflow`. Uncheck
 the dry-run box to write.
+
+## Looking a part up in the feed
+
+`Actions` tab → `Feed lookup` → `Run workflow`, with comma-separated MPNs,
+SKUs, barcodes or words. It prints every matching feed row (name, mpn,
+gtin, price, stock, merchant link) and nothing else; read-only. See
+`scripts/feed-lookup.mjs`.
