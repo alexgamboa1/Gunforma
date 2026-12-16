@@ -513,7 +513,6 @@
           // What tells two rows with the same label apart. Absent, not
           // empty, for a part with no spec columns, so its row is unchanged.
           (specs ? '<span class="variant-row-specs">' + escAttr(specs) + '</span>' : '') +
-          (v.is_default ? '<span class="variant-row-std">Standard</span>' : '') +
         '</span>' +
         priceLineFor(v) +
         '<span class="variant-row-go">Add →</span>' +
@@ -1269,7 +1268,6 @@
 .variant-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .variant-row-label { font-size: 12.5px; font-weight: 600; color: #1a1a1a; }
 .variant-row-specs { font-size: 11px; color: #777; line-height: 1.3; }
-.variant-row-std { font-size: 9px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #6b6b6b; }
 .variant-row-price { font-size: 12px; font-weight: 700; color: #1a1a1a; white-space: nowrap; }
 .variant-row-msrp { font-size: 8.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #6b6b6b; background: #f2f1ee; border: 0.5px solid #d8d5cd; border-radius: 3px; padding: 1px 3px; margin-left: 4px; vertical-align: 1px; }
 .variant-row-go { font-size: 11px; font-weight: 700; color: #1d6fb8; white-space: nowrap; }

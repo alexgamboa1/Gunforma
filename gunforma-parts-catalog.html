@@ -344,7 +344,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .detail-variant-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .detail-variant-name { font-size: 12px; line-height: 1.35; color: #333; font-weight: 600; }
 .detail-variant-row.active .detail-variant-name { color: #1a1a1a; }
-.detail-variant-std { font-size: 10px; color: #6b6a63; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .detail-variant-price { flex-shrink: 0; font-size: 12px; font-weight: 700; color: #1a1a1a; }
 .detail-variant-noimg { flex-shrink: 0; font-size: 9.5px; color: #b8b5ac; letter-spacing: 0.04em; text-transform: uppercase; }
 .part-card-colors { font-size: 10.5px; color: #6b6a63; font-weight: 600; }
@@ -2363,7 +2362,6 @@ function renderDetail(p) {
                media +
                '<span class="detail-variant-body">' +
                  '<span class="detail-variant-name">' + esc(label) + '</span>' +
-                 (v.is_default ? '<span class="detail-variant-std">Standard</span>' : '') +
                '</span>' +
                price +
              '</button>';
@@ -2422,7 +2420,12 @@ function renderDetail(p) {
     affWrap.innerHTML = '<div class="detail-disc"><span class="disc-tag">Discontinued</span> No longer sold.' +
       (discHref ? ' <a href="' + escAttr(discHref) + '">See its page</a> for the maker&rsquo;s replacement or similar parts.' : '') + '</div>';
   } else if (window.affiliate) {
-    var block = window.affiliate.renderBlock(p.id, { selectedVariantId: activeV ? activeV.id : undefined });
+    // A picked option's box follows that option (js/affiliate.js,
+    // selectedHeroHtml); nothing picked, the product's range as before.
+    var block = window.affiliate.renderBlock(p.id, {
+      selectedVariantId: activeV ? activeV.id : undefined,
+      selectedMsrp: activeV ? activeV.msrp : undefined,
+    });
     affWrap.innerHTML = block || window.affiliate.renderEmpty();
   } else {
     affWrap.innerHTML = '';
