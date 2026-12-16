@@ -221,7 +221,13 @@ test('a slow or failing burst read never holds a reader: it redirects', async ()
   for (const count of [
     () => new Response('boom', { status: 500 }),
     () => { throw new TypeError('network'); },
-    (u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted')))),
+    // A read that never answers. The keep-alive timer is the test's, not
+    // go.js's: AbortSignal.timeout's timer is unref'd, so under Node 20 an
+    // otherwise idle loop would end the test before the abort fires.
+    (u, init) => new Promise((_, rej) => {
+      const keep = setTimeout(() => rej(new Error('never aborted')), 5000);
+      init.signal.addEventListener('abort', () => { clearTimeout(keep); rej(new Error('aborted')); });
+    }),
   ]) {
     stub({ count });
     const t = Date.now();
