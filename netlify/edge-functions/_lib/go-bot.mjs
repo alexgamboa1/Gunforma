@@ -85,3 +85,108 @@ export function clickMeta(headers) {
     is_bot:     isBot(ua),
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// classifyClick — the GATE (2026-12-16). Above is the user-agent half, which
+// only labelled rows; this decides whether /go/ redirects at all. A click it
+// calls a bot gets a plain 200 page with the retailer link instead of the
+// 302, so the affiliate network never sees it; a reader is redirected
+// exactly as before.
+//
+// WHY. link_clicks for the 30 days to 2026-12-16 held 5,158 rows with
+// is_bot = false, and most of them were not people: one "Chrome/152 on
+// Windows" made 858 clicks on 675 different links over 10 days, up to 83 a
+// minute; one "Chrome/131" made 613 with no Sec-Fetch headers at all. Every
+// one of those went on to Awin as a click, from us.
+//
+// FOUR RULES, each a reason stored in link_clicks.bot_reason, checked in
+// this order. The first two are the user-agent half above.
+//
+//   ua-missing          no User-Agent at all
+//   ua-pattern          a crawler, HTTP client or preview fetcher by name
+//   no-sec-fetch        a Chrome-family (≥ 80) or Firefox (≥ 90) user agent
+//                       with no Sec-Fetch-Mode. Those browsers have sent it
+//                       on every navigation for years; a script wearing
+//                       their name does not. ONLY those two: WebKit (Safari,
+//                       every iOS browser) and anything older are never
+//                       judged by this rule — in the data, iPhones running
+//                       Safari 26 arrive with no Sec-Fetch now and then, and
+//                       an old browser's silence says nothing.
+//   not-navigate        Sec-Fetch-Mode present and not "navigate": a
+//                       prefetch, a fetch() or a subresource, never a click.
+//   no-user-activation  navigate with no Sec-Fetch-User on a non-WebKit
+//                       user agent — Puppeteer/Playwright navigating without
+//                       a click. (WebKit never sends Sec-Fetch-User; the
+//                       link_clicks_real view has excluded this since
+//                       2026-10-15, now /go/ acts on it.)
+//   burst-ua            more than BURST_PER_MINUTE clicks in the trailing
+//                       60 seconds from this exact user agent, this one
+//                       counted. Counted from link_clicks by go.js.
+//   burst-ip            the same, from one IP, counted in the edge
+//                       instance's memory only — the IP is never stored.
+//
+// BURST_PER_MINUTE = 5, from the data: of the 2,945 (user agent, minute)
+// pairs among the 30 days' is_bot = false rows, 2,854 held one to three, 32 held four or five (a
+// shopper opening a barrel family in tabs: four barrels from three product
+// pages in one minute is in there), and the 59 above five were the sweeps
+// above. Raising it to 8 or 10 moves almost nothing; lowering it to 3 starts
+// taking real comparison shopping. The same number is in the
+// link_clicks_classified view (supabase/migrations/…_go_bot_gate.sql) and
+// scripts/go-bot.test.mjs holds the two to each other.
+//
+// A count that could not be read is null and judges nothing: the gate
+// fails OPEN, to the redirect. A reader must never be stopped because a
+// database was slow.
+//
+// STILL NOT A SIGNAL: a missing referrer (see go.js on x-go-no-log).
+export const BURST_PER_MINUTE = 5;
+
+// The major version of a token like "Chrome/131.0" in ua, or null.
+function major(ua, token) {
+  const m = new RegExp(token + '/(\\d+)').exec(ua);
+  return m ? Number(m[1]) : null;
+}
+
+// True only for the user agents whose real browsers always send
+// Sec-Fetch-Mode on a navigation. CriOS (Chrome on iOS) has no "Chrome/"
+// token, so it is WebKit here, which is right — it is WebKit.
+export function sendsSecFetch(userAgent) {
+  const ua = clean(userAgent, 0);
+  if (!ua) return false;
+  const chrome = major(ua, 'Chrome');
+  if (chrome != null && chrome >= 80) return true;
+  const firefox = major(ua, 'Firefox');
+  if (firefox != null && firefox >= 90) return true;
+  return false;
+}
+
+// A WebKit user agent with no Chrome token: Safari, and every browser on
+// iOS. The link_clicks_real view's own definition of it.
+export function isWebKit(userAgent) {
+  const ua = clean(userAgent, 0) || '';
+  return ua.includes('AppleWebKit') && !ua.includes('Chrome/');
+}
+
+// headers: as clickMeta. counts: { uaLastMinute, ipLastMinute } — the
+// clicks ALREADY on record in the trailing 60 seconds (this one not
+// included), each a number or null when it could not be read.
+// Returns clickMeta's three columns plus bot_reason (null for a reader).
+export function classifyClick(headers, counts = {}) {
+  const meta = clickMeta(headers);
+  const get = (n) => (headers && typeof headers.get === 'function' ? headers.get(n) : null);
+  const mode = clean(get('sec-fetch-mode'), 32);
+  const user = clean(get('sec-fetch-user'), 32);
+  const ua = meta.user_agent;
+  const over = (n) => typeof n === 'number' && Number.isFinite(n) && n + 1 > BURST_PER_MINUTE;
+
+  let reason = null;
+  if (!ua) reason = 'ua-missing';
+  else if (meta.is_bot) reason = 'ua-pattern';
+  else if (!mode && sendsSecFetch(ua)) reason = 'no-sec-fetch';
+  else if (mode && mode.toLowerCase() !== 'navigate') reason = 'not-navigate';
+  else if (mode && !user && !isWebKit(ua)) reason = 'no-user-activation';
+  else if (over(counts.uaLastMinute)) reason = 'burst-ua';
+  else if (over(counts.ipLastMinute)) reason = 'burst-ip';
+
+  return { ...meta, is_bot: reason !== null, bot_reason: reason };
+}

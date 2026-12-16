@@ -38,9 +38,21 @@
 // goes through unlogged. An analytics table is not allowed to break buying —
 // which is also why the lookup happens first and the log second.
 //
+// BOTS GET A PAGE, NOT A REDIRECT (since 2026-12-16). Before the 302 goes
+// out, _lib/go-bot.mjs's classifyClick() judges the request: a crawler's or
+// tool's user agent, a Chrome or Firefox that sends no Sec-Fetch headers, a
+// navigation no click started, or a burst — more than BURST_PER_MINUTE
+// clicks a minute from one user agent (counted in link_clicks, in parallel
+// with the lookup) or one IP (counted in memory, never stored). A bot gets
+// a plain 200 page with the retailer's untracked link, noindex, so the
+// affiliate network never sees its click; a reader is redirected exactly as
+// before. Every request is still logged, is_bot set by that verdict and
+// bot_reason saying which rule; x-go-bot reports it on the wire. Our own
+// tooling (x-go-no-log) is never judged.
+//
 // WHAT IT RECORDS: link id, timestamp, the on-site path the click came from,
 // and — since 2026-10 — the client's user agent, its Sec-Fetch-Mode/User
-// pair, and whether that user agent is a bot's (_lib/go-bot.mjs decides).
+// pair, whether the click was a bot's and why (_lib/go-bot.mjs decides).
 // No cookie, no user id, no IP, no full referrer — a path only, so it cannot
 // carry a search term or a token. privacy-policy.html says so.
 //
@@ -101,7 +113,7 @@ const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 
 // The one import. A relative module in a subdirectory, so Netlify bundles it
 // into this function instead of deploying it as one (see its header).
-import { clickMeta } from "./_lib/go-bot.mjs";
+import { classifyClick, BURST_PER_MINUTE } from "./_lib/go-bot.mjs";
 
 // 8-4-4-4-12, anchored. Anything else 404s without a database round trip,
 // which is also what keeps arbitrary path input out of the PostgREST query.
@@ -134,6 +146,85 @@ function notFound() {
   );
 }
 
+// ── THE BOT PAGE (2026-12-16) ────────────────────────────────────────────
+// What a click classifyClick() calls a bot gets instead of the 302: a plain
+// 200 with the retailer's own link on it. No redirect means the affiliate
+// network never records the click, which is the point — partners judge us
+// by the clicks we send, and on 2026-12-16 most of ours were sweeps.
+//
+// The link is the PLAIN retailer URL (affiliate_links.url), never the
+// tracked one: a crawler that follows every link on a page would otherwise
+// hand Awin the click one hop later. A real reader caught by mistake (a
+// burst from a user agent they share) loses nothing but one more click and
+// that click's commission; they still get to the part.
+//
+// noindex twice (meta and X-Robots-Tag), nofollow on the link, no-store,
+// and no referrer: this page is not content and must never become an entry.
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function hostOf(u) {
+  try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "the retailer"; }
+}
+function botPageHtml(href) {
+  const h = escapeHtml(href);
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0"/>' +
+    '<meta name="robots" content="noindex, nofollow"/>' +
+    '<meta name="referrer" content="no-referrer"/>' +
+    '<title>Continue to ' + escapeHtml(hostOf(href)) + ' — Gunforma</title></head>' +
+    '<body style="font-family:system-ui,-apple-system,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1a1a1a;">' +
+    '<h1 style="font-size:1.25rem;margin:0 0 .5rem;">Continue to ' + escapeHtml(hostOf(href)) + '</h1>' +
+    '<p style="color:#6b6b6b;line-height:1.6;margin:0 0 1.5rem;">This link opens the retailer\'s page for the part.</p>' +
+    '<p><a href="' + h + '" rel="nofollow noopener noreferrer" style="color:#1d6fb8;">' + h + '</a></p>' +
+    "</body></html>";
+}
+
+// ── BURST COUNTS ─────────────────────────────────────────────────────────
+// By user agent: the clicks link_clicks already holds from this exact user
+// agent in the trailing minute, read with the service key IN PARALLEL with
+// the link lookup, so a reader's redirect waits for whichever is slower,
+// not for both. limit=BURST_PER_MINUTE: the rule only needs to know whether
+// there are that many. A timeout, an error or no key is null — judges
+// nothing, and the click goes through (classifyClick fails open).
+const BURST_READ_TIMEOUT_MS = 700;
+async function uaClicksLastMinute(ua, serviceKey) {
+  if (!ua || !serviceKey) return null;
+  try {
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const res = await fetch(
+      `${SB_URL}/rest/v1/link_clicks?select=id&user_agent=eq.${encodeURIComponent(ua)}` +
+      `&ts=gte.${encodeURIComponent(since)}&limit=${BURST_PER_MINUTE}`,
+      {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+        signal: AbortSignal.timeout(BURST_READ_TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows.length : null;
+  } catch {
+    return null;
+  }
+}
+
+// By IP: in this edge instance's memory ONLY. The IP is never written
+// anywhere (privacy-policy.html says we store none), so this sees only the
+// bursts that land on one instance — which a scripted burst from one
+// machine mostly does. Bounded: the map is cleared when it grows past
+// IP_MAP_MAX, losing at most a minute of memory.
+const IP_MAP_MAX = 5000;
+const ipClicks = new Map();
+function ipClicksLastMinute(ip, now = Date.now()) {
+  if (!ip) return null;
+  if (ipClicks.size > IP_MAP_MAX) ipClicks.clear();
+  const recent = (ipClicks.get(ip) || []).filter((t) => now - t < 60_000);
+  const before = recent.length;
+  recent.push(now);
+  ipClicks.set(ip, recent);
+  return before;
+}
+
 export default async (request, context) => {
   const url = new URL(request.url);
 
@@ -147,7 +238,20 @@ export default async (request, context) => {
   if (kind !== "go" && kind !== "part") return notFound();
   const isPart = kind === "part";
 
+  // Read before the lookup now: the burst count needs it and runs beside it.
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const noLog = request.headers.get("x-go-no-log") === "1";
+  // Our own tooling (x-go-no-log) is never classified or counted: it gets
+  // the reader's redirect, byte for byte, as before.
+  let uaCount = Promise.resolve(null);
+  if (!noLog) {
+    const ua = (request.headers.get("user-agent") || "").trim().slice(0, 256);
+    uaCount = uaClicksLastMinute(ua, serviceKey);
+  }
+
   let dest = null;
+  // The bot page's link: the plain retailer URL, never the tracked one.
+  let plainDest = null;
   try {
     if (isPart) {
       // is_discontinued=eq.false is this shape's retired_at: a discontinued
@@ -164,7 +268,7 @@ export default async (request, context) => {
         // Hand-entered column, so the scheme is checked: a value that is not
         // http(s) is a data error and 404s rather than being redirected to.
         // Same rule _maker-link.mjs applies before it draws the button.
-        if (row && row.url && isHttpUrl(row.url)) dest = row.url;
+        if (row && row.url && isHttpUrl(row.url)) dest = plainDest = row.url;
       }
     } else {
       // retired_at=is.null is load-bearing: it is what makes a retired link
@@ -180,6 +284,7 @@ export default async (request, context) => {
         // Same preference the buy rows used before this existed: the tracked
         // URL when there is one, the plain retailer URL otherwise.
         if (row) dest = row.affiliate_url || row.url || null;
+        if (row) plainDest = (row.url && isHttpUrl(row.url)) ? row.url : null;
       }
     }
   } catch {
@@ -226,11 +331,8 @@ export default async (request, context) => {
   // It wins over x-go-debug on purpose: one says "tell me what the insert
   // did", the other says "do not insert", and the refusal is the stronger
   // instruction.
-  // Read before the skip branch, so that branch can report it. Deno.env.get is
-  // a map lookup with no side effects, so moving it up costs nothing.
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-
-  if (request.headers.get("x-go-no-log") === "1") {
+  // serviceKey is read at the top of the handler, so this branch can report it.
+  if (noLog) {
     headers.set("x-go-log", "skipped");
     // x-go-key: the ONE thing a no-log request would otherwise stop telling
     // us. A normal click reports a missing key as x-go-log: no-service-key —
@@ -247,12 +349,39 @@ export default async (request, context) => {
     return new Response(null, { status: 302, headers });
   }
 
+  // ── CLASSIFY: a reader is redirected, a bot gets the bot page ────────────
+  // After the no-log branch, so our own tooling never reaches it. Never
+  // throws: classifyClick is pure, and the fallback is the old verdict (the
+  // user agent's), never no verdict.
+  let ipCount = null;
+  try { ipCount = ipClicksLastMinute(context && context.ip); } catch { /* not counted */ }
+  let meta;
+  try {
+    meta = classifyClick(request.headers, { uaLastMinute: await uaCount, ipLastMinute: ipCount });
+  } catch {
+    meta = { user_agent: null, sec_fetch: null, is_bot: false, bot_reason: null };
+  }
+  // A bot whose destination has no plain URL to show (a link whose url is
+  // not http(s)) still gets the page, linking the tracked URL — never a 302.
+  const botHref = plainDest || dest;
+  if (meta.is_bot) {
+    headers.delete("location");
+    headers.set("content-type", "text/html; charset=UTF-8");
+    headers.set("x-robots-tag", "noindex, nofollow");
+    headers.set("x-go-bot", meta.bot_reason || "bot");
+  } else {
+    headers.set("x-go-bot", "no");
+  }
+  const respond = () => meta.is_bot
+    ? new Response(botPageHtml(botHref), { status: 200, headers })
+    : new Response(null, { status: 302, headers });
+
   if (!serviceKey) {
     // The click is not logged, and that is a configuration problem, not a
     // reader-facing one. It is reported on the wire so it cannot be silent —
     // a logging layer that quietly records nothing is worse than none.
     headers.set("x-go-log", "no-service-key");
-    return new Response(null, { status: 302, headers });
+    return respond();
   }
 
   // referrer_path: the ON-SITE path only. Never the full referrer — that would
@@ -273,12 +402,18 @@ export default async (request, context) => {
     : { link_id: id, referrer_path: referrerPath };
   // The client, on the LOGGED path only: a no-log request returned above and
   // never reaches this, so nothing about our own tooling is ever recorded.
-  // clickMeta is pure and cannot throw on any header value, but it is
-  // guarded anyway — the rule is that nothing about logging may break the
+  // meta comes from classifyClick above (pure, already guarded), and is
+  // guarded again here — the rule is that nothing about logging may break the
   // redirect, and a rule with one exception is not one. The fallback is the
   // old shape: a click with no client fields, never no click.
+  // bot_reason is sent only on a bot's row, so a reader's row is exactly the
+  // shape it was before the column existed.
   let botRow = legacyRow;
-  try { botRow = { ...legacyRow, ...clickMeta(request.headers) }; } catch { /* legacy shape */ }
+  let reasonRow = legacyRow;
+  try {
+    botRow = { ...legacyRow, user_agent: meta.user_agent, sec_fetch: meta.sec_fetch, is_bot: meta.is_bot };
+    reasonRow = meta.bot_reason ? { ...botRow, bot_reason: meta.bot_reason } : botRow;
+  } catch { /* legacy shape */ }
   // Section tracking, logged path only. `s` says which page built the link
   // (a field note's slug), `loc` which block; anything outside the
   // whitelist is null, not stored as sent. Neither touches the redirect.
@@ -290,9 +425,11 @@ export default async (request, context) => {
     const loc = url.searchParams.get("loc");
     if (loc && GO_LOCATIONS.includes(loc)) section = loc;
   } catch { /* never block the redirect over a query string */ }
-  const fullRow = (source || section)
-    ? { ...botRow, ...(source ? { source } : {}), ...(section ? { section } : {}) }
-    : botRow;
+  const sectionCols = { ...(source ? { source } : {}), ...(section ? { section } : {}) };
+  const fullRow = (source || section) ? { ...reasonRow, ...sectionCols } : reasonRow;
+  // fullRow without bot_reason: the rung for before …_go_bot_gate.sql.
+  const sectionRow = reasonRow === botRow ? fullRow
+    : ((source || section) ? { ...botRow, ...sectionCols } : botRow);
 
   const post = (row) => fetch(`${SB_URL}/rest/v1/link_clicks`, {
     method: "POST",
@@ -321,7 +458,8 @@ export default async (request, context) => {
   // would fail every shape identically and is reported as what it is.
   const insert = async () => {
     const attempts = [["full", fullRow]];
-    if (fullRow !== botRow) attempts.push(["bot", botRow]);
+    if (sectionRow !== fullRow) attempts.push(["no-reason", sectionRow]);
+    if (sectionRow !== botRow) attempts.push(["bot", botRow]);
     if (botRow !== legacyRow) attempts.push(["legacy", legacyRow]);
     let last = { status: 0, ok: false, body: "no attempt", shape: "none" };
     for (const [shape, row] of attempts) {
@@ -365,7 +503,7 @@ export default async (request, context) => {
     headers.set("x-go-insert-shape", shape);
     if (body) headers.set("x-go-insert-body", body.replace(/[\r\n]+/g, " "));
     headers.set("x-go-key-len", String(serviceKey.length));
-    return new Response(null, { status: 302, headers });
+    return respond();
   }
 
   // waitUntil, not await: the response is already on its way out.
@@ -373,7 +511,7 @@ export default async (request, context) => {
     context.waitUntil(insert().catch(() => {}));
   }
   headers.set("x-go-log", "queued");
-  return new Response(null, { status: 302, headers });
+  return respond();
 };
 
 export const config = { path: "/go/*" };
