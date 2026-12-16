@@ -106,6 +106,7 @@ check "guide-url copies agree"    scripts/guide-url.test.mjs
 check "gun guide share pages"     scripts/guide-share.test.mjs
 check "gun guide share image"     scripts/guide-og.test.mjs
 check "headline price follows option" scripts/option-price.test.mjs
+check "build page buy row follows its option" scripts/build-buy-row.test.mjs
 check "guide editor writes"       scripts/guide-editor.test.mjs
 check "armory fit verdicts"       scripts/armory-fit.test.mjs
 check "product-page fit line"     scripts/build-fit-line.test.mjs

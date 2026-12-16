@@ -2124,8 +2124,10 @@ function pickedHtml(cat, p, tag) {
   var labelled = p.variants.filter(function (v) { return (window.variantLabel(v) || '').length; });
   if (p.variants.length > 1 && labelled.length) {
     variantRow = '<div class="picked-variant-row"><select class="gf-select" data-variant="' + cat + '" aria-label="Color or option">' +
-      p.variants.map(function (v) {
-        var lbl = window.variantLabel(v) || 'Standard';
+      p.variants.map(function (v, i) {
+        // "Option N" when an option has no label — the catalog's fallback.
+        // Never "Standard": it read as a product tier (js/variant-label.js).
+        var lbl = window.variantLabel(v) || 'Option ' + (i + 1);
         var vp = v.msrp != null ? ' — ' + money(v.msrp) : '';
         return '<option value="' + v.id + '"' + (variant && variant.id === v.id ? ' selected' : '') + '>' + esc(lbl + vp) + '</option>';
       }).join('') + '</select></div>';

@@ -1600,10 +1600,39 @@ product with a partner listing, read "MSRP from $X" / "MSRP $X"
 reads as the deal. It is the options' `product_variants.msrp`, the maker's
 list price (on 2026-10-30, 392 of 457 fresh retailer prices sat below it);
 the `products.lowest_price` fallback for a product with no options is a
-repricing-job number and is never labelled MSRP. A product with any partner
-listing keeps its retailer headline whatever is selected — the rule never
-touches a street price. `scripts/option-price.test.mjs` pins all of it,
-running the pages' own card functions.
+repricing-job number and is never labelled MSRP.
+`scripts/option-price.test.mjs` pins all of it, running the pages' own
+card functions.
+
+**The buy box follows the picked option too** (Alex, 2026-12-15; it used
+to keep the product's range and cheapest listing whatever was selected,
+so picking Gold MRS on a 507C X3 still sent Buy to the Red one). On the
+catalog panel (`selectedHeroHtml()` in `js/affiliate.js`) and on the build
+page (the saved option, `renderAffiliateRow()`):
+
+1. **The option has its own listing(s)**: Buy goes to the first in the
+   listing sort (the cheapest fresh one), with that listing's price —
+   "Check price" when it is stale — and its stock.
+2. **It has none**: Buy goes to the part's own store (`/go/part/<id>`) with
+   the option's MSRP, same button style, **and no line explaining why** —
+   never "not listed at a partner retailer": a reader does not care who
+   pays us. No maker link either: the MSRP alone.
+3. **Never another option's price or link.**
+
+Nothing selected (a grid card, the panel as it opens, a part saved with no
+option) is unchanged: "From $min up to $max", the product's cheapest
+listing. "See all N options" still lists every option. The `/parts/`
+page has no picker — every option is its own row with its own price and
+button — so it has nothing to follow. Build Templates, `/gg/`, `/l/` and
+the Reddit export (`getFor()`, `guide-share.mjs`) still fall back to the
+product's listings for a saved option with no row at all; logged.
+`option-price.test.mjs` and `build-buy-row.test.mjs` pin it.
+
+**No "Standard" badge on the default option** (Alex, 2026-12-15): it said
+nothing and read as a product tier. `is_default` still decides the
+opening photo, the order and a build's default; only the badge is gone
+(the catalog panel, the builder pickers), and an option with no label
+reads "Option N" in the Armory, never "Standard".
 
 **Not in the JSON-LD.** A maker link with a hand-typed MSRP is not an offer
 we can stand behind in rich results; `product-page.mjs` filters maker rows
@@ -1772,7 +1801,8 @@ Registered today:
 | `scripts/go-redirect.test.mjs` | `go.js` leaking `s`/`loc` into the outbound retailer URL, storing an unwhitelisted `loc`, not truncating `s` at 128, breaking the redirect over a refused insert, logging a `x-go-no-log` request, or losing the PGRST204 ladder (full → bot → legacy, descending only on PGRST204) — runs the edge function under Node with a stubbed Deno and fetch |
 | `scripts/fit-sections.test.mjs` | a product page's barrel/slide fit section listing a threaded barrel on a slide whose maker says no (or the reverse), an unapproved or discontinued part, a locked barrel without its heading and warning ("Only these slides", or "Only for specific <brand> slides" when none is listed or the fit read fails), a stale "From" price, or a heading over nothing — runs `product-page.mjs` against a stubbed fetch and pins both the one query it sends and the HTML |
 | `scripts/frame-fit.test.mjs` | the catalog telling a P365 FUSE owner that the FUSE's own factory grip "may not fit", or hiding it from the grip filter; a grip whose maker is silent on the FUSE reading ✗ (it is unjudged, in words) or ✓ (it is not a confirmed fit); an XMacro owner being offered a FUSE-size grip — pins the nine cells (FUSE, FUSE Comp, XMacro × the OEM module, Armory Craft, ECM R11 Fuse) and the silent-maker case |
-| `scripts/option-price.test.mjs` | a part's headline price drifting from the selected option — a maker-only buy box showing another option's MSRP (the AXG FUSE read "MSRP $519.99", Black / Black, with FDE / Gold selected), "From $<lowest>" missing when nothing is selected, a number where the selected option has none, or a retailer-offer buy box changing with the selection; a catalog, Armory, builder-picker or profile Favorites card printing the default option's MSRP instead of "From $<lowest>", a "From" where every option costs the same, a catalog retailer card or panel whose MSRP number is not labelled "MSRP" (or a non-MSRP fallback that is), or the Armory's picked card or the builder's selected row showing another option's number; also any page or function still saying "Price N/A" / "Price n/a" instead of "Check price" — runs `js/option-price.js` and `js/affiliate.js` against the AXG FUSE's real prices |
+| `scripts/option-price.test.mjs` | a part's headline price drifting from the selected option — a maker-only buy box showing another option's MSRP (the AXG FUSE read "MSRP $519.99", Black / Black, with FDE / Gold selected), "From $<lowest>" missing when nothing is selected, a number where the selected option has none, or a retailer buy box not following the picked option (its own listing's price and Buy; with no listing its MSRP and the maker link, no partner wording; never another option's price or link; nothing selected, the product range as before); a catalog, Armory, builder-picker or profile Favorites card printing the default option's MSRP instead of "From $<lowest>", a "From" where every option costs the same, a catalog retailer card or panel whose MSRP number is not labelled "MSRP" (or a non-MSRP fallback that is), or the Armory's picked card or the builder's selected row showing another option's number; also any page or function still saying "Price N/A" / "Price n/a" instead of "Check price" — runs `js/option-price.js` and `js/affiliate.js` against the AXG FUSE's real prices |
+| `scripts/build-buy-row.test.mjs` | the build page's buy row not following the build's saved option — a sibling option's price, range or listing quoted or linked for it ("from $X at OpticsPlanet" beside its MSRP, Buy to another option), a stale own listing shown as MSRP or a number instead of "Check price", a listing-less option not going to the maker link (`/go/part/<id>`, not sponsored) with its MSRP, any partner/retailer wording on it, the "See all N colors" list lost, or a part saved with no option losing the product range — runs the page's own `renderAffiliateRow` and helpers over a stub catalog |
 | `scripts/discontinued.test.mjs` | a discontinued part hidden or sold — its page showing a price, a buy row or a JSON-LD offer, missing its "Discontinued" badge, offering a successor the database does not name or one that is discontinued or unapproved, suggesting an unapproved or discontinued "similar" part, or reading `replaced_by_id` for a live part; a builder picker, the review queue, the catalog or the Armory filtering discontinued parts out of its read again, the catalog's or the Armory's "Show discontinued" toggle starting on, a guide or build no longer marking one; the sitemap or `/parts` dropping discontinued pages, or listing an address that 301s; `PART_REDIRECTS` or `js/part-redirects.js` drifting from the `/parts/` 301s in `netlify.toml`, or a catalog surface offering a row that 301s — runs `product-page.mjs` against a stubbed catalog and reads the pages' sources |
 | `scripts/guide-url.test.mjs` | `js/guide-url.js` and `_guide-url.mjs` drifting apart — a Share button or card link naming a different `/gg/` URL from the canonical the page declares — or the guide slug rule drifting from `buildSlug()` |
 | `scripts/guide-share.test.mjs` | a `/gg/` page answering 404 when PostgREST failed (503 + Retry-After after one retry, for a failed guides, gun_guides or parts read), answering anything but 404 for zero rows from both tables or for a path with no uuid, serving a Gunforma draft or a taken-down community guide (the published/removed filters must be SENT), a canonical not built from the title, a community guide without noindex or a published one with it, the share card not carrying the count and today's total, a buy row off `/go/`, a stale price stated, a sibling option's listing standing in for the saved one, a discontinued or typed part sold, or an unnamed embed off `gun_guides`; also og:image not naming the collage at its declared 1200x630 image/png — runs `guide-share.mjs` against a stubbed fetch; an Armory build's page saying "community" anywhere, or not "Armory build by @<username>" with its crumb to the Armory |

@@ -1540,61 +1540,56 @@ function renderAffiliateRow(part, vr) {
     '</div>';
   }
 
-  // ── THE THREE TIERS ───────────────────────────────────────────────────
-  // In order, per spec. The load-bearing change from the previous version is
-  // tier 1: a listing on the CHOSEN variant, priced and linked. Before this,
-  // a build page quoted a product-wide range — "From $157.49 up to $164.49"
-  // on a Streamlight TLR-7 X — and the reader could not tell which of the two
-  // was on the gun. 424 of 649 live variants have a fresh feed-verified price
-  // of their own, so for most parts the exact number is simply available.
+  // ── THE SAVED OPTION'S BUY ROW (Alex, 2026-12-15) ─────────────────────
+  // The box follows the option this build runs and never quotes or links
+  // another one — the rule the catalog panel's picked option follows
+  // (js/affiliate.js, selectedHeroHtml):
+  //   1. the option has its own listing(s): Buy goes to the first (the list
+  //      is sorted cheapest-fresh first) with that listing's price — "Check
+  //      price" when it is stale — and its stock;
+  //   2. it has none: Buy goes to the part's own store (/go/part/<id>) with
+  //      the option's MSRP, and no line explaining why;
+  //   3. no maker link either: the option's MSRP alone.
+  // Before this a listing-less option showed its MSRP beside another
+  // option's "from $X at OpticsPlanet" and sent Buy to that option's
+  // listing (the Icarus A.C.E. XL EVO: FDE at MSRP, Buy to the Black one).
   //
-  // "Fresh" is isStalePrice()'s rule, not just a date: a link no feed has
-  // ever matched (op_last_matched_by null) is never treated as priced, or a
-  // hand-typed last_checked would pass as verification.
-  var mine = listingsForVariant(part.refId, vr && vr.id);
-  var minePriced = mine.filter(function(l){ return l.price != null && !l.stale; });
-  var tier1 = minePriced.length ? minePriced[0] : null;
-
-  var hero  = tier1 || aff.hero;   // the row the button goes to
-  var priceHtml, msrpNote = '';
-
-  if (tier1) {
-    // TIER 1 — this variant's own live listing. Price and destination are
-    // the same row, which is the invariant the whole sort order exists for.
-    priceHtml = '<span class="part-affiliate-price">$'+tier1.price.toFixed(2)+'</span>';
-  } else if (vr && vr.msrp != null) {
-    // TIER 2 — no listing on this variant. MSRP, always LABELLED, with the
-    // product's own live price beside it so the reader has something real to
-    // compare against. Never an unlabelled number where a buy price belongs:
-    // Icarus A.C.E. XL EVO in FDE is $415 MSRP with no listing, while the
-    // Black one sells at $379.99 — quoting either alone is misleading.
-    priceHtml = '<span class="part-affiliate-price">$'+vr.msrp.toFixed(2)+'</span>'+
-                '<span class="part-affiliate-msrp-tag">MSRP</span>';
-    if (aff.minPrice != null) {
-      msrpNote = '<span class="part-affiliate-range">from $'+aff.minPrice.toFixed(2)+
-                 (hero.partnerName ? ' at '+escH(hero.partnerName) : '')+'</span>';
+  // A part saved with NO option (older builds, a guide part with none) has
+  // nothing selected: the product row, "From $X up to $Y", as before.
+  var hero, priceHtml, stockHtml = '', mainBtn;
+  if (vr && vr.id) {
+    var mine = listingsForVariant(part.refId, vr.id);
+    if (mine.length) {
+      hero = mine[0];
+      priceHtml = '<span class="part-affiliate-price">'+
+        ((hero.price != null && !hero.stale) ? '$'+hero.price.toFixed(2) : window.CHECK_PRICE)+'</span>';
+      stockHtml = hero.in_stock === true ? '<span class="part-affiliate-stock in">In stock</span>'
+        : hero.in_stock === false ? '<span class="part-affiliate-stock out">Out of stock</span>' : '';
+    } else {
+      var own = window.optionHeadline(
+        (VARIANTS_BY_PRODUCT_ID[part.refId] || []).map(function(v){ return { id: v.id, msrp: v.msrp }; }),
+        vr.id);
+      var ownMsrp = own.kind === 'option' ? own : (vr.msrp != null ? { kind: 'option', text: '$'+Number(vr.msrp).toFixed(2) } : null);
+      var mBtn = makerBtnHtml(part.refId, 'part-affiliate-btn');
+      var mPrice = ownMsrp
+        ? '<span class="part-affiliate-price">'+ownMsrp.text+'</span><span class="part-affiliate-msrp-tag">MSRP</span>'
+        : (mBtn ? '<span class="part-affiliate-price">'+window.CHECK_PRICE+'</span>' : '');
+      if (!mPrice && !mBtn) return '';
+      return '<div class="part-affiliate">'+
+          '<div class="part-affiliate-info">'+mPrice+'</div>'+
+          mBtn+
+        '</div>' + otherOptionsHtml(part, vr);
     }
-  } else if (aff.minPrice != null) {
-    // TIER 3 — no variant listing, no MSRP. The product's live price, with
-    // "from" wording, because it is explicitly not this variant's price.
-    priceHtml = '<span class="part-affiliate-price">From $'+aff.minPrice.toFixed(2)+'</span>'+
-                (aff.maxPrice !== aff.minPrice
-                  ? '<span class="part-affiliate-range">up to $'+aff.maxPrice.toFixed(2)+'</span>'
-                  : '');
   } else {
-    priceHtml = '<span class="part-affiliate-price">Check price</span>';
-  }
-
-  // Stock follows the row the button goes to when that row is this variant's;
-  // otherwise it stays a product-level statement, as before.
-  var stockHtml;
-  if (tier1) {
-    stockHtml = tier1.in_stock === true
-      ? '<span class="part-affiliate-stock in">In stock</span>'
-      : tier1.in_stock === false
-        ? '<span class="part-affiliate-stock out">Out of stock</span>'
-        : '';
-  } else {
+    hero = aff.hero;
+    if (aff.minPrice != null) {
+      priceHtml = '<span class="part-affiliate-price">From $'+aff.minPrice.toFixed(2)+'</span>'+
+                  (aff.maxPrice !== aff.minPrice
+                    ? '<span class="part-affiliate-range">up to $'+aff.maxPrice.toFixed(2)+'</span>'
+                    : '');
+    } else {
+      priceHtml = '<span class="part-affiliate-price">Check price</span>';
+    }
     stockHtml = aff.anyInStock
       ? '<span class="part-affiliate-stock in">In stock</span>'
       : (aff.listings.every(function(l){ return l.in_stock === false; })
@@ -1609,9 +1604,15 @@ function renderAffiliateRow(part, vr) {
   var btnLabel = hero.partnerName ? 'Buy at '+escH(hero.partnerName)+' ↗' : 'View listing ↗';
 
   var mainRow = '<div class="part-affiliate">'+
-      '<div class="part-affiliate-info">'+priceHtml+msrpNote+partnerHtml+'</div>'+
+      '<div class="part-affiliate-info">'+priceHtml+partnerHtml+'</div>'+
       '<a class="part-affiliate-btn" href="'+escH(hero.goUrl)+'" target="_blank" rel="noopener sponsored nofollow">'+btnLabel+'</a>'+
     '</div>';
+  return mainRow + otherOptionsHtml(part, vr);
+}
+
+// "See all N colors" under a part's buy row — every live option of the
+// product, each with ITS OWN price and button.
+function otherOptionsHtml(part, vr) {
 
   // ── "See other options" — every live color, not only the buyable ones ──
   // Same rows, same swatch and same label as the picker's color step: one
@@ -1637,7 +1638,7 @@ function renderAffiliateRow(part, vr) {
   // Nothing to open when there is only one color. 81 of 231 products are in
   // that state and a one-row "see other options" panel is a control that
   // opens to say nothing.
-  if (allVariants.length < 2) return mainRow;
+  if (allVariants.length < 2) return '';
 
   var optionsLabel = 'See all ' + allVariants.length + ' colors';
   var headerRow =
@@ -1698,8 +1699,7 @@ function renderAffiliateRow(part, vr) {
       '</div>';
   }).join('');
 
-  return mainRow +
-    '<details class="part-affiliate-options">'+
+  return '<details class="part-affiliate-options">'+
       '<summary class="part-affiliate-options-summary">'+optionsLabel+'</summary>'+
       '<div class="part-affiliate-variant-list">'+headerRow+variantRows+'</div>'+
     '</details>';

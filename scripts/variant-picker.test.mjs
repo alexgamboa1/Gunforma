@@ -81,7 +81,10 @@ test('the step renders one row per color, each with its own label and add call',
   for (const id of ['b', 'g', 'f']) {
     assert.ok(html.includes(`pickVariant('barrels','p2','${id}')`), 'no pickVariant for ' + id);
   }
-  assert.ok(html.includes('Standard'), 'default row is not marked');
+  // No "Standard" badge on the default row: it said nothing and read as a
+  // product tier (Alex, 2026-12-15). is_default still orders the rows.
+  assert.ok(!html.includes('Standard'), 'default row still carries a "Standard" badge');
+  assert.ok(!html.includes('variant-row-std'), 'the badge class is back');
   assert.ok(!/undefined|\[object Object\]|NaN/.test(html), 'placeholder leaked into the step');
 });
 

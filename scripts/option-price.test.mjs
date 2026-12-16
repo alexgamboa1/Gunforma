@@ -94,6 +94,9 @@ const SAME = 'same-price';
 const RETAIL = 'retail-product';
 const RETAIL_PRODUCT = { category: 'optic', url: 'https://maker.example/optic', is_discontinued: false,
   manufacturers: { name: 'Maker', website_url: 'https://maker.example' } };
+const NOURL = 'no-url-product';
+const NOURL_PRODUCT = { category: 'optic', url: null, is_discontinued: false,
+  manufacturers: { name: 'Maker', website_url: 'https://maker.example' } };
 const link = (id, price, partner) => ({ id, url: 'https://shop/' + id, affiliate_url: null, street_price: price,
   in_stock: true, last_checked: today, op_last_matched_by: 'stored_op_mpn', partners: { name: partner } });
 const ROWS = [
@@ -107,12 +110,24 @@ const ROWS = [
     affiliate_links: [link('l-a', 349.99, 'OpticsPlanet (Awin)'), link('l-b', 359.99, 'Brownells')] },
   { id: 'r-fde', product_id: RETAIL, variant_label: null, color: 'FDE', finish: null, is_default: false,
     primary_image_url: null, msrp: 419.99, products: RETAIL_PRODUCT, affiliate_links: [link('l-c', 379.99, 'OpticsPlanet (Awin)')] },
+  // An option with no listing of its own, beside siblings that have one.
+  { id: 'r-odg', product_id: RETAIL, variant_label: null, color: 'ODG', finish: null, is_default: false,
+    primary_image_url: null, msrp: 429.99, products: RETAIL_PRODUCT, affiliate_links: [] },
+  // An option whose only listing no feed has confirmed (stale).
+  { id: 'r-gray', product_id: RETAIL, variant_label: null, color: 'Gray', finish: null, is_default: false,
+    primary_image_url: null, msrp: 409.99, products: RETAIL_PRODUCT,
+    affiliate_links: [{ ...link('l-d', 299.99, 'Brownells'), op_last_matched_by: null }] },
+  // A product with no maker url: a listing-less option has no button at all.
+  { id: 'n-black', product_id: NOURL, variant_label: null, color: 'Black', finish: null, is_default: true,
+    primary_image_url: null, msrp: 199, products: NOURL_PRODUCT, affiliate_links: [link('l-e', 179.99, 'OpticsPlanet (Awin)')] },
+  { id: 'n-fde', product_id: NOURL, variant_label: null, color: 'FDE', finish: null, is_default: false,
+    primary_image_url: null, msrp: 219, products: NOURL_PRODUCT, affiliate_links: [] },
 ];
 const sb = { from() {
   const q = { select: () => q, is: () => q, in: () => Promise.resolve({ data: ROWS, error: null }) };
   return q;
 } };
-await win.affiliate.loadFor(sb, [AXG, SAME, RETAIL]);
+await win.affiliate.loadFor(sb, [AXG, SAME, RETAIL, NOURL]);
 const headline = (block) => (block.match(/<div class="part-affiliate-info">([\s\S]*?)<\/div>/) || [])[1] || '';
 
 test('maker-only buy box: the headline follows the selected option', () => {
@@ -130,14 +145,64 @@ test('maker-only buy box: the headline follows the selected option', () => {
   assert.doesNotMatch(same, /From/);
 });
 
-test('retailer-offer buy box: unchanged, whatever is selected', () => {
+// The buy box follows the PICKED option (Alex, 2026-12-15) — it used to keep
+// the product's range and its cheapest listing whatever was selected, so
+// picking Gold MRS on a 507C X3 still sent Buy to the Red one.
+const mainRow = (block) => block.split('<details')[0];
+const buyHref = (block) => (mainRow(block).match(/class="part-affiliate-btn" href="([^"]*)"/) || [])[1] || null;
+
+test('retailer buy box, nothing selected: the product range and its cheapest listing, as before', () => {
   const plain = win.affiliate.renderBlock(RETAIL);
-  assert.equal(win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-fde' }), plain);
-  assert.equal(win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-black' }), plain);
+  assert.equal(win.affiliate.renderBlock(RETAIL, {}), plain);
   assert.equal(headline(plain),
     '<span class="part-affiliate-price">From $349.99</span><span class="part-affiliate-range">up to $379.99</span>' +
     '<span class="part-affiliate-partner">at <strong>OpticsPlanet</strong><span class="part-affiliate-stock in">In stock</span></span>',
-    'the retailer headline is the fresh-price range, as before');
+    'the retailer headline is the fresh-price range');
+  assert.equal(buyHref(plain), '/go/l-a');
+});
+
+test('picked option WITH its own listing: that listing\'s price, stock and Buy', () => {
+  const fde = win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-fde', selectedMsrp: 419.99 });
+  assert.equal(headline(fde),
+    '<span class="part-affiliate-price">$379.99</span>' +
+    '<span class="part-affiliate-partner">at <strong>OpticsPlanet</strong><span class="part-affiliate-stock in">In stock</span></span>');
+  assert.equal(buyHref(fde), '/go/l-c', 'Buy goes to FDE\'s own listing');
+  assert.doesNotMatch(mainRow(fde), /349\.99|From/, 'never another option\'s price, never the range');
+  // Two listings on one option: the cheapest fresh one.
+  const black = win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-black', selectedMsrp: 399.99 });
+  assert.match(headline(black), /\$349\.99/);
+  assert.equal(buyHref(black), '/go/l-a');
+  // A stale listing of its own: "Check price", still its own link — never MSRP.
+  const gray = win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-gray', selectedMsrp: 409.99 });
+  assert.match(headline(gray), /Check price/);
+  assert.doesNotMatch(mainRow(gray), /\$/, 'no number on a stale listing');
+  assert.equal(buyHref(gray), '/go/l-d');
+  // The options list still lists every option.
+  assert.match(fde, /See all 5 options/);
+});
+
+test('picked option WITHOUT a listing: its MSRP and the maker\'s link — no explanation, no sibling', () => {
+  const odg = win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-odg', selectedMsrp: 429.99 });
+  assert.equal(headline(odg), '<span class="part-affiliate-price">MSRP $429.99</span>');
+  assert.equal(buyHref(odg), '/go/part/' + RETAIL, 'Buy goes to the part\'s own store');
+  assert.match(mainRow(odg), /rel="noopener nofollow"/, 'a maker link is not sponsored');
+  assert.doesNotMatch(mainRow(odg), /349\.99|379\.99|\/go\/l-|partner|retailer/i,
+    'no other option\'s price or link, and no partner wording');
+  assert.match(odg, /See all 5 options/, 'the list of every option stays');
+  // No maker url: the MSRP alone, no button — still never a sibling.
+  const fde = win.affiliate.renderBlock(NOURL, { selectedVariantId: 'n-fde', selectedMsrp: 219 });
+  assert.equal(headline(fde), '<span class="part-affiliate-price">MSRP $219.00</span>');
+  assert.equal(buyHref(fde), null);
+  assert.doesNotMatch(mainRow(fde), /179\.99|\/go\//);
+  const gone = win.affiliate.renderBlock(NOURL, { selectedVariantId: 'n-retired' });
+  assert.match(headline(gone), /Check price/, 'an option that is gone states no number');
+  assert.equal(buyHref(gone), null);
+});
+
+test('a scoped block (Gun Guides) is untouched by the picked-option row', () => {
+  const g = win.affiliate.renderBlock(RETAIL, { selectedVariantId: 'r-fde', scopeToVariant: true });
+  assert.match(headline(g), /\$379\.99/);
+  assert.doesNotMatch(g, /See all/);
 });
 
 // ── wiring on the pages that render it ─────────────────────────────────────
@@ -145,7 +210,7 @@ test('the catalog panel opens with nothing selected and passes the selection to 
   const src = read('gunforma-parts-catalog.html');
   assert.match(src, /var DETAIL_STATE = \{ productId: null, activeVariantIdx: null \};/);
   assert.match(src, /DETAIL_STATE\.activeVariantIdx = null;\s*renderDetail\(p\);/, 'openDetail resets to nothing selected');
-  assert.match(src, /affiliate\.renderBlock\(p\.id, \{ selectedVariantId: activeV \? activeV\.id : undefined \}\)/);
+  assert.match(src, /affiliate\.renderBlock\(p\.id, \{\s*selectedVariantId: activeV \? activeV\.id : undefined,\s*selectedMsrp: activeV \? activeV\.msrp : undefined,\s*\}\)/);
   assert.match(src, /window\.optionHeadline\(variants\.map/, 'the panel price uses the shared rule');
 });
 

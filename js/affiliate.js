@@ -287,11 +287,10 @@
   // and the in-stock badge, since the partner name is already in the CTA
   // label and stock lives in the detail view. Keeps price + Buy button.
   //
-  // opts.selectedVariantId: the option the page has selected, or absent for
-  // none. Only a MAKER-ONLY product reads it — its headline is an option's
-  // MSRP, so it follows the selection by js/option-price.js's rule. A
-  // product with any partner listing keeps its retailer headline whatever
-  // is selected.
+  // opts.selectedVariantId: read here only by a MAKER-ONLY product, whose
+  // headline is an option's MSRP (js/option-price.js's rule). A product
+  // with a partner listing and an option picked never reaches this
+  // function from renderBlock — selectedHeroHtml() draws that row.
   function heroRowHtml(aff, opts) {
     opts = opts || {};
     var hero = aff.hero;
@@ -339,6 +338,43 @@
       '</div>';
   }
 
+  // The hero row for a PICKED option (Alex, 2026-12-15): the box follows
+  // the option the reader chose, and never quotes or links another one.
+  //   1. the option has its own listing(s): Buy goes to the first — the
+  //      list is already sorted, so that is the cheapest fresh one — with
+  //      that listing's price ("Check price" when it is stale) and stock;
+  //   2. it has none: Buy goes to the part's own store (/go/part/<id>, the
+  //      maker row loadFor made for it) with the option's MSRP, and no line
+  //      explaining why — a reader does not care who pays us;
+  //   3. no maker link either: the option's MSRP alone, no button.
+  // Nothing selected never reaches here: the product row is unchanged.
+  function selectedHeroHtml(aff, variantId, msrp) {
+    var own = aff.listings.filter(function (l) { return l.variantId === variantId; });
+    var listed = own.filter(function (l) { return !l.maker; });
+    if (listed.length) {
+      var hero = listed[0];
+      var priceHtml = '<span class="part-affiliate-price">' +
+        ((hero.price != null && !hero.stale) ? '$' + hero.price.toFixed(2) : esc(global.CHECK_PRICE)) + '</span>';
+      var stockHtml = hero.in_stock === true ? '<span class="part-affiliate-stock in">In stock</span>'
+        : hero.in_stock === false ? '<span class="part-affiliate-stock out">Out of stock</span>' : '';
+      var partnerHtml = hero.partnerName
+        ? '<span class="part-affiliate-partner">at <strong>' + esc(hero.partnerName) + '</strong>' + stockHtml + '</span>'
+        : (stockHtml ? '<span class="part-affiliate-partner">' + stockHtml + '</span>' : '');
+      return '<div class="part-affiliate">' +
+          '<div class="part-affiliate-info">' + priceHtml + partnerHtml + '</div>' +
+          buyButtonHtml(hero, 'part-affiliate-btn', true) +
+        '</div>';
+    }
+    var maker = own.filter(function (l) { return l.maker; })[0] || null;
+    var m = maker && maker.msrp != null ? maker.msrp : (msrp != null ? Number(msrp) : null);
+    var mPrice = '<span class="part-affiliate-price">' +
+      (m != null ? 'MSRP ' + global.optionHeadline([{ id: variantId, msrp: m }], variantId).text : esc(global.CHECK_PRICE)) + '</span>';
+    return '<div class="part-affiliate">' +
+        '<div class="part-affiliate-info">' + mPrice + '</div>' +
+        (maker ? buyButtonHtml(maker, 'part-affiliate-btn', true) : '') +
+      '</div>';
+  }
+
   // The one place a buy anchor is emitted. A partner row is sponsored and
   // goes through /go/<link>; a maker row is NOT sponsored and goes through
   // /go/part/<product>. `full` chooses "Buy at OpticsPlanet" over the short
@@ -366,7 +402,9 @@
     return heroRowHtml(aff, { compact: true }) + hint;
   }
 
-  // opts.selectedVariantId — see heroRowHtml.
+  // opts.selectedVariantId — the option the page has selected (see
+  //   selectedHeroHtml); opts.selectedMsrp — its MSRP, for an option with no
+  //   row at all (no listing and no maker link).
   // opts.scopeToVariant: render the SAVED option's own listings (getFor)
   //   rather than the product aggregate — Gun Guides' rule.
   // opts.disclosure === false: suppress the per-block disclosure, for a page
@@ -375,7 +413,13 @@
     opts = opts || {};
     var aff = opts.scopeToVariant ? getFor(productId, opts.selectedVariantId) : get(productId);
     if (!aff || !aff.hero) return '';
-    var main = heroRowHtml(aff, { selectedVariantId: opts.selectedVariantId });
+    // A picked option on a product with a partner listing follows the
+    // option (selectedHeroHtml). A maker-only product already does, through
+    // optionHeadline in heroRowHtml, and a scoped block (Gun Guides) is the
+    // option's own aggregate already.
+    var main = (opts.selectedVariantId && !opts.scopeToVariant && aff.partnerCount)
+      ? selectedHeroHtml(aff, opts.selectedVariantId, opts.selectedMsrp)
+      : heroRowHtml(aff, { selectedVariantId: opts.selectedVariantId });
     var multi = aff.listings.length > 1;
     // Says what is true of the buttons in this block: partner-only,
     // maker-only, or both. Never absent here — a block exists only when
