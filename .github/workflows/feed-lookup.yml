@@ -1,0 +1,51 @@
+name: Feed lookup
+
+# Searches the Awin product feed (the same combined feed the nightly price
+# sync reads: OpticsPlanet + Olight) for MPNs, SKUs, barcodes or words, and
+# prints every matching row — name, mpn, gtin, price, stock, merchant link.
+#
+# For finding a retailer listing for an option we have not linked. It
+# READS ONLY: no database access, no secret beyond the feed URL, nothing
+# saved as an artifact, nothing written anywhere. Adding a link is the
+# add-part skill's job, with its dry run.
+#
+# The feed URL carries the Awin API key in its path. The script never
+# prints it; it reports only which filter segments the URL has, because a
+# Create-a-Feed URL limited to some categories or brands makes "not in the
+# feed" mean less than "not sold".
+
+on:
+  workflow_dispatch:
+    inputs:
+      terms:
+        description: 'Comma-separated MPNs, SKUs, barcodes or keywords'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: scripts/package-lock.json
+
+      - name: Install dependencies
+        working-directory: scripts
+        run: npm ci
+
+      - name: Search the feed
+        working-directory: scripts
+        env:
+          AWIN_FEED_URL_V2: ${{ secrets.AWIN_FEED_URL_V2 }}
+          # Passed through env, never interpolated into the shell line.
+          TERMS: ${{ inputs.terms }}
+        run: node feed-lookup.mjs

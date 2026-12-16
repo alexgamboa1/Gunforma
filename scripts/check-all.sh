@@ -145,6 +145,7 @@ check "optic cuts: slide + optic pages" scripts/optic-cuts.test.mjs
 check "saved parts show the live variant" scripts/live-variant.test.mjs
 check "P320 fit rules"             scripts/armory-fit-p320.test.mjs
 check "P320 Armory pages"           scripts/armory-p320.test.mjs
+check "feed lookup: matching, no URL leak" scripts/feed-lookup.test.mjs
 
 # ── files that look like checks but deliberately are not build checks ──────
 # Each needs a reason. Anything discovered below that is in neither this list
