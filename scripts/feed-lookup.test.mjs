@@ -25,6 +25,15 @@ test('identifiers match with punctuation ignored, either way round', () => {
   assert.equal(matchReason(row, 'hs507c x3'), 'mpn');
   assert.equal(matchReason(row, '12345678'), 'merchant_product_id');
   assert.equal(matchReason(row, '810047074571'), 'ean');
+  assert.equal(matchReason(row, '00810047074571'), 'ean');
+});
+
+test('a barcode matches whole, never a digit run inside one', () => {
+  // the first live run: "200988" was found inside four unrelated GTINs
+  assert.equal(matchReason({ product_name: 'Wheeler Trigger Pull Scale', ean: '00661120098881' }, '200988'), null);
+  assert.equal(matchReason({ product_name: 'x', ean: '0810047074571 78' }, '81004707457'), null);
+  // a part number still matches as a substring
+  assert.equal(matchReason({ product_name: 'x', mpn: 'MAG-365-9-12-COY-12RD' }, 'MAG-365-9-12-COY'), 'mpn');
 });
 
 test('names: as typed, or every word of a multi-word term', () => {

@@ -12,9 +12,11 @@
 //   TERMS              comma-separated terms.
 //
 // A term matches a row when, case-insensitively:
-//   - an identifier (mpn, model_number, merchant_product_id, ean, upc,
-//     product_GTIN) contains it, compared with every non-alphanumeric
-//     character removed (OP respells Holosun MPNs without hyphens); or
+//   - a part number (mpn, model_number, merchant_product_id) contains it,
+//     compared with every non-alphanumeric character removed (OP respells
+//     Holosun MPNs without hyphens); or
+//   - it IS a barcode (ean, upc, product_GTIN), whole, leading zeros and
+//     Olight's trailing suffix ignored — never a piece of one; or
 //   - the product name contains it as typed; or
 //   - for a term of several words, the product name contains every word.
 // Each hit says which rule it came from.
@@ -27,7 +29,17 @@ import { createGunzip } from 'node:zlib';
 import { Readable }     from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
-export const ID_FIELDS = ['mpn', 'model_number', 'merchant_product_id', 'ean', 'upc', 'product_GTIN'];
+// Part numbers match as a substring ("MAG-365-9-12-COY" finds
+// "MAG-365-9-12-COY-12RD"). Barcodes match only WHOLE: a digit run inside
+// someone else's barcode identifies nothing (the first live run found
+// "200988" inside four unrelated GTINs).
+export const PART_NO_FIELDS = ['mpn', 'model_number', 'merchant_product_id'];
+export const GTIN_FIELDS = ['ean', 'upc', 'product_GTIN'];
+export const ID_FIELDS = [...PART_NO_FIELDS, ...GTIN_FIELDS];
+
+// The sync's gtinNorm(): first whitespace token (Olight ships
+// "<EAN-13> <digits>"), digits only, leading zeros dropped.
+export const gtinNorm = s => (String(s ?? '').trim().split(/\s+/)[0] || '').replace(/\D/g, '').replace(/^0+/, '');
 export const MAX_HITS_PER_TERM = 40;
 
 const alnum = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -50,8 +62,14 @@ export function parseTerms(raw) {
 export function matchReason(row, term) {
   const tId = alnum(term);
   if (tId.length >= 3) {
-    for (const f of ID_FIELDS) {
+    for (const f of PART_NO_FIELDS) {
       if (row[f] && alnum(row[f]).includes(tId)) return `${f}`;
+    }
+  }
+  const tGtin = /^[\d\s-]+$/.test(String(term)) ? gtinNorm(term) : '';
+  if (tGtin.length >= 8) {
+    for (const f of GTIN_FIELDS) {
+      if (row[f] && gtinNorm(row[f]) === tGtin) return `${f}`;
     }
   }
   const name = loose(row.product_name);
