@@ -97,6 +97,8 @@ check "creator claim token from URL" scripts/creator-claim-token.test.mjs
 check "creator claim sign-up form" scripts/creator-signup-form.test.mjs
 check "sign-up page form"        scripts/signup-form.test.mjs
 check "go section tracking"        scripts/go-redirect.test.mjs
+check "go bot gate"                scripts/go-gate.test.mjs
+check "click report counts humans" scripts/click-report.test.mjs
 check "barrel/slide fit sections"  scripts/fit-sections.test.mjs
 check "fits on grids"              scripts/fits-on.test.mjs
 check "discontinued parts stay"   scripts/discontinued.test.mjs

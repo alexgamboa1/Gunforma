@@ -1660,8 +1660,47 @@ written by `go.js`; null on every untracked click) — report them from
 `link_clicks_real` only, like everything else here. **Reporting also
 excludes rows where `source = 'renderer-check'`**: that page is the
 renderer's fixture, served on previews only and a 404 on production, so
-its rows are test traffic by definition. No report script exists yet to
-encode that filter — the rule lives here until one does.
+its rows are test traffic by definition. `scripts/click-report.mjs` is the
+report (human clicks first, then where every other row went, per partner,
+and the top five user agents not counted); it encodes that filter.
+
+**Since 2026-12-16 `/go/` also STOPS bots, not just labels them.** Measured
+that day: of 5,158 rows in 30 days with `is_bot = false`, one "Chrome/152 on
+Windows" made 858 clicks on 675 links (up to 83 a minute) and one
+"Chrome/131" made 613 with no Sec-Fetch headers — every one redirected, so
+Awin counted it as ours. `classifyClick()` in `_lib/go-bot.mjs` now judges
+each request BEFORE the redirect, and a bot gets a plain 200 page with the
+retailer's **untracked** link (`affiliate_links.url`), `noindex` (meta and
+`X-Robots-Tag`), `no-store` — no Location, so the network never sees it. A
+reader is redirected exactly as before. The rules, in order, each stored as
+`link_clicks.bot_reason`: `ua-missing`, `ua-pattern`, `no-sec-fetch` (a
+Chrome ≥ 80 or Firefox ≥ 90 user agent with no Sec-Fetch-Mode — **never
+WebKit**, which sometimes omits it, and never an older browser),
+`not-navigate`, `no-user-activation` (navigate without Sec-Fetch-User on a
+non-WebKit agent), `burst-ua` (more than `BURST_PER_MINUTE` = 5 clicks in
+the trailing minute from one user agent — read from `link_clicks` with the
+service key **in parallel with the link lookup**, 700 ms timeout,
+`idx_link_clicks_ua_ts`) and `burst-ip` (the same per IP, counted in the
+edge instance's memory only: **the IP is never stored**, and the privacy
+policy's "no IP address" stays true). A count that cannot be read judges
+nothing: the gate fails **open**, to the redirect. `x-go-no-log` is never
+judged. `x-go-bot` reports the verdict on the wire. 5 came from the data:
+2,854 of 2,945 (user agent, minute) pairs held one to three clicks, 32 held
+four or five (real tab-opening shoppers among them), and the 59 above five
+were the sweeps.
+
+**`link_clicks_classified`** (`*_go_bot_gate.sql`) re-runs those rules over
+EVERY row, old ones too (`reason`, NULL = human; `human`), plus `unknown`
+for `is_bot` NULL and the old `sweep-minute` rule below, and
+**`link_clicks_real` is now its human rows** — same name, `bot_reason`
+appended. So a number from before the gate is human-only by the same
+definition as one after it, and nothing rewrites a stored row.
+`go-gate.test.mjs` holds the view's burst number to `BURST_PER_MINUTE`.
+**What it does not catch**, measured 2026-12-16: slow sweeps that send a
+real user-activated navigation — one Linux Chrome/156 made 440 clicks over
+14 days, never more than 4 a minute, no referrer. Only a longer window per
+user agent would see those, and it would also catch real readers who share
+a common user agent; that is a decision, not a default.
 
 Queried 2026-10-15: 1,047 of its rows landed on 2026-10-12 with referrer
 "/" on every one — a page that has no `/go/` links — at 20–40 a minute for
@@ -1702,7 +1741,11 @@ agents on every deploy.
 
 **`link_clicks_real`** (`security_invoker`, every grant revoked from `anon`
 and `authenticated`, `service_role` only — the same privacy as the table) is
-the rows a number can rest on, three conditions and all of them:
+the rows a number can rest on. **Since 2026-12-16 it is
+`link_clicks_classified where human`** (see above), which keeps the three
+conditions below and adds the gate's: a Chrome ≥ 80 / Firefox ≥ 90 row with
+null `sec_fetch` is out (`no-sec-fetch`), and so is a burst of more than 5
+a minute from one user agent. The 2026-10 conditions, all still applied:
 
 - `is_bot = false`, so null is out;
 - not in a minute that holds clicks on five or more different targets
@@ -1767,6 +1810,8 @@ Registered today:
 | `scripts/check-builds-switch.mjs` | the Community Builds / Build Templates switch drifting between its two copies — `gunforma-builds.html` and `build-templates.html` each carry the segmented control above their title, and the guard requires one CSS block (`/* BUILDS SWITCH */`) byte-identical in both, the markup identical apart from `aria-current`, the two links in order, `aria-current="page"` on the page's own segment exactly once, the switch inside `.page-header` above `.page-title`, and segments at least 44px tall on a phone. Plain links, not tabs: each page stays its own URL; `check-routes.mjs` asserts the served copies (builds-page.mjs serves the first) |
 | `scripts/upstream-failure.test.mjs` | a server-rendered page answering 404 or 410 when PostgREST failed rather than said zero rows — runs the four lookup functions against a fetch that rejects, times out, answers 5xx or answers 2xx with the wrong body, and requires 503 + Retry-After after one retry |
 | `scripts/go-bot.test.mjs` | the `/go/` click classifier calling a reader's browser a bot or a tool a reader — runs `_lib/go-bot.mjs` over real user agents (Chrome, Safari iOS, Firefox, Edge, Samsung Internet → reader; curl, python-requests, Googlebot, Screaming Frog, HeadlessChrome, facebookexternalhit, none at all → bot) and holds that nothing but the user agent decides |
+| `scripts/go-gate.test.mjs` | the `/go/` bot gate letting a sweep through to the retailer or stopping a reader — runs `classifyClick()` and `go.js` under Node: each rule in its order (`ua-missing`, `ua-pattern`, `no-sec-fetch` on Chrome ≥ 80 / Firefox ≥ 90 only, `not-navigate`, `no-user-activation` not on WebKit, `burst-ua`, `burst-ip`), the 6th click in a minute gated and the 5th not, an unreadable count failing open; a real click a 302 to the tracked URL with an unchanged row; a burst (by user agent, and eight requests from one IP) a 200 page with no Location, noindex meta + header, the PLAIN retailer URL never the tracked one, and a logged row with `is_bot` true and its `bot_reason`; the burst read sent with the service key, for this user agent, the trailing minute, `limit=5`; a slow or failing read redirecting; `x-go-no-log` never judged or counted; a bot row landing without `bot_reason` (the `no-reason` rung) before the migration; and `BURST_PER_MINUTE` equal to the `link_clicks_classified` view's burst number |
+| `scripts/click-report.test.mjs` | the click report counting rows instead of people — `scripts/click-report.mjs`'s `summarize()` / `formatReport()` over fixture rows of `link_clicks_classified`: the headline is the human count, a row is human only when the view says `human = true`, `renderer-check` rows count nowhere, per-partner numbers lead with human, every non-human row is accounted for by reason, the top five non-human user agents most first |
 | `scripts/check-field-notes.mjs` | a Field Notes slug declared without a file or a file nothing declares; a fenced ```` ```registry-row ```` block left in a committed note (it renders as visible code; the row lives in `_field-notes-meta.mjs` — checked here, not in the shared lint, because the admin editor lints a pasted draft that still carries it); a date in the front matter (they live in the registry); a typed dollar figure or a retailer link in the prose — or in a directive's args or body (a best-for label, a pros/cons line, an FAQ answer, a changelog entry, a ::build body line); a directive that does not parse, an unclosed picks/rank/faq/build block, or one naming an unknown gun; a picks/rank/compare slug — or an ::unlocks, ::colors or ::build slug (baselines included) — that is not a live catalog product (against `scripts/fixtures/product-names.json`); a `+ pro` / `- con` line in a ::rank card outside the draft fixture and the grandfathered pre-rule article (Field Notes use `~` changes-from-factory and `=` stays-the-same); an ::unlocks or ::build slug in the wrong category for its role, or a ::build role _markdown.mjs's `BUILD_ROLES` and _guide-blocks.mjs's `BUILD_ROLE_META` disagree on; ::picks outside 3–7 entries or naming a part with no ::rank card on the page; a ::compare column or category `_guide-blocks.mjs` does not declare, a compare of one part, or one mixing categories; a malformed registry changelog entry; an image under `/guides/`, which the forced rewrite swallows; the heading lint — a `# ` heading in a body (the title is the page's one H1), an H2 that names nothing ("Overview", "Introduction", "Details", "Conclusion" — the table of contents lists every H2), a malformed or over-long `{toc="…"}` label; a `::rank` card after a `::fit` box in the same H2 section, or H3 sub-group (a fit box goes after the last card of its group, never between cards — `field-notes-lint.mjs`); registry `tags` that are not lowercase slugs or repeat. An H3 outside a ::rank card is a printed warning, not a failure (the TOC skips H3s). **The type check:** a front-matter `type` missing or outside `fit / trap / comparison / roundup / explainer / builds / new-part` fails; each type's required sections (one ::faq of 5–8, no question-word title, and the per-type blocks and H2s in `lintSections()`) print as warnings. **The voice lint** (`scripts/field-notes-voice.mjs`, `field-notes/VOICE.md`) over prose, headings, ::picks / ::rank labels, `~`/`=` lines, ::build names and ::faq answers — blockquotes, code and link URLs skipped — fails implied testing ("we tested", "at the range", "after N rounds"), verdicts ("best overall", "top pick", "worth it", "we recommend"…), feel words ("crisp", "feels"…), hype, a "Pros"/"Cons" heading, a label exactly "Best" or starting "Best overall", and a blockquote without an attribution linking its public build (`/b/…`); unbacked quality words, "downside"/"drawback", vague counts, negative fit language ("doesn't fit", "won't fit", "not compatible", "will not work", "refuses" — a note lists only what fits; the Armory warns about bad pairs) and a ::rank card's prose that never names its product print as warnings. Every hit names file, line, phrase and why |
 | `scripts/check-real-builders.mjs` | a real builder's handle or email in a test, fixture, page, doc or comment of this PUBLIC repo — #311 and #312 shipped a real builder's handle, first name, Instagram URL and build name as "fake" test data. The list is kept OUTSIDE the repo (`GUNFORMA_REAL_BUILDERS`, `GUNFORMA_REAL_BUILDERS_FILE`, or `~/.config/gunforma/real-builders.txt`), because the list is the data being kept out; with none present (CI, Netlify) it prints "skipped" and passes, and a list file tracked by git fails it. Whole-token, case-insensitive, `_`/`.` swapped for handles; binaries skipped (check screenshots by eye); `field-notes/` (public builds credited on purpose) and applied migrations exempt. Test data uses obviously fake people: `test_builder_a`, `builder.a@example.com` |
 | `scripts/admin-part-platforms.test.mjs` | the add-a-part page letting an admin tick two platforms for a part that is not an optic or a light (a magwell, a comp, a slide), which `create_product()` would only refuse at Check; an optic or light losing its multi-platform checkboxes; a switch from Optic to another category silently dropping a ticked platform instead of blocking until one is left; or the gate's sentence drifting from the database's "only optics and lights cross" — runs the page's own `togglePlatform`, `renderWhat` and `bodyBlocker` |
