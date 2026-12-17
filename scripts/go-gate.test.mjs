@@ -98,8 +98,12 @@ test('only Chrome ≥ 80 and Firefox ≥ 90 are expected to send Sec-Fetch', () 
 
 test('BURST_PER_MINUTE is the number the link_clicks_classified view uses', () => {
   const dir = join(ROOT, 'supabase/migrations');
-  const file = readdirSync(dir).filter((f) => f.endsWith('_go_bot_gate.sql')).sort().pop();
-  assert.ok(file, 'the go_bot_gate migration exists');
+  // The view's LIVE definition is the last migration that writes it: the
+  // gate created it, and later files (the slow-sweep rule) replace it whole.
+  const file = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+    .filter((f) => /create or replace view public\.link_clicks_classified\b/
+      .test(readFileSync(join(dir, f), 'utf8'))).pop();
+  assert.ok(file, 'a migration defines link_clicks_classified');
   const sql = readFileSync(join(dir, file), 'utf8');
   const m = /when w\.ua_last_minute > (\d+) then 'burst-ua'/.exec(sql);
   assert.ok(m, 'the view states its burst rule');
