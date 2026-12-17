@@ -1696,11 +1696,23 @@ for `is_bot` NULL and the old `sweep-minute` rule below, and
 appended. So a number from before the gate is human-only by the same
 definition as one after it, and nothing rewrites a stored row.
 `go-gate.test.mjs` holds the view's burst number to `BURST_PER_MINUTE`.
-**What it does not catch**, measured 2026-12-16: slow sweeps that send a
-real user-activated navigation — one Linux Chrome/156 made 440 clicks over
-14 days, never more than 4 a minute, no referrer. Only a longer window per
-user agent would see those, and it would also catch real readers who share
-a common user agent; that is a decision, not a default.
+**Slow sweeps are a REPORT rule, never a gate rule** (Alex, 2026-12-16:
+"don't send any real reader to the bot page for clicking a lot"). One
+Linux Chrome/156 made 440 clicks over 14 days, never more than 4 a minute,
+never with a referrer — invisible to every per-minute rule. Since
+`*_click_slow_sweep.sql` the view adds **`slow-sweep`**: a click with **no
+referrer**, from a user agent that hit **more than 10 different links**
+with no referrer that **UTC day**, counted over the rows every other rule
+already calls human (`ua_day_targets`). go.js does not apply it — nobody is
+sent to the bot page for it. A click from one of our pages always carries
+its `referrer_path` (nothing on the site strips the Referer), so it can
+never be swept. 10 from the data: (user agent, day) pairs of referrer-less
+human clicks by links hit were 1–2: 93, 3–4: 41, 5–6: 13, 7–10: 16, 11–20:
+7, 21+: 7; above 10 they spread over 5–24 hours and moved 486 rows in 30
+days, 413 of them the Linux Chrome/156. Left in on purpose: a rotation of
+Chrome/148–150 agents at 7–10 links a day. `supabase/tests/click-slow-sweep.sql`
+pins it (a page click, exactly 10 links, two days of 6, one link eleven
+times, bot rows sharing the agent — none swept).
 
 Queried 2026-10-15: 1,047 of its rows landed on 2026-10-12 with referrer
 "/" on every one — a page that has no `/go/` links — at 20–40 a minute for
@@ -1768,7 +1780,8 @@ a minute from one user agent. The 2026-10 conditions, all still applied:
   and is out.
 
 The slow sweeps are not caught by the minute rule and are not meant to be;
-the pattern is what catches a tool. Bots still get their 302 — nothing here
+the pattern is what catches a tool, and the report-only `slow-sweep`
+reason above what catches a slow one. Bots still get their 302 — nothing here
 blocks a crawler from following a link, it only stops counting it.
 
 ## Build-time guards

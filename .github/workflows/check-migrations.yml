@@ -281,6 +281,15 @@ jobs:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/signup-completions.sql
 
+      # link_clicks_classified's slow-sweep reason (reports only): a
+      # referrer-less click from a user agent that hit more than 10 different
+      # links with no referrer that day; a page click, 10 links, two days of
+      # 6, one link eleven times and bot rows sharing the agent never sweep.
+      - name: click reports sweep slow referrer-less sweeps only
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/click-slow-sweep.sql
+
       - name: Stop the local stack
         if: always()
         run: supabase stop --no-backup || true
