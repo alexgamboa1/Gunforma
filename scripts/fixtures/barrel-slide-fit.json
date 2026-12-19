@@ -1,5 +1,5 @@
 {
- "captured": "2026-11-23",
+ "captured": "2026-12-19",
  "source": "v_barrel_slide_fit?fit_status=eq.fits, slide approved and not discontinued (public key)",
  "fits": {
   "fdez-werx-p365-flush-barrel": [
@@ -84,6 +84,18 @@
   ],
   "fdez-werx-p365-xl3-v-ported-barrel": [
    "fdez-werx-xl3-p365-xl"
+  ],
+  "norsso-n320sc-3-6-c-port-barrel-p320": [
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320"
+  ],
+  "norsso-n320sc-3-6-standard-barrel-p320": [
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "shalotek-p320c-ic-sentinel-3-6-slide-p320"
+  ],
+  "norsso-n320sc-3-6-threaded-barrel-p320": [
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320"
   ],
   "norsso-n365-cport": [
    "norsso-rail-edc-cport-p365",
