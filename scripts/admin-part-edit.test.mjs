@@ -61,6 +61,11 @@ const lifted = [
   F('peKey'), F('peStrip'), F('peList'), F('peField'), F('peShown'), F('peSearchKey'), F('peSearch'), AF('peLoadSearch'), F('peResultsHtml'),
   F('renderEditSearch'), F('peFormOf'), F('peValues'), F('peChanges'), F('peSig'), F('peProblems'), AF('peLoadPart'), AF('peLoadReadonly'),
   AF('peLoadHistory'), F('peMarkNav'), F('peSecHtml'), F('peFieldHtml'), F('peLockedHtml'), F('peSpecHtml'), F('peFitsHtml'),
+  C('PE_SPEC_LOCKED'), F('peSpCol'), F('peSpMirror'), F('peSpFormOf'), F('peSpValue'), F('peSpPlatforms'), F('peSpInit'), F('peSpSpringKey'),
+  F('peSpChanges'), F('peSpDirty'), F('peSpSig'), F('peSpFieldHtml'), F('peSpRefreshBody'), F('peSpInput'), F('peSpPanelHtml'), AF('peSpRpc'),
+  AF('peSpCheck'), AF('peSpSave'), F('peSpCancel'),
+  C('BOOL_FIELDS'), C('NOT_STATED_FIELDS'), C('NUMBER_FIELDS'), C('LOOKUP_FIELDS'), C('DERIVED_FIELDS'), C('SPRING_DEFAULTS'), F('allowsNotStated'),
+  C('BARREL_TYPES'), C('COMP_STYLE_CHOICES'), C('SIGHT_CHOICES'), C('MAG_CHOICES'), F('fieldKind'), F('ruleApplies'), F('ruleLabel'), F('lengthsFor'), F('input'), F('springLabelFor'), F('syncSpringLabel'), F('springFieldHtml'), F('specFieldHtml'),
   line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), F('lkSync'), F('lkSyncWarnings'), F('lkVariantPins'), F('lkSuggest'), F('lkPinNote'), F('lkUse'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
   F('lkLinks'), F('lkLink'), F('lkVariantLive'), F('lkVariantName'), F('lkFormOf'), F('lkUrlBad'), F('lkWhyNot'), F('lkChanges'), F('lkPayload'),
   F('lkSig'), F('lkProblems'), F('lkBtn'), F('lkFormHtml'), F('lkRowHtml'), F('peRetailersHtml'), F('peRefreshLinks'), F('lkStart'), F('lkRedraw'),
@@ -110,7 +115,7 @@ const VARIANT_ROWS = [
   { product_id: 'p-2', sku: 'NRC-RMR-BLK', retired_at: null }, { product_id: 'p-2', sku: 'NRC-2', retired_at: null },
 ];
 
-function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}) {
+function page({ key = PART.slug, rpc, part = PART, history, links = LINKS, rules = [], specs = {} } = {}) {
   const calls = [], reads = [], els = {}, changed = {};
   const nav = ['gunforma-admin-queue.html', 'gunforma-admin-part.html', 'gunforma-admin-part.html?edit', 'gunforma-admin-data.html'].map((href) => {
     const cls = new Set(href === 'gunforma-admin-part.html' ? ['nav-right-link', 'here'] : ['nav-right-link']);
@@ -133,14 +138,14 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
   const table = (t) => {
     if (t === 'products') return reads.filter((r) => r.t === 'products').length === 1 && key === '' ? SEARCH_ROWS : [part];
     return ({ product_internal: { internal_notes: 'Staff only.' }, product_platforms: [{ platform_id: 'pl-365' }], product_variants: VARIANT_ROWS,
-      affiliate_links: links })[t] ?? [];
+      affiliate_links: links, ...specs })[t] ?? [];
   };
   const sb = {
     rpc: async (fn, args) => {
       calls.push({ fn, args: JSON.parse(JSON.stringify(args)) });
       if (rpc) { const r = await rpc(fn, args); if (r) return r; }
       if (fn === 'part_history') return { data: history || [{ at: '2026-12-14T09:00:00Z', kind: 'part', action: 'edit', who: 'test_admin', changes: [{ text: 'Name "A" → "B"' }] }], error: null };
-      if (fn !== 'update_product' && fn !== 'update_variant' && fn !== 'update_variant_links') throw new Error('unexpected rpc ' + fn);
+      if (fn !== 'update_product' && fn !== 'update_variant' && fn !== 'update_variant_links' && fn !== 'update_product_specs') throw new Error('unexpected rpc ' + fn);
       const changes = Object.keys(args.p_changes).map((k) => ({ field: k, text: k + ' old → new' }));
       return args.p_dry_run
         ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes, warnings: [], impact: [], approved: true, missing: [] }) } }
@@ -158,10 +163,10 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
     },
   };
   const env = {
-    S: { category: '', variants: [], saved: null, defaultUid: 0, platforms: new Set(), target: null, edit: null, vm: null, vmFlash: null },
+    S: { category: '', product: {}, specs: {}, variants: [], saved: null, defaultUid: 0, platforms: new Set(), target: null, edit: null, vm: null, vmFlash: null },
     L: { platforms: [{ id: 'pl-365', slug: 'p365', name: 'P365' }, { id: 'pl-320', slug: 'p320', name: 'P320' }],
          manufacturers: [{ id: 'm-edit', name: 'Edittest' }, { id: 'm-norsso', name: 'Norsso' }],
-         materials: [{ material_family: 'Aluminum' }, { material_family: 'Steel' }], rules: [], optic_cuts: [], products: SEARCH_ROWS,
+         materials: [{ material_family: 'Aluminum' }, { material_family: 'Steel' }], rules, footprints: [{ id: 'fp-1', slug: 'rmsc' }], port_styles: [{ port_style: 'e-port', display_name: 'E Port' }], guns: [], housing: [], lengths: [{ platform_id: 'pl-365', part_kind: 'slide', length_in: 3.1 }, { platform_id: 'pl-365', part_kind: 'slide', length_in: 3.7 }], optic_cuts: [], products: SEARCH_ROWS,
          partners: [{ id: 'pa-1', slug: 'example-shop', name: 'Example Shop' }, { id: 'pa-2', slug: 'plain-shop', name: 'Plain Shop' },
            { id: 'pa-op', slug: 'awin-optics-planet', name: 'OpticsPlanet (Awin)' }, { id: 'pa-ol', slug: 'awin-olight', name: 'Olight (Awin)' }],
          productPlatforms: [{ product_id: PART.id, platform_id: 'pl-365' }, { product_id: 'p-2', platform_id: 'pl-365' }, { product_id: 'p-3', platform_id: 'pl-365' }] },
@@ -178,6 +183,8 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
       return env.els[id] = env.els[id] || { innerHTML: '', textContent: '', id };
     }
     function axisLabel(c, k) { return k; }
+    const SUGGEST = {}, loadedSuggest = {};
+    async function loadSuggestions() { L.springRows = env.springRows || []; }
     const CATEGORY_SINGULAR = { other: 'Other Part', slide: 'Slide', optic: 'Optic' };
     async function loadTargetParam() {
       S.category = S.pe.part.category;
@@ -190,7 +197,7 @@ function page({ key = PART.slug, rpc, part = PART, history, links = LINKS } = {}
     function vmOpen() {} function vmClose() {} function vmConfirm() {} function runCheck() { env.addCheck = true; } function runSave() {} function addColour() {}
     function annotateLinks() {} function refreshRequiredMarks() {} function currentSig() { return null; } function renderVModal() {}
     ${lifted}
-    return { peSearch, peResultsHtml, renderEditMode, peRefreshHistory, initEditMode, onInput, onClick, peChanges, peProblems, peValues,
+    return { peSpChanges, peSearch, peResultsHtml, renderEditMode, peRefreshHistory, initEditMode, onInput, onClick, peChanges, peProblems, peValues,
       get LK_FIELDS() { return LK_FIELDS; }, get S() { return S; } };`);
   const api = fn(env, window, document, sb, location);
   return Object.assign(env, api);
@@ -251,7 +258,7 @@ test('?edit=<slug> opens the part prefilled in the add-a-part sections, variants
   assert.match(vh, /data-act="vm-restore" data-id="v-old"/);
   assert.match(vh, /href="gunforma-admin-part\.html\?product=edittest-p365-ledge">Add a variant to this part/);
   // read-only sections say so; the retailer row is shown; history is listed
-  assert.equal((h.match(/Read-only until Phase 2b: spec sheets and fits-with rules/g) || []).length, 2);
+  assert.equal((h.match(/Read-only until Phase 2b: fits-with rules are edited/g) || []).length, 1);
   assert.match(h, /Example Shop<\/strong> · <a href="https:\/\/shop\.example\.com\/ledge"/);
   assert.match(h, /2026-12-14 09:00 UTC<\/strong> · test_admin · Part · edit<\/div><ul><li>Name &quot;A&quot; → &quot;B&quot;/);
   // the product row is read with its updated_at; nothing is written by opening
@@ -933,3 +940,109 @@ test('Edit part names no retailer itself: the mapping is js/sync-pins.js', () =>
   assert.doesNotMatch(script, /'awin-optics-planet'|'awin-olight'|nightly price sync matches on this|feed carries no part number/, 'a retailer or its wording in the page');
 });
 
+
+// ------------------------------------------------- spec sheet (Phase 2a)
+const rule = (category, field, label, requirement = 'required', only_when_field = null, only_when_values = null, sort_order = 0) =>
+  ({ category, field, label, requirement, only_when_field, only_when_values, sort_order });
+const SLIDE_RULES = [
+  rule('slide', 'platform', 'Platform'), rule('slide', 'slide_length_in', 'Slide length'), rule('slide', 'comp_style', 'Comp style'),
+  rule('slide', 'port_style', 'Port style', 'optional'), rule('slide', 'port_count', 'Port count', 'required', 'port_style', ['e-port']),
+  rule('slide', 'threaded_barrel_ok', 'Fits threaded barrel', 'optional'), rule('slide', 'has_lci', 'Loaded chamber indicator'),
+  rule('slide', 'required_spring_weight', 'Recoil spring label'),
+].map((r, i) => Object.assign(r, { sort_order: i }));
+const SLIDE_ROW = { product_id: PART.id, category: 'slide', platform_id: 'pl-365', slide_length_in: 3.7, barrel_length_in: 3.7, comp_style: 'none',
+  port_style: null, port_count: null, threaded_barrel_ok: null, has_lci: false, required_spring_weight: 'XL spring', slide_class: 'xl', fit_tier: 'xmacro', is_comped_or_ported: false };
+const SLIDE = Object.assign({}, PART, { category: 'slide', part_type: null });
+const slidePage = (opts = {}) => opened(Object.assign({ part: SLIDE, rules: SLIDE_RULES, specs: { slide_specs: [SLIDE_ROW] }, history: [] }, opts));
+const spec = (p, k, value) => p.onInput({ target: { dataset: { spec: k }, value, closest: () => null, hasAttribute: () => false } });
+const specBody = (p) => p.els['pe-spec-body'] && p.els['pe-spec-body'].innerHTML || p.app();
+const specCalls = (p) => p.calls.filter((c) => c.fn === 'update_product_specs');
+const specSaveOn = (p) => /data-act="pe-sp-save">Save spec sheet</.test(p.panel());
+
+test('the spec sheet draws the category\'s rule fields, editable, with derived columns locked and why', async () => {
+  const p = await slidePage();
+  const h = p.app();
+  for (const f of ['platform', 'slide_length_in', 'comp_style', 'port_style', 'threaded_barrel_ok', 'has_lci', 'required_spring_weight']) {
+    assert.ok(h.includes('data-pesf="' + f + '"'), 'field missing: ' + f);
+  }
+  assert.ok(!h.includes('data-pesf="port_count"'), 'a field that does not apply was drawn');
+  assert.ok(!h.includes('data-pesf="barrel_type"'), 'another category\'s field was drawn');
+  assert.match(h, /data-spec="threaded_barrel_ok" value="not_stated" checked/);
+  assert.match(h, /data-locked="spec\.slide_class">[\s\S]*?>xl<\/div><div class="field-note">Set automatically from the platform and slide length\./);
+  assert.match(h, /data-locked="spec\.is_comped_or_ported">[\s\S]*?Computed from comp style and port style\./);
+  assert.doesNotMatch(h, /data-spec="(slide_class|fit_tier|is_comped_or_ported)"/);
+  assert.deepEqual(specCalls(p), []);
+});
+
+test('only changed spec fields are sent; Save waits for a Check of exactly the form', async () => {
+  const p = await slidePage();
+  spec(p, 'port_style', 'e-port');
+  assert.ok(specBody(p).includes('data-pesf="port_count"'), 'the conditional field did not appear');
+  spec(p, 'port_count', '1');
+  assert.match(p.panel(), /<h3>Spec sheet<\/h3>/);
+  assert.ok(!specSaveOn(p), 'Save on before a Check');
+  click(p, 'pe-sp-check'); await settle();
+  assert.deepEqual(specCalls(p)[0].args, { p_product_id: PART.id, p_changes: { port_style: 'e-port', port_count: 1 }, p_expected_updated_at: PART.updated_at, p_dry_run: true });
+  assert.ok(specSaveOn(p));
+  spec(p, 'has_lci', 'true');
+  assert.ok(!specSaveOn(p), 'Save stayed on after the form moved');
+  click(p, 'pe-sp-check'); await settle();
+  click(p, 'pe-sp-save'); await settle();
+  const saved = specCalls(p).filter((c) => !c.args.p_dry_run);
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].args.p_changes, { port_style: 'e-port', port_count: 1, has_lci: true });
+});
+
+test('a blanked required field is sent as null and the database\'s refusal is shown without its prefix', async () => {
+  const p = await slidePage({ rpc: async (fn) => fn === 'update_product_specs'
+    ? { data: null, error: { code: '23502', message: 'update_product_specs: Slide length is required on a slide spec sheet and cannot be blank.' } } : null });
+  spec(p, 'slide_length_in', '');
+  click(p, 'pe-sp-check'); await settle();
+  assert.equal(specCalls(p)[0].args.p_changes.slide_length_in, null);
+  assert.match(p.panel(), /<strong>Refused\.<\/strong> Slide length is required on a slide spec sheet and cannot be blank\./);
+  assert.ok(!specSaveOn(p));
+});
+
+test('the impact list is shown, and a pre-migration Check says so', async () => {
+  const p = await slidePage({ rpc: async (fn) => fn === 'update_product_specs'
+    ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes: [{ text: 'Slide length 3.7 → 3.1' }], impact: ['Slide and grip fit: 9 → 4 pairs with this part (−5).'], warnings: [], approved: true, missing: [] }) } } : null });
+  spec(p, 'slide_length_in', '3.1');
+  click(p, 'pe-sp-check'); await settle();
+  assert.match(p.panel(), /What this reaches<\/strong><ul><li>Slide and grip fit: 9 → 4 pairs/);
+  const q = await slidePage({ rpc: async (fn) => fn === 'update_product_specs' ? { data: null, error: { code: 'PGRST202', message: 'no function' } } : null });
+  spec(q, 'has_lci', 'true');
+  click(q, 'pe-sp-check'); await settle();
+  assert.match(q.panel(), /Not switched on yet/);
+});
+
+test('Cancel puts the saved sheet back and sends nothing', async () => {
+  const p = await slidePage();
+  spec(p, 'has_lci', 'true');
+  click(p, 'pe-sp-cancel');
+  assert.deepEqual(p.peSpChanges(), {});
+  assert.doesNotMatch(p.panel(), /<h3>Spec sheet<\/h3>/);
+  assert.match(specBody(p), /data-spec="has_lci" value="false" checked/);
+  assert.deepEqual(specCalls(p), []);
+});
+
+test('one thing at a time: a changed sheet holds the variant buttons, and a changed form holds the sheet', async () => {
+  const p = await slidePage();
+  spec(p, 'has_lci', 'true');
+  assert.equal(p.els['pe-set-product'].disabled, true);
+  click(p, 'vm-retire');
+  assert.match(p.panel(), /Save or cancel the spec sheet changes before changing a variant\./);
+  click(p, 'pe-sp-cancel');
+  assert.equal(p.els['pe-set-product'].disabled, false);
+  type(p, 'description', 'Changed.');
+  assert.equal(p.els['pe-spec-set'].disabled, true);
+});
+
+test('a History revert of a spec edit goes back through update_product_specs', async () => {
+  const entry = { id: 9, at: '2026-12-20T00:00:00Z', kind: 'part', action: 'spec_edit', who: 'test_admin',
+    changes: [{ field: 'spec.slide_length_in', label: 'Slide length', from: 3.1, to: 3.7, text: 'Slide length 3.1 → 3.7' }] };
+  const p = await slidePage({ history: [entry] });
+  p.onClick({ target: { closest: () => ({ dataset: { act: 'pe-rv', rv: '0|spec.slide_length_in' }, disabled: false }) } }); await settle();
+  assert.deepEqual(specCalls(p)[0].args.p_changes, { slide_length_in: 3.1 });
+  assert.equal(specCalls(p)[0].args.p_dry_run, true);
+  assert.equal(p.calls.filter((c) => c.fn === 'update_product').length, 0);
+});

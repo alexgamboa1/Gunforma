@@ -197,6 +197,10 @@ details.optional summary { font-size: 11px; font-weight: 700; color: #666; curso
 .btn.danger:not(.link) { background: #b03a2e; border-color: #b03a2e; color: #fff; }
 .readonly-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 16px; font-size: 13px; }
 .readonly-grid .field-label { margin-bottom: 2px; }
+.pe-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pe-set:disabled { opacity: .6; }
+.pe [data-pesf].changed .field-input, .pe [data-pesf].changed .field-select { background: #fff8e1; border-color: #b8860b; box-shadow: 0 0 0 1px #b8860b; }
+.pe [data-pesf].changed .field-label::after { content: ' · changed'; color: #8a6100; font-weight: 600; }
 .keep-default { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; margin-bottom: 12px; }
 .hits .hit-add { font-size: 11px; font-weight: 700; margin-left: 4px; }
 .hidden { display: none !important; }
@@ -673,7 +677,7 @@ async function loadSuggestions(cat) {
       }));
   }
   if (cat === 'slide') {
-    jobs.push(sb.from('slide_specs').select('platform_id,slide_length_in,required_spring_weight').then(function (res) {
+    jobs.push(sb.from('slide_specs').select('product_id,platform_id,slide_length_in,required_spring_weight').then(function (res) {
       L.springRows = res.error ? null : (res.data || []);
     }));
   }
@@ -1188,7 +1192,16 @@ const PE_LOCKED = [
 const PE_SYNC_WHY = 'Locked: the nightly price sync owns prices, stock and the last-checked date.';
 const PE_SECTIONS = [['product', 'Product'], ['notes', 'Fitment notes'], ['spec', 'Spec sheet'], ['fits', 'Fits with'],
   ['variants', 'Variants'], ['retailers', 'Retailers'], ['history', 'History']];
-const PE_PHASE2 = 'Read-only until Phase 2b: spec sheets and fits-with rules are edited in a later change.';
+const PE_PHASE2 = 'Read-only until Phase 2b: fits-with rules are edited in a later change.';
+// Spec columns this page shows and never sends. The database refuses them by
+// name too (update_product_specs).
+const PE_SPEC_LOCKED = {
+  slide: [['slide_class', 'Slide class', 'Set automatically from the platform and slide length.'],
+    ['fit_tier', 'Fit tier', 'Set automatically from the platform and slide length.'],
+    ['is_comped_or_ported', 'Comped or ported', 'Computed from comp style and port style.']],
+  barrel: [['barrel_class', 'Barrel class', 'Set automatically from the platform and barrel length.']],
+  frame: [['fit_tier', 'Fit tier', 'Set by a migration, not on the add form.']],
+};
 // Fits-with rows, read-only here: which table holds them for each category.
 const PE_FITS = {
   barrel: [{ table: 'barrel_slide_requirements', col: 'barrel_product_id', other: 'slide_product_id', label: 'Fits only these slides' }],
@@ -1347,7 +1360,10 @@ async function peLoadPart() {
 async function peLoadReadonly() {
   const p = S.pe.part, ro = S.pe.ro = { spec: null, fits: [], links: null };
   const jobs = [];
+  S.pe.sp = null;
   if (p.category !== 'other') {
+    delete loadedSuggest[p.category];   // a saved sheet changes what is suggested
+    jobs.push(loadSuggestions(p.category));
     jobs.push(sb.from(p.category + '_specs').select('*').eq('product_id', p.id).maybeSingle().then(function (r) { ro.spec = r.error ? { error: r.error.message } : (r.data || {}); }));
   }
   (PE_FITS[p.category] || []).forEach(function (d) {
@@ -1359,6 +1375,7 @@ async function peLoadReadonly() {
       .then(function (r) { ro.links = r.error ? { error: r.error.message } : (r.data || []); }));
   }
   await Promise.all(jobs);
+  peSpInit(ro.spec);
 }
 async function peLoadHistory() {
   const { data, error } = await sb.rpc('part_history', { p_product_id: S.pe.part.id });
@@ -1416,18 +1433,198 @@ function peLockedHtml() {
       '<div class="field-note">' + esc(l.why) + '</div></div>';
   }).join('') + '</div>';
 }
+// ---- spec sheet (Phase 2a, 2026-12-21) ----
+// Edited through ONE function, update_product_specs(), with its own Check and
+// Save: the same fields the add form draws (specFieldHtml, spec_field_rules),
+// with S.specs as the form. Only changed fields are sent. One thing is edited
+// at a time: while the sheet has changes, Product, Fitment notes, links and
+// reverts wait, and the other way round.
+function peSpCol(field) { return field === 'platform' ? 'platform_id' : field === 'footprint' ? 'footprint_id' : field; }
+function peSpMirror(field) { const fk = fieldKind(field); return fk.kind === 'derived' && fk.what === 'material'; }
+function peSpFormOf(row) {
+  const out = {};
+  rulesFor(S.pe.part.category).forEach(function (r) {
+    let v = row[peSpCol(r.field)];
+    if (r.field === 'platform') { const p = platformById(v); v = p ? p.slug : v; }
+    if (r.field === 'footprint') { const f = (L.footprints || []).find(function (x) { return x.id === v; }); v = f ? f.slug : v; }
+    if (v == null) v = allowsNotStated(r.field) ? 'not_stated' : '';
+    out[r.field] = String(v);
+  });
+  return out;
+}
+// The form's string as the value the database takes.
+function peSpValue(field, raw) {
+  if (blank(raw) || raw === 'not_stated') return null;
+  const fk = fieldKind(field);
+  if (fk.kind === 'bool') return raw === 'true';
+  if ((fk.kind === 'number' || (fk.kind === 'lookup' && fk.lookup.indexOf('len:') === 0)) && isFinite(Number(raw))) return Number(raw);
+  return String(raw).trim();
+}
+function peSpPlatforms() {
+  const slugs = S.pe.sp && S.specs.platform ? [S.specs.platform] : S.pe.part.platforms;
+  return new Set((L.platforms || []).filter(function (p) { return slugs.indexOf(p.slug) !== -1; }).map(function (p) { return p.id; }));
+}
+// Set up the form from the row just read. S.specs IS the form.
+function peSpInit(row) {
+  const part = S.pe.part;
+  S.pe.sp = null;
+  S.specs = {};
+  if (part.category === 'other' || !row || row.error) return;
+  const form = peSpFormOf(row);
+  S.specs = form;
+  S.product.material = part.material || '';
+  S.pe.sp = { row: row, form: form, orig: Object.assign({}, form), check: null, busy: false, note: null };
+  S.platforms = peSpPlatforms();
+  // this part's own label must not lock its own spring field
+  if (L.springRows) L.springRows = L.springRows.filter(function (r) { return r.product_id !== part.id; });
+  S.springKey = peSpSpringKey();
+}
+function peSpSpringKey() {
+  const p = chosenPlatforms()[0];
+  return (p ? p.id : '') + '|' + (blank(S.specs.slide_length_in) ? '' : Number(S.specs.slide_length_in));
+}
+function peSpChanges() {
+  const sp = S.pe.sp, out = {};
+  if (!sp) return out;
+  Object.keys(sp.form).forEach(function (f) {
+    if (peSpMirror(f)) return;
+    const now = peSpValue(f, sp.form[f]);
+    if (now !== peSpValue(f, sp.orig[f])) out[f] = now;
+  });
+  return out;
+}
+function peSpDirty() { return Object.keys(peSpChanges()).length > 0; }
+function peSpSig() { return JSON.stringify({ at: S.pe.part.updated_at, changes: peSpChanges() }); }
+function peSpFieldHtml(r) {
+  const sp = S.pe.sp, val = S.specs[r.field] == null ? '' : S.specs[r.field];
+  const label = '<div class="field-label">' + esc(r.label) + (r.requirement === 'required' ? '<span class="req">*</span>' : '') + '</div>';
+  if (r.field === 'platform') {
+    return '<div class="field">' + label + '<select class="field-select" data-spec="platform"><option value="">Choose…</option>' +
+      (L.platforms || []).map(function (p) { return '<option value="' + esc(p.slug) + '"' + (p.slug === val ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') +
+      '</select><div class="field-note">The part\'s one platform. Changing it here moves the part.</div></div>';
+  }
+  if (peSpMirror(r.field)) {
+    return '<div class="field">' + label + input('readonly', sp.orig[r.field]) + '<div class="field-note">Follows the part\'s Material: change that under Product.</div></div>';
+  }
+  if (S.pe.part.category === 'slide' && r.field === 'required_spring_weight') {
+    const d = springLabelFor(chosenPlatforms()[0] || null, S.specs.slide_length_in, L.springRows);
+    // other slides carry one label and this one differs: it must stay editable
+    if (d.mode === 'locked' && d.value !== val) {
+      return '<div class="field">' + label + input('data-spec="required_spring_weight" autocomplete="off"', val) +
+        '<div class="field-note">The other ' + d.count + ' slide(s) of this platform and length carry "' + esc(d.value) + '". One length carries one label.</div></div>';
+    }
+  }
+  return specFieldHtml(r);
+}
 function peSpecHtml() {
-  const ro = S.pe.ro || {}, p = S.pe.part;
+  const ro = S.pe.ro || {}, p = S.pe.part, sp = S.pe.sp;
   if (p.category === 'other') return '<div class="field-note">Other Parts have no spec sheet.</div>';
   if (!ro.spec) return '<div class="field-note">Loading…</div>';
   if (ro.spec.error) return '<div class="banner warn">Could not read the spec sheet: ' + esc(ro.spec.error) + '</div>';
-  const keys = Object.keys(ro.spec).filter(function (k) { return k !== 'product_id' && !/^(id|created_at|updated_at)$/.test(k) && ro.spec[k] != null && ro.spec[k] !== ''; });
-  if (!keys.length) return '<div class="field-note">No spec sheet saved for this part.</div>';
-  const label = function (k) { const r = rulesFor(p.category).find(function (x) { return x.field === k; }); return r ? r.label : k.replace(/_/g, ' '); };
-  return '<div class="readonly-grid">' + keys.map(function (k) {
-    const v = ro.spec[k];
-    return '<div><div class="field-label">' + esc(label(k)) + '</div>' + esc(typeof v === 'boolean' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join(', ') : String(v)) + '</div>';
-  }).join('') + '</div>';
+  if (!sp) return '<div class="field-note">Loading…</div>';
+  // a field that no longer applies stays on screen while it holds a value, so it can be cleared
+  const shown = rulesFor(p.category).filter(function (r) {
+    return ruleApplies(r) || peSpValue(r.field, sp.orig[r.field]) !== null || peSpValue(r.field, sp.form[r.field]) !== null;
+  });
+  const locked = (PE_SPEC_LOCKED[p.category] || []).map(function (l) {
+    const v = ro.spec[l[0]];
+    return '<div class="pe-lock" data-locked="spec.' + l[0] + '"><div class="field-label">' + esc(l[1]) + '</div><div class="pe-lock-val">' +
+      esc(v == null ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v)) + '</div><div class="field-note">' + esc(l[2]) + '</div></div>';
+  }).join('');
+  return (Object.keys(ro.spec).length ? '' : '<div class="banner info">No spec sheet is saved for this part yet. Saving creates it.</div>') +
+    '<fieldset class="pe-set" id="pe-spec-set"><div class="grid2">' +
+      shown.map(function (r) { return '<div data-pesf="' + r.field + '">' + peSpFieldHtml(r) + '</div>'; }).join('') +
+    '</div></fieldset>' + (locked ? '<div class="pe-locked">' + locked + '</div>' : '');
+}
+function peSpRefreshBody() {
+  const el = $('pe-spec-body');
+  if (el) el.innerHTML = peSpecHtml();
+}
+function peSpInput(t) {
+  const sp = S.pe.sp, k = t.dataset.spec;
+  if (!sp) return;
+  S.specs[k] = t.value;
+  sp.note = null;
+  if (k === 'platform') S.platforms = peSpPlatforms();
+  if (S.pe.part.category === 'slide' && (k === 'platform' || k === 'slide_length_in')) {
+    // back on the saved platform and length: the saved label comes back
+    if (peSpValue('platform', S.specs.platform) === peSpValue('platform', sp.orig.platform) &&
+        peSpValue(k, S.specs.slide_length_in) !== null && Number(S.specs.slide_length_in) === Number(sp.orig.slide_length_in)) {
+      S.specs.required_spring_weight = sp.orig.required_spring_weight;
+      S.springKey = peSpSpringKey();
+    } else syncSpringLabel();
+  }
+  const redraw = k === 'platform' || k === 'slide_length_in' ||
+    rulesFor(S.pe.part.category).some(function (r) { return r.only_when_field === k; });
+  if (redraw) peSpRefreshBody();
+  peRefresh();
+}
+function peSpPanelHtml() {
+  const e = S.pe, sp = e.sp, ch = peSpChanges(), keys = Object.keys(ch), sig = peSpSig();
+  const checked = !!(sp.check && sp.check.ok && sp.check.sig === sig), stale = !!(sp.check && sp.check.sig !== sig);
+  let body = sp.note ? '<div class="outcome warning">' + esc(sp.note) + '</div>' : '';
+  if (sp.check && !stale) {
+    if (sp.check.ok) {
+      const d = sp.check.detail;
+      body += '<div class="outcome good"><strong>Check passed — dry run, nothing written.</strong> Save spec sheet writes exactly this:</div>' +
+        '<ul class="vedit-list">' + (d.changes || []).map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>' +
+        ((d.impact || []).length ? '<div class="pe-impact"><strong>What this reaches</strong><ul>' + d.impact.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') +
+        (d.warnings || []).map(function (w) { return '<div class="outcome warning"><span class="outcome-tag">Warning</span>' + esc(w) + '</div>'; }).join('') +
+        '<div class="vedit-msg">' + (d.approved ? 'The part is approved after this change.' : 'The part is not approved after this change (missing: ' + esc((d.missing || []).join(', ')) + ').') + '</div>';
+    } else {
+      body += '<div class="outcome bad"><strong>Refused.</strong> ' + esc(sp.check.msg) + '</div>' +
+        (sp.check.stale ? '<button class="btn small" data-act="pe-reload">Reload this part</button>' : '');
+    }
+  } else {
+    body += '<div class="vedit-msg">Changed, not checked yet: ' + keys.map(function (k) { return esc(ruleLabel(k)); }).join(', ') + '.' +
+      (stale ? ' The form has changed since the last Check.' : '') + '</div>';
+  }
+  return '<h3>Spec sheet</h3>' + body +
+    '<div class="vedit-buttons">' +
+      '<button class="btn" data-act="pe-sp-check"' + (sp.busy ? ' disabled' : '') + '>' + (sp.busy === 'check' ? 'Checking…' : 'Check') + '</button>' +
+      '<button class="btn primary" data-act="pe-sp-save"' + (checked && !sp.busy ? '' : ' disabled') + '>' + (sp.busy === 'save' ? 'Saving…' : 'Save spec sheet') + '</button>' +
+      '<button class="btn" data-act="pe-sp-cancel"' + (sp.busy === 'save' ? ' disabled' : '') + '>Cancel</button>' +
+    '</div>' +
+    '<div class="vedit-msg muted">' + (checked ? 'Save spec sheet writes exactly the list above.' : 'Check runs update_product_specs() as a dry run and writes nothing. Save spec sheet is enabled after a Check of exactly what is on screen.') + '</div>';
+}
+// One call, for the form and for a revert: the dry run answers P0DRY.
+async function peSpRpc(changes, dry) {
+  const { data, error } = await sb.rpc('update_product_specs', { p_product_id: S.pe.part.id, p_changes: changes, p_expected_updated_at: S.pe.part.updated_at, p_dry_run: !!dry });
+  if (dry && error && error.code === 'P0DRY') {
+    let d = null; try { d = JSON.parse(error.details); } catch (x) { d = null; }
+    return d ? { ok: true, detail: d } : { ok: false, msg: 'The dry run answered, but its result could not be read. Nothing was written.' };
+  }
+  if (error && error.code === 'PGRST202') return { ok: false, msg: 'Not switched on yet: the spec sheet migration (update_product_specs) is not applied.' };
+  if (error) return { ok: false, msg: String(error.message || '').replace(/^update_product_specs: /, ''), stale: error.code === '40001' };
+  if (dry) return { ok: false, msg: 'The dry run did not report back. Nothing was written.' };
+  return { ok: true, detail: data };
+}
+async function peSpCheck() {
+  const sp = S.pe.sp;
+  if (!sp || sp.busy || !peSpDirty()) return;
+  const sig = peSpSig();
+  sp.busy = 'check'; sp.note = null; pePanel();
+  const r = await peSpRpc(peSpChanges(), true);
+  sp.busy = false;
+  sp.check = Object.assign({ sig: sig }, r);
+  pePanel();
+}
+async function peSpSave() {
+  const sp = S.pe.sp;
+  if (!sp || sp.busy || !(sp.check && sp.check.ok && sp.check.sig === peSpSig())) return;
+  sp.busy = 'save'; pePanel();
+  const r = await peSpRpc(peSpChanges(), false);
+  sp.busy = false;
+  if (!r.ok) { sp.check = { sig: peSpSig(), ok: false, msg: 'Save refused: ' + r.msg, stale: r.stale }; pePanel(); return; }
+  S.pe.flash = (r.detail && r.detail.message) || 'Saved.';
+  await peReload();
+}
+function peSpCancel() {
+  const sp = S.pe.sp;
+  if (!sp || sp.busy === 'save') return;
+  peSpInit(sp.row);
+  peSpRefreshBody();
+  peRefresh();
 }
 function peFitsHtml() {
   const ro = S.pe.ro || {}, defs = PE_FITS[S.pe.part.category] || [];
@@ -1547,6 +1744,7 @@ function lkWhyNot() {
   if (S.edit) return 'Close the open variant Change form first.';
   if (S.vm) return 'Close the open variant dialog first.';
   if (Object.keys(peChanges()).length) return 'Save or cancel the part changes first.';
+  if (peSpDirty()) return 'Save or cancel the spec sheet changes first.';
   return null;
 }
 // Only the fields that differ (change), or every filled field (add). A
@@ -1780,8 +1978,8 @@ function peSameSubject(a, b) {
   return a.kind === 'part' || (a.variant_id != null && a.variant_id === b.variant_id);
 }
 // an entry that changed fields, which Revert can send back
-function peIsEdit(h) { return h.action === 'edit' || h.action === 'link_edit'; }
-const PE_ACTION_WORDS = { link_add: 'link added', link_edit: 'link changed', link_retire: 'link retired', link_restore: 'link restored' };
+function peIsEdit(h) { return h.action === 'edit' || h.action === 'spec_edit' || h.action === 'link_edit'; }
+const PE_ACTION_WORDS = { spec_edit: 'spec sheet changed', link_add: 'link added', link_edit: 'link changed', link_retire: 'link retired', link_restore: 'link restored' };
 // one value as JSON, for comparing: blank text is none; platforms and states compare as sets
 function peNorm(field, v) {
   if (v === '' || v === undefined) v = null;
@@ -1800,7 +1998,11 @@ function peRvText(field, v) {
 // Why this one field of history entry i cannot be reverted, or null.
 function peRevertWhy(i, c) {
   const e = S.pe, h = e.history[i];
-  if (h.kind === 'part') {
+  const specField = h.action === 'spec_edit' ? c.field.replace(/^spec\./, '') : null;
+  if (h.action === 'spec_edit') {
+    if (!e.sp) return 'The spec sheet is still loading.';
+    if (!(specField in e.sp.orig) || peSpMirror(specField)) return 'This field is not edited on this page.';
+  } else if (h.kind === 'part') {
     if (!peField(c.field)) return /^spec\./.test(c.field) ? 'Follows Material: revert the Material change instead.' : 'This field is not edited on this page.';
   } else if (h.kind === 'link') {
     if (h.link_id == null) return 'Which link this was is not recorded in History.';
@@ -1830,7 +2032,12 @@ function peRevertWhy(i, c) {
       return 'It is now ' + peRvText(c.field, now) + ', not what this edit set; it was changed outside this page.';
     }
   }
-  if (h.kind === 'part') {
+  if (h.action === 'spec_edit') {
+    const now = peSpValue(specField, e.sp.orig[specField]);
+    if (peNorm(c.field, now) !== peNorm(c.field, c.to)) {
+      return 'It is now ' + peRvText(c.field, now) + ', not what this edit set; it was changed outside this page.';
+    }
+  } else if (h.kind === 'part') {
     const now = peValues(e.orig)[c.field];
     if (peNorm(c.field, now) !== peNorm(c.field, c.to)) {
       return 'It is now ' + peRvText(c.field, now) + ', not what this edit set; it was changed outside this page.';
@@ -1851,6 +2058,7 @@ function peEntryWhy(i) {
   if (e.rv && e.rv.busy) return 'Another revert is running.';
   if (e.lk) return 'Close the open link form first.';
   if (h.kind === 'part' && Object.keys(peChanges()).length) return 'Save or cancel the changes in the form first.';
+  if (peSpDirty()) return 'Save or cancel the spec sheet changes first.';
   if (h.kind !== 'part' && S.edit) return 'Close the open Change form first.';
   return null;
 }
@@ -1903,6 +2111,11 @@ function peRvStart(i, field) {
 }
 async function peRvCall(dry) {
   const rv = S.pe.rv, h = rv.h;
+  if (h.action === 'spec_edit') {
+    const back = {};
+    Object.keys(rv.changes).forEach(function (k) { back[k.replace(/^spec\./, '')] = rv.changes[k]; });
+    return peSpRpc(back, dry);
+  }
   const call = h.kind === 'part'
     ? sb.rpc('update_product', { p_product_id: S.pe.part.id, p_changes: rv.changes, p_expected_updated_at: S.pe.part.updated_at, p_dry_run: !!dry })
     : h.kind === 'link'
@@ -1962,7 +2175,7 @@ function peRvCancel() {
 }
 function peRvPanelHtml() {
   const rv = S.pe.rv, h = rv.h;
-  const what = h.kind === 'link' ? 'link "' + (h.subject || '') + '"' : h.kind === 'variant' ? 'variant "' + (h.subject || '') + '"' : 'the part';
+  const what = h.kind === 'link' ? 'link "' + (h.subject || '') + '"' : h.kind === 'variant' ? 'variant "' + (h.subject || '') + '"' : h.action === 'spec_edit' ? 'the spec sheet' : 'the part';
   let body = '<div class="vedit-msg">Revert the ' + esc(peWhen(h)) + ' edit of ' + esc(what) + ': put back ' +
     rv.fields.map(function (c) { return esc(c.label || c.field) + ' ' + esc(peRvText(c.field, c.from)); }).join(', ') + '.</div>';
   if (rv.busy === 'check') body += '<div class="vedit-msg muted">Checking…</div>';
@@ -1996,9 +2209,9 @@ function renderEditMode() {
         (path ? '<div class="field-note">Live at <a href="' + esc(path) + '" target="_blank" rel="noopener">' + esc(path) + '</a> · pages cache for up to an hour.</div>' : '') +
         (e.flash ? '<div class="banner good" style="margin-top:12px">' + esc(e.flash) + '</div>' : '') +
         peLockedHtml() + '</div>' +
-      peSecHtml('product', 'Product', fields('product')) +
-      peSecHtml('notes', 'Fitment notes', fields('notes')) +
-      peSecHtml('spec', 'Spec sheet', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peSpecHtml(), 'read-only') +
+      peSecHtml('product', 'Product', '<fieldset class="pe-set" id="pe-set-product">' + fields('product') + '</fieldset>') +
+      peSecHtml('notes', 'Fitment notes', '<fieldset class="pe-set" id="pe-set-notes">' + fields('notes') + '</fieldset>') +
+      peSecHtml('spec', 'Spec sheet', '<div id="pe-spec-body">' + peSpecHtml() + '</div>', 'Check, then Save spec sheet') +
       peSecHtml('fits', 'Fits with', '<div class="banner info">' + esc(PE_PHASE2) + '</div>' + peFitsHtml(), 'read-only') +
       '<details class="pe-sec card" id="pe-sec-variants" open><summary class="card-head"><span class="card-title">Variants</span><span class="card-hint">Change, Retire, Restore, Delete</span></summary><div id="sec-target"></div></details>' +
       peSecHtml('retailers', 'Retailers', '<div id="pe-links-body">' + peRetailersHtml() + '</div>', 'Add, Change, Retire link, Restore link') +
@@ -2010,8 +2223,9 @@ function renderEditMode() {
 // After any input: highlight what differs, count per section, redraw the panel — never the inputs.
 function peRefresh() {
   const ch = peChanges();
-  // typing in the part form drops a revert that has not been saved
-  if (S.pe.rv && !S.pe.rv.busy && Object.keys(ch).length) S.pe.rv = null;
+  const spec = peSpChanges();
+  // typing in the part form or the spec sheet drops a revert that has not been saved
+  if (S.pe.rv && !S.pe.rv.busy && (Object.keys(ch).length || Object.keys(spec).length)) S.pe.rv = null;
   peRefreshHistory();
   peRefreshLinks();
   document.querySelectorAll('[data-pef]').forEach(function (el) { el.classList.toggle('changed', el.dataset.pef in ch); });
@@ -2020,6 +2234,13 @@ function peRefresh() {
     const el = $('pe-count-' + sec);
     if (el) el.textContent = n ? '· ' + n + ' changed' : '';
   });
+  document.querySelectorAll('[data-pesf]').forEach(function (el) { el.classList.toggle('changed', el.dataset.pesf in spec); });
+  const nSpec = Object.keys(spec).length, countEl = $('pe-count-spec');
+  if (countEl) countEl.textContent = nSpec ? '· ' + nSpec + ' changed' : '';
+  // one thing at a time: a form with changes holds the others
+  ['pe-set-product', 'pe-set-notes'].forEach(function (id) { const el = $(id); if (el) el.disabled = !!nSpec; });
+  const set = $('pe-spec-set');
+  if (set) set.disabled = !!(Object.keys(ch).length || S.pe.lk || (S.pe.sp && S.pe.sp.busy === 'save'));
   pePanel();
 }
 function pePanel() {
@@ -2027,6 +2248,7 @@ function pePanel() {
   if (!el || !e.part) return;
   if (e.rv) { el.innerHTML = peRvPanelHtml(); return; }
   if (e.lk) { el.innerHTML = lkPanelHtml(); return; }
+  if (peSpDirty()) { el.innerHTML = peSpPanelHtml(); return; }
   const ch = peChanges(), keys = Object.keys(ch), probs = peProblems(), sig = peSig();
   const checked = !!(e.check && e.check.ok && e.check.sig === sig);
   const stale = !!(e.check && e.check.sig !== sig);
@@ -2099,7 +2321,7 @@ function peCancel() {
   renderEditMode();
 }
 async function peReload() {
-  S.pe.rv = null; S.pe.lk = null;
+  S.pe.rv = null; S.pe.lk = null; S.pe.sp = null;
   await peLoadPart();
   if (S.pe.error) { renderEditMode(); return; }
   await loadTargetParam();
@@ -2131,6 +2353,9 @@ function peClick(act, b) {
   if (act === 'pe-check') { peCheck(); return; }
   if (act === 'pe-save') { peSave(); return; }
   if (act === 'pe-cancel') { peCancel(); return; }
+  if (act === 'pe-sp-check') { peSpCheck(); return; }
+  if (act === 'pe-sp-save') { peSpSave(); return; }
+  if (act === 'pe-sp-cancel') { peSpCancel(); return; }
   if (act === 'pe-reload') { S.pe.flash = null; peReload(); return; }
   if (act === 'lk-add') { lkStart('add', b.dataset.id); return; }
   if (act === 'lk-change') { lkStart('change', b.dataset.id); return; }
@@ -2156,7 +2381,7 @@ async function initEditMode() {
   await peLoadPart();
   if (S.pe.error) { $('page-title').textContent = 'Edit part'; return; }
   $('page-title').textContent = 'Edit ' + S.pe.part.name;
-  $('page-sub').innerHTML = 'Product and Fitment notes write through <code>update_product()</code>; a variant through its own Change button (<code>update_variant()</code>); a retailer link through <code>update_variant_links()</code>. <strong>Check</strong> is a dry run and writes nothing; <strong>Save changes</strong> is enabled only after a clean Check of exactly what is on screen, and only sends the fields you changed.';
+  $('page-sub').innerHTML = 'Product and Fitment notes write through <code>update_product()</code>; the Spec sheet through <code>update_product_specs()</code>; a variant through its own Change button (<code>update_variant()</code>); a retailer link through <code>update_variant_links()</code>. <strong>Check</strong> is a dry run and writes nothing; <strong>Save changes</strong> is enabled only after a clean Check of exactly what is on screen, and only sends the fields you changed.';
   await loadTargetParam();
   await Promise.all([peLoadReadonly(), peLoadHistory()]);
 }
@@ -3722,6 +3947,7 @@ function onInput(e) {
   const t = e.target;
   if (t.dataset.pe != null || t.dataset.pePlat != null || t.dataset.peSearch != null) { peInput(t); return; }
   if (t.dataset.lk != null) { lkInput(t); return; }
+  if (S.pe && t.dataset.spec != null) { peSpInput(t); return; }
   // the Change form works after an add-Save too: it acts on a saved row
   if (S.saved && !(S.edit && t.closest && t.closest('#vedit'))) return;
   if (t.dataset.vd) { if (S.edit) { S.edit.v.is_default = t.checked; refreshEdit(); } return; }
@@ -3798,6 +4024,11 @@ function onClick(e) {
   const act = b.dataset.act;
   if (act.indexOf('pe-') === 0 || act.indexOf('lk-') === 0) { peClick(act, b); return; }
   if (S.pe && S.pe.lk && /^(ve-open|vm-)/.test(act)) return;   // one thing at a time: a link form is open
+  // a variant save reloads the part, which would drop unsaved spec changes
+  if (S.pe && /^(ve-open|vm-retire|vm-restore|vm-del)$/.test(act) && peSpDirty()) {
+    S.pe.sp.note = 'Save or cancel the spec sheet changes before changing a variant.';
+    pePanel(); return;
+  }
   // the existing-variant controls work after a Save too: they act on saved rows
   if (act === 've-open') { veOpen(b.dataset.id); return; }
   if (act === 've-cancel') { veCancel(); return; }

@@ -2545,7 +2545,8 @@ the review queue's catalog-part note.
 - **Locked, refused by name with the reason**: slug and id (the address is
   permanent), category (decides the spec sheet), brand_id, replaced_by_id,
   the lowest_price columns, search_vector, timestamps, the sync's columns,
-  and specs / fits (Phase 2b; links are their own function, below). The page shows slug, category and id
+  and specs / fits (specs and links are their own functions, below; fits are
+  Phase 2b). The page shows slug, category and id
   locked with those reasons. **A slug rename is not built**: it would need
   the old address 301ing (`netlify.toml` above `/parts/*`, both copies of
   the redirect list, `RETIRED` in `check-sitemap.mjs`, the pair in
@@ -2646,7 +2647,22 @@ the review queue's catalog-part note.
   Retire is `retired_at`, so `/go/<id>` (which reads `retired_at=is.null`)
   answers its 404 "no longer available" at once; buy boxes on cached pages
   follow within the hour.
-- `scripts/admin-part-edit.test.mjs` runs the page; `supabase/tests/product-edit.sql`,
+- **The spec sheet, Phase 2a** (2026-12-21) writes through
+  `update_product_specs(p_product_id, p_changes, p_expected_updated_at,
+  p_dry_run)` (`*_update_product_specs.sql`), with its own Check / Save spec
+  sheet; while it has changes, the other forms wait. `spec_field_rules` is
+  the whitelist and the form (the add form's `specFieldHtml`). NOT NULL and
+  rule-required fields are never blanked (an old gap does not block another
+  edit); `slide_class`, `barrel_class`, `fit_tier`, `is_comped_or_ported`
+  and the material mirrors are never set; an unregistered length is refused
+  in words before `set_part_class()` can raise; a slide's or barrel's
+  platform change moves `product_platforms` with it. The Check counts the
+  fit-view pairs before and after. Audit: `product_changes` action
+  `spec_edit`, fields `spec.<field>`; Revert uses the same function. A spec
+  row has no timestamp, so a trigger on every `*_specs` table moves
+  `products.updated_at` for any writer — **a new spec table needs that
+  trigger too**.
+- `scripts/admin-part-edit.test.mjs` runs the page; `supabase/tests/spec-edit.sql`, `supabase/tests/product-edit.sql`,
   `supabase/tests/history-revert.sql` and `supabase/tests/retailer-links.sql`
   every rule on the replayed database.
 
@@ -2661,8 +2677,8 @@ keeps Queue and Post build. `check-nav.mjs` holds all of it.
 
 Logged for later, not built:
 
-- **Phase 2b of editing**: spec sheets and fits-with rules (the two
-  read-only sections of Edit part). Variants, retailer links and the part's
+- **Phase 2b of editing**: fits-with rules (the read-only section of Edit
+  part). Variants, retailer links and the part's
   own fields are above.
 - **`sig-sauer-manual-safety-kit-p365` has two live variants identical on
   every option**: "Rose Gold", `…-matte-rose` (SKU 8901340) and
