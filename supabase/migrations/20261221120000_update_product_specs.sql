@@ -37,8 +37,10 @@
 -- and (2) a trigger on every spec table does the same for any other writer
 -- (SQL, a migration), so a page opened before that write is refused.
 --
--- IMPACT. The Check counts the pairs this part has in each fit view before
--- and after the write, and names the gun models and saved builds reached.
+-- IMPACT. The Check compares the SET of pairs this part has in each fit view
+-- before and after the write, never the count: a slide moved from 3.1 to 3.7
+-- can lose seven barrels and gain seven others. What came in and what went
+-- out are named, with the gun models and saved builds reached.
 --
 -- AUDIT. product_changes, action 'spec_edit', one row per edit, each field
 -- as "spec.<field>" with from and to. part_history() already returns it, and
@@ -82,21 +84,47 @@ begin
 end $$;
 
 -- --------------------------------- pairs this part has in each fit view
-create or replace function public.product_fit_counts(p_product_id uuid)
+-- {view: {counterpart key: counterpart name}}. The key is the counterpart's
+-- product id; for red dots it adds the slide variant and the cut, because
+-- that view holds one row per cut (and a second when a plate also fits).
+create or replace function public.product_fit_pairs(p_product_id uuid)
 returns jsonb
 language sql
 stable
 set search_path to ''
 as $$
-  select jsonb_build_object(
-    'Barrel and slide', (select count(*) from public.v_barrel_slide_fit f where f.fit_status = 'fits' and (f.barrel_product_id = p_product_id or f.slide_product_id = p_product_id)),
-    'Slide and grip', (select count(*) from public.v_slide_frame_fit f where f.fits and (f.slide_product_id = p_product_id or f.frame_product_id = p_product_id)),
-    'Grip and light', (select count(*) from public.v_frame_light_fit f where f.frame_product_id = p_product_id or f.light_product_id = p_product_id),
-    'Red dot and slide cut', (select count(*) from public.v_optic_slide_variant_fit f where f.optic_product_id = p_product_id or f.slide_product_id = p_product_id),
-    'Comp and barrel', (select count(*) from public.v_comp_barrel_fit f where f.fit_status = 'fits' and (f.comp_product_id = p_product_id or f.barrel_product_id = p_product_id)))
+  with pairs(view, other, sub, cut) as (
+    select 'Barrel and slide', case when f.barrel_product_id = p_product_id then f.slide_product_id else f.barrel_product_id end, null::text, null::text
+      from public.v_barrel_slide_fit f where f.fit_status = 'fits' and (f.barrel_product_id = p_product_id or f.slide_product_id = p_product_id)
+    union all
+    select 'Slide and grip', case when f.slide_product_id = p_product_id then f.frame_product_id else f.slide_product_id end, null, null
+      from public.v_slide_frame_fit f where f.fits and (f.slide_product_id = p_product_id or f.frame_product_id = p_product_id)
+    union all
+    select 'Grip and light', case when f.frame_product_id = p_product_id then f.light_product_id else f.frame_product_id end, null, null
+      from public.v_frame_light_fit f where f.frame_product_id = p_product_id or f.light_product_id = p_product_id
+    union all
+    select 'Red dot and slide cut', case when f.optic_product_id = p_product_id then f.slide_product_id else f.optic_product_id end,
+           '|' || f.slide_variant_id || '|' || f.optic_cut, f.optic_cut
+      from public.v_optic_slide_variant_fit f where f.optic_product_id = p_product_id or f.slide_product_id = p_product_id
+    union all
+    select 'Comp and barrel', case when f.comp_product_id = p_product_id then f.barrel_product_id else f.comp_product_id end, null, null
+      from public.v_comp_barrel_fit f where f.fit_status = 'fits' and (f.comp_product_id = p_product_id or f.barrel_product_id = p_product_id)
+  ), named as (
+    select x.view, x.other || coalesce(x.sub, '') as key,
+           case when m.name is null or starts_with(lower(p.name), lower(m.name)) then p.name else m.name || ' ' || p.name end ||
+           coalesce(' (' || oc.display_name || ')', '') as label
+      from pairs x join public.products p on p.id = x.other
+      left join public.manufacturers m on m.id = p.brand_id
+      left join public.optic_cuts oc on oc.optic_cut = x.cut
+  ), views(view) as (values ('Barrel and slide'), ('Slide and grip'), ('Grip and light'), ('Red dot and slide cut'), ('Comp and barrel')),
+  sets as (
+    select w.view, coalesce(jsonb_object_agg(n.key, n.label) filter (where n.key is not null), '{}'::jsonb) as members
+      from views w left join named n on n.view = w.view group by w.view
+  )
+  select jsonb_object_agg(sets.view, sets.members) from sets
 $$;
-alter function public.product_fit_counts(uuid) owner to postgres;
-revoke all on function public.product_fit_counts(uuid) from public, anon, authenticated;
+alter function public.product_fit_pairs(uuid) owner to postgres;
+revoke all on function public.product_fit_pairs(uuid) from public, anon, authenticated;
 
 -- ------------------------------------------------------------------- update
 create or replace function public.update_product_specs(
@@ -116,7 +144,7 @@ declare
   v_plats text[]; v_plat text; v_plat_id uuid; v_plat_name text; v_s text; v_line text; v_set text; v_list text;
   v_len numeric; v_kind text; v_cons text; v_msg text; v_id uuid;
   v_before jsonb; v_after jsonb; v_fit_before jsonb; v_fit_after jsonb; v_new_updated timestamptz; v_result jsonb;
-  v_holds boolean; v_held boolean; v_n int; v_n2 int; v_n3 int; v_critical boolean := false; v_delta boolean := false;
+  v_in text[]; v_out text[]; v_holds boolean; v_held boolean; v_n int; v_n2 int; v_n3 int; v_critical boolean := false; v_delta boolean := false;
 begin
   if not (public.is_admin() or public.is_trusted_backend()) then
     raise exception 'update_product_specs: admin or service_role only' using errcode = '42501';
@@ -297,7 +325,7 @@ begin
   end if;
 
   select public.product_data_status(v.id) into v_before;
-  v_fit_before := public.product_fit_counts(v.id);
+  v_fit_before := public.product_fit_pairs(v.id);
 
   -- ---------------------------------------------------------------- write
   -- A slide or barrel moving platform takes the part with it. The guards on
@@ -377,11 +405,19 @@ begin
   update public.products set updated_at = now() where id = v.id returning updated_at into v_new_updated;
 
   -- ---------------------------------------------------------------- impact
-  v_fit_after := public.product_fit_counts(v.id);
-  for r in select key, value::text::int b, (v_fit_after ->> key)::int a from jsonb_each(v_fit_before) order by key loop
-    if r.a <> r.b then
+  v_fit_after := public.product_fit_pairs(v.id);
+  for r in select b.key, b.value as was, v_fit_after -> b.key as now from jsonb_each(v_fit_before) b order by b.key loop
+    -- the pairs themselves, never how many: equal counts can be different parts
+    select count(*), array_agg(distinct e.value order by e.value) into v_n, v_in from jsonb_each_text(r.now) e where not r.was ? e.key;
+    select count(*), array_agg(distinct e.value order by e.value) into v_n2, v_out from jsonb_each_text(r.was) e where not r.now ? e.key;
+    if v_n + v_n2 > 0 then
       v_delta := true;
-      v_impact := v_impact || (r.key || ' fit: ' || r.b || ' → ' || r.a || ' pairs with this part (' || case when r.a > r.b then '+' else '−' end || abs(r.a - r.b) || ').');
+      select count(*) into v_n3 from jsonb_object_keys(r.was);
+      v_impact := v_impact || (r.key || ' fit: ' || v_n3 || ' → ' || (v_n3 + v_n - v_n2) || ' pairs with this part (' || v_n || ' in, ' || v_n2 || ' out).' ||
+        case when v_n > 0 then ' Now fits: ' || array_to_string(v_in[1:5], '; ') ||
+          case when cardinality(v_in) > 5 then '; and ' || (cardinality(v_in) - 5) || ' more' else '' end || '.' else '' end ||
+        case when v_n2 > 0 then ' No longer fits: ' || array_to_string(v_out[1:5], '; ') ||
+          case when cardinality(v_out) > 5 then '; and ' || (cardinality(v_out) - 5) || ' more' else '' end || '.' else '' end);
     end if;
   end loop;
   if v_critical and not v_delta then

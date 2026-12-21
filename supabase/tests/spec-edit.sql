@@ -140,7 +140,7 @@ begin
     perform public.update_product_specs(s, '{"slide_length_in": 3.7, "barrel_length_in": 3.7}', (select updated_at from public.products where id = s), true);
   exception when sqlstate 'P0DRY' then msg := sqlerrm; get stacked diagnostics det = pg_exception_detail; end;
   if det is null then raise exception 'fit-critical dry run did not pass'; end if;
-  if not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'Slide and grip fit: ' || n || ' → ' || (n + 1) || ' pairs%(+1)%')
+  if not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'Slide and grip fit: ' || n || ' → ' || (n + 1) || ' pairs%(1 in, 0 out)%Now fits: Spectest Spec Test frame.')
      or not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'It is in 0 live builds%') then
     raise exception 'impact list: %', (det::jsonb) -> 'impact';
   end if;

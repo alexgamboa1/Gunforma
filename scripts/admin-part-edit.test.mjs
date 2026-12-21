@@ -1005,10 +1005,10 @@ test('a blanked required field is sent as null and the database\'s refusal is sh
 
 test('the impact list is shown, and a pre-migration Check says so', async () => {
   const p = await slidePage({ rpc: async (fn) => fn === 'update_product_specs'
-    ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes: [{ text: 'Slide length 3.7 → 3.1' }], impact: ['Slide and grip fit: 9 → 4 pairs with this part (−5).'], warnings: [], approved: true, missing: [] }) } } : null });
+    ? { data: null, error: { code: 'P0DRY', details: JSON.stringify({ changes: [{ text: 'Slide length 3.7 → 3.1' }], impact: ['Barrel and slide fit: 7 → 7 pairs with this part (1 in, 1 out). Now fits: B. No longer fits: A.'], warnings: [], approved: true, missing: [] }) } } : null });
   spec(p, 'slide_length_in', '3.1');
   click(p, 'pe-sp-check'); await settle();
-  assert.match(p.panel(), /What this reaches<\/strong><ul><li>Slide and grip fit: 9 → 4 pairs/);
+  assert.match(p.panel(), /What this reaches<\/strong><ul><li>Barrel and slide fit: 7 → 7 pairs with this part \(1 in, 1 out\)\. Now fits: B\. No longer fits: A\./);
   const q = await slidePage({ rpc: async (fn) => fn === 'update_product_specs' ? { data: null, error: { code: 'PGRST202', message: 'no function' } } : null });
   spec(q, 'has_lci', 'true');
   click(q, 'pe-sp-check'); await settle();
