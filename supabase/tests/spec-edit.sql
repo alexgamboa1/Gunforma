@@ -5,6 +5,8 @@
 --   - a required column is never blanked, per table, and by name;
 --   - a length with no platform_part_lengths row is refused in words;
 --   - a fit-critical change lists its impact, and the fit view moves by it;
+--   - a swap that leaves the pair COUNT alone names what came in and what
+--     went out, and "no pair" prints only when no pair moved;
 --   - keys of another category and derived columns are refused by name;
 --   - stale updated_at, a non-admin and anon are refused; a dry run writes
 --     nothing;
@@ -40,6 +42,8 @@ begin
   for p in select * from (values
     ('slide', 'slide', 'p365', '{"slide_length_in":3.1,"barrel_length_in":3.1,"comp_style":"none","barrel_included":false,"comes_with_sights":false,"integrated_comp":false,"lightening_cuts":false,"has_lci":false,"required_spring_weight":"Spec Test Spring","threaded_barrel_ok":true}'),
     ('barrel', 'barrel', 'p365', '{"barrel_length_in":3.1,"barrel_type":"standard","caliber":"9mm","is_lci":false}'),
+    -- fits only once the slide is 3.7: the swap a pair COUNT cannot see
+    ('barrel37', 'barrel', 'p365', '{"barrel_length_in":3.7,"barrel_type":"standard","caliber":"9mm","is_lci":false}'),
     ('frame', 'frame', 'p365', '{"housing_class":"xmacro","has_rail":false,"grip_texture":"stipple"}'),
     ('optic', 'optic', 'p365', null),
     ('comp', 'compensator', 'p365', '{"caliber":"9mm","mounting_type":"Set-Screw","requires_threaded_barrel":false,"comes_with_barrel":false,"port_design":"single"}'),
@@ -137,9 +141,13 @@ begin
   exception when sqlstate 'P0DRY' then msg := sqlerrm; get stacked diagnostics det = pg_exception_detail; end;
   if det is null then raise exception 'fit-critical dry run did not pass'; end if;
   if not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'Slide and grip fit: ' || n || ' → ' || (n + 1) || ' pairs%(+1)%')
-     or not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'Barrel and slide fit: ' || n2 || ' → ' || (n2 - 1) || ' pairs%(−1)%')
      or not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i where i like 'It is in 0 live builds%') then
     raise exception 'impact list: %', (det::jsonb) -> 'impact';
+  end if;
+  -- one barrel in and one out: the count does not move, the set does
+  if not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i
+                  where i like 'Barrel and slide fit:%Now fits:%Spectest Spec Test barrel37%No longer fits:%Spectest Spec Test barrel%') then
+    raise exception 'the barrel swap (count unchanged, set moved) is not in the impact list: %', (det::jsonb) -> 'impact';
   end if;
   select jsonb_build_object('row', (select to_jsonb(t) from public.slide_specs t where product_id = s), 'ts', (select updated_at from public.products where id = s),
     'audit', (select count(*) from public.product_changes), 'pp', (select jsonb_agg(platform_id) from public.product_platforms where product_id = s)) into after;
@@ -147,9 +155,33 @@ begin
 
   perform pg_temp.save(s, '{"slide_length_in": 3.7, "barrel_length_in": 3.7}');
   if (select count(*) from public.v_slide_frame_fit where fits and slide_product_id = s) <> n + 1 then raise exception 'slide-grip pairs did not move as predicted'; end if;
-  if (select count(*) from public.v_barrel_slide_fit where fit_status = 'fits' and slide_product_id = s) <> n2 - 1 then raise exception 'barrel pairs did not move as predicted'; end if;
+  if (select count(*) from public.v_barrel_slide_fit where fit_status = 'fits' and slide_product_id = s) <> n2 then raise exception 'barrel pairs did not move as predicted'; end if;
+  if exists (select 1 from public.v_barrel_slide_fit where fit_status = 'fits' and slide_product_id = s and barrel_product_id = b)
+     or not exists (select 1 from public.v_barrel_slide_fit where fit_status = 'fits' and slide_product_id = s and barrel_product_id = pg_temp.id('barrel37')) then
+    raise exception 'the barrels did not swap as predicted';
+  end if;
+
   if (select slide_class from public.slide_specs where product_id = s) <> (select part_class from public.platform_part_lengths l join public.platforms pl on pl.id = l.platform_id where pl.slug = 'p365' and part_kind = 'slide' and length_in = 3.7) then
     raise exception 'slide_class did not follow the length';
+  end if;
+
+  -- only the barrels swap (the slide stays 3.7): "no pair" would be false
+  det := null;
+  begin
+    perform public.update_product_specs(s, '{"barrel_length_in": 3.1, "comp_style": "short_barrel"}', (select updated_at from public.products where id = s), true);
+  exception when sqlstate 'P0DRY' then get stacked diagnostics det = pg_exception_detail; end;
+  if det is null or (det::jsonb ->> 'impact') like '%no pair with this part%'
+     or not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'impact') i
+                     where i like 'Barrel and slide fit:%Now fits:%Spectest Spec Test barrel%No longer fits:%Spectest Spec Test barrel37%') then
+    raise exception 'a barrel-only swap reads as no change: %', (det::jsonb) -> 'impact';
+  end if;
+  -- a fit-critical field that moves no pair says so
+  det := null;
+  begin
+    perform public.update_product_specs(s, '{"ported_barrel_ok": true}', (select updated_at from public.products where id = s), true);
+  exception when sqlstate 'P0DRY' then get stacked diagnostics det = pg_exception_detail; end;
+  if det is null or (det::jsonb ->> 'impact') not like '%no pair with this part is added or removed%' then
+    raise exception 'an edit that moves no pair does not say so: %', (det::jsonb) -> 'impact';
   end if;
 
   -- ------------------------------------------- revert is an ordinary edit
