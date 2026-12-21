@@ -65,7 +65,7 @@ const lifted = [
   F('peSpChanges'), F('peSpDirty'), F('peSpSig'), F('peSpFieldHtml'), F('peSpRefreshBody'), F('peSpInput'), F('peSpPanelHtml'), AF('peSpRpc'),
   AF('peSpCheck'), AF('peSpSave'), F('peSpCancel'),
   C('BOOL_FIELDS'), C('NOT_STATED_FIELDS'), C('NUMBER_FIELDS'), C('LOOKUP_FIELDS'), C('DERIVED_FIELDS'), C('SPRING_DEFAULTS'), F('allowsNotStated'),
-  C('BARREL_TYPES'), C('COMP_STYLE_CHOICES'), C('SIGHT_CHOICES'), C('MAG_CHOICES'), F('fieldKind'), F('ruleApplies'), F('ruleLabel'), F('lengthsFor'), F('input'), F('springLabelFor'), F('syncSpringLabel'), F('springFieldHtml'), F('specFieldHtml'),
+  C('BARREL_TYPES'), C('COMP_STYLE_CHOICES'), C('BORE_PROFILE_CHOICES'), C('SIGHT_CHOICES'), C('MAG_CHOICES'), F('fieldKind'), F('ruleApplies'), F('ruleLabel'), F('lengthsFor'), F('input'), F('springLabelFor'), F('syncSpringLabel'), F('springFieldHtml'), F('specFieldHtml'),
   line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), F('lkSync'), F('lkSyncWarnings'), F('lkVariantPins'), F('lkSuggest'), F('lkPinNote'), F('lkUse'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
   F('lkLinks'), F('lkLink'), F('lkVariantLive'), F('lkVariantName'), F('lkFormOf'), F('lkUrlBad'), F('lkWhyNot'), F('lkChanges'), F('lkPayload'),
   F('lkSig'), F('lkProblems'), F('lkBtn'), F('lkFormHtml'), F('lkRowHtml'), F('peRetailersHtml'), F('peRefreshLinks'), F('lkStart'), F('lkRedraw'),
@@ -972,6 +972,19 @@ test('the spec sheet draws the category\'s rule fields, editable, with derived c
   assert.match(h, /data-locked="spec\.is_comped_or_ported">[\s\S]*?Computed from comp style and port style\./);
   assert.doesNotMatch(h, /data-spec="(slide_class|fit_tier|is_comped_or_ported)"/);
   assert.deepEqual(specCalls(p), []);
+});
+
+test('the port-style name flag is a yes/no and bore profile a two-value dropdown, sent typed', async () => {
+  const p = await slidePage({
+    rules: SLIDE_RULES.concat([rule('slide', 'port_style_is_makers_name', 'Port style is the maker\'s own name', 'optional'), rule('slide', 'bore_profile', 'Bore profile', 'optional')]),
+    specs: { slide_specs: [Object.assign({}, SLIDE_ROW, { port_style_is_makers_name: true, bore_profile: 'standard' })] },
+  });
+  const h = p.app();
+  assert.match(h, /type="radio"[^>]*data-spec="port_style_is_makers_name" value="true" checked/);
+  assert.match(h, /<select class="field-select" data-spec="bore_profile"><option value="">Choose…<\/option><option value="standard" selected>Standard<\/option><option value="bull">Bull<\/option><\/select>/);
+  spec(p, 'port_style_is_makers_name', 'false');
+  spec(p, 'bore_profile', 'bull');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.peSpChanges())), { port_style_is_makers_name: false, bore_profile: 'bull' });
 });
 
 test('only changed spec fields are sent; Save waits for a Check of exactly the form', async () => {

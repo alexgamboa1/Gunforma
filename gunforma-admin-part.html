@@ -332,7 +332,7 @@ const BOOL_FIELDS = {
   frame: ['has_rail', 'thumb_rest', 'has_beaver_tail', 'thumb_stippling', 'includes_hardware', 'undercut_trigger_guard'],
   light: ['has_laser', 'has_strobe', 'has_infrared', 'rechargeable', 'multiple_light_settings'],
   optic: ['auto_on_off', 'shake_awake', 'solar_power', 'enclosed_emitter', 'removable_battery', 'selectable_reticle'],
-  slide: ['lightening_cuts', 'barrel_included', 'integrated_comp', 'comes_with_sights', 'threaded_barrel_ok', 'ported_barrel_ok', 'has_lci'],
+  slide: ['lightening_cuts', 'barrel_included', 'integrated_comp', 'comes_with_sights', 'threaded_barrel_ok', 'ported_barrel_ok', 'has_lci', 'port_style_is_makers_name'],
   barrel: ['is_lci'],
   magwell: ['is_combo', 'includes_hardware'],
   trigger: ['drop_in', 'adjustable'],
@@ -369,6 +369,7 @@ const LOOKUP_FIELDS = {
   'optic.footprint': 'footprints', 'frame.housing_class': 'housing', 'frame.grip_rail_type': 'grip_rail_types',
   'slide.port_style': 'port_styles', 'barrel.port_style': 'port_styles',
   'slide.comp_style': 'comp_style',
+  'slide.bore_profile': 'bore_profile', 'barrel.bore_profile': 'bore_profile',
   'barrel.caliber': 'calibers', 'compensator.caliber': 'calibers',
   'basepad.basepad_type': 'basepad_types', 'basepad.fits_mag_type': 'mag_types',
   'barrel.barrel_type': 'barrel_type',
@@ -392,6 +393,9 @@ const COMP_STYLE_CHOICES = [
   ['short_barrel', 'Comp chamber ahead of a shorter barrel'],
   ['ported_barrel', 'Slide ports fed by a matching ported barrel'],
 ];
+// slide_specs / barrel_specs CHECK bore_profile_valid. A bull slide takes bull
+// barrels only (v_barrel_slide_fit).
+const BORE_PROFILE_CHOICES = [['standard', 'Standard'], ['bull', 'Bull']];
 // sight_specs CHECKs (supabase/migrations_archive/add_categories.sql): value -> what the admin reads
 const SIGHT_CHOICES = {
   sight_position: [['front', 'Front'], ['rear', 'Rear'], ['set', 'Set (front and rear)']],
@@ -2817,6 +2821,7 @@ function lookupOptions(lookup) {
   }
   if (lookup === 'barrel_type') return BARREL_TYPES.map(function (t) { return [t, t]; });
   if (lookup === 'comp_style') return COMP_STYLE_CHOICES;
+  if (lookup === 'bore_profile') return BORE_PROFILE_CHOICES;
   if (SIGHT_CHOICES[lookup]) return SIGHT_CHOICES[lookup];
   if (MAG_CHOICES[lookup]) return MAG_CHOICES[lookup];
   if (lookup.indexOf('len:') === 0) return lengthsFor(lookup.slice(4)).map(function (n) { return [String(n), n + ' in']; });
