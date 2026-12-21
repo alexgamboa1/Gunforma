@@ -209,6 +209,13 @@ jobs:
         env:
           PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/product-edit.sql
+      # Spec sheet edits (update_product_specs): required and derived fields,
+      # unregistered lengths, fit impact, platform moves, revert and the
+      # updated_at touch trigger.
+      - name: spec sheet edits
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$PGURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/spec-edit.sql
       # Revert from History: an entry's old values sent back through the same
       # function restore the row exactly and add a NEW audit row; a locked or
       # blank-required revert, a twin-making variant revert and a stale
