@@ -130,6 +130,7 @@ check "Featured in Field Notes"  scripts/featured-field-notes.test.mjs
 check "barrel fit fixture is current" scripts/check-barrel-fit-fixture.mjs
 check "slide fit fixture is current" scripts/check-slide-fit-fixture.mjs
 check "barrel fit fixture auto-refresh" scripts/refresh-barrel-fit-fixture.test.mjs
+check "slide fit fixture auto-refresh" scripts/refresh-slide-fit-fixture.test.mjs
 check "photo-change alarm"       scripts/check-photo-changes.test.mjs
 check "buy button contrast (AA)" scripts/check-buy-button-contrast.mjs
 check "brand blue off light backgrounds" scripts/check-brand-blue-text.mjs
