@@ -1301,6 +1301,17 @@ for (const [label, path, want] of [
       variants: ['norsso-n365xl-bb-standard-bull-barrel-satin-stainless-steel', 'norsso-n365xl-bb-standard-bull-barrel-black', 'norsso-n365xl-bb-standard-bull-barrel-copper', 'norsso-n365xl-bb-standard-bull-barrel-gold'],
       reason: 'Norsso publishes one array photo of all four finishes (Alex, 2026-11-18)',
     },
+    // The P320 pair of the same thing, found by this check on 2026-12-23
+    // once the P320 barrels went live: Norsso publishes one array photo per
+    // bull barrel and no per-finish photos, so every finish carries it.
+    'norsso-n320c-length-9mm-standard-bull-barrel-p320': {
+      variants: ['norsso-n320c-length-9mm-standard-bull-barrel-p320-satin-stainless-steel', 'norsso-n320c-length-9mm-standard-bull-barrel-p320-black', 'norsso-n320c-length-9mm-standard-bull-barrel-p320-copper', 'norsso-n320c-length-9mm-standard-bull-barrel-p320-gold'],
+      reason: 'Norsso shows all four finishes in one array photo; same case as the P365 bull barrels allowed in November (Alex, 2026-12-23)',
+    },
+    'norsso-n320c-length-9mm-geo-port-bull-barrel-p320': {
+      variants: ['norsso-n320c-length-9mm-geo-port-bull-barrel-p320-satin-stainless-steel', 'norsso-n320c-length-9mm-geo-port-bull-barrel-p320-black', 'norsso-n320c-length-9mm-geo-port-bull-barrel-p320-copper', 'norsso-n320c-length-9mm-geo-port-bull-barrel-p320-gold'],
+      reason: 'Norsso shows all four finishes in one array photo; same case as the P365 bull barrels allowed in November (Alex, 2026-12-23)',
+    },
     // One photo shared by all four finishes: Black DLC, Copper (the
     // default), Gold and Stainless. Alex set it on all four, 2026-11-22
     // (before that Gold kept its own photo, 2026-10-22).
@@ -1368,6 +1379,12 @@ for (const [label, path, want] of [
       // ecm-precision-r11-fuse-comp-black-ns share the R11 Fuse photo.
       'ecm-precision-r11-fuse + ecm-precision-r11-fuse-comp':
         'intentional — on 2026-11-19 Alex set the R11 Fuse Comp black option (ecm-precision-r11-fuse-comp-black-ns) to the R11 Fuse photo (ecm-precision-r11-fuse-black-ns) because ECM publishes no separate one (Alex, 2026-11-20)',
+      // Both are N320SC-slug products (the 3.9in is named "N320C 3.9\" Threaded
+      // Barrel"), and their Black options carry the one
+      // N320SC_9mm_Threaded_Barrel_Black_DLC photo. Their other finishes have
+      // their own photos; only Black is shared.
+      'norsso-n320sc-3-6-threaded-barrel-p320 + norsso-n320sc-3-9-threaded-barrel-p320':
+        'Norsso uses the same Black DLC photo on both product pages; the barrels look the same in the photo (Alex, 2026-12-23)',
       'holosun-407c-x3 + holosun-507c-x3':
         "no 507C-X3 photo exists anywhere — Holosun's own 507C-X3 page and OpticsPlanet's 507C-X3 gallery both use the 407C-X3 image set; no reticle is visible in any of them and the X3 housings are externally identical (Alex, 2026-11-16)",
     };
