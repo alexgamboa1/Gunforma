@@ -1,5 +1,5 @@
 {
- "captured": "2026-12-14",
+ "captured": "2026-12-24",
  "source": "v_slide_frame_fit?fits=is.true, grip approved and not discontinued (public key)",
  "fits": {
   "arc-division-reactor-365f-p365-fuse": {
@@ -58,6 +58,9 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "fostech-predator-p320c-3-9-slide-p320": {},
+  "grey-ghost-precision-ggp320-v1-slides-p320compact": {},
+  "grey-ghost-precision-ggp320-v2-slides-p320compact": {},
   "grey-ghost-precision-v1-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
@@ -69,6 +72,7 @@
    "xmacro-sub": "Flush fit."
   },
   "killer-innovations-v1-p320c-3-9-slide-p320": {},
+  "killer-innovations-v2-3-9-slide-p320": {},
   "killer-innovations-velo-v1-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
@@ -80,12 +84,18 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "l2d-combat-odyssey-3-6-slide-p320": {},
+  "l2d-combat-odyssey-3-9-slide-p320": {},
+  "l2d-combat-odyssey-complete-3-6-slide-p320": {},
+  "l2d-combat-odyssey-complete-3-9-slide-p320": {},
   "mcarbo-stainless-slide-ported-barrel-p365xl": {
    "p365": "Slide overhangs the grip. Intentional and fine.",
    "p365xl": "Slide overhangs the grip. Intentional and fine.",
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-3-9-bull-barrel-reptile-kp-p320compact": {},
+  "norsso-3-9-piranha-kp-bull-barrel-p320compact": {},
   "norsso-barracuda-edc-p365-fuse": {
    "fuse": "Flush fit.",
    "fuse-xl": "Flush fit.",
@@ -105,6 +115,9 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-commander-compact-3-9-bull-barrel-set-p320": {},
+  "norsso-pbentham-compact-3-9-slide-p320": {},
+  "norsso-pbentham-sub-compact-3-6-slide-p320": {},
   "norsso-piranha-cport-p365-fuse": {
    "fuse": "Flush fit.",
    "fuse-xl": "Flush fit.",
@@ -276,6 +289,7 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-reptile-ported-compact-3-9-slide-p320": {},
   "norsso-reptile-ported-sub-compact-3-6-slide-p320": {},
   "norsso-spec-ops-bull-barrel-ported-set-p365-xl": {
    "p365": "Slide overhangs the grip. Intentional and fine.",
@@ -312,6 +326,9 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "norsso-spec-ops-sub-compact-3-6-slide-p320": {},
+  "norsso-vector-c-compact-3-9-slide-p320": {},
+  "norsso-xas-compact-3-9-slide-p320": {},
   "shalotek-p320c-ic-sentinel-3-6-slide-p320": {},
   "sig-sauer-p365-xl-spectre-comp-slide": {
    "p365": "Slide overhangs the grip. Intentional and fine.",
@@ -319,6 +336,9 @@
    "xmacro": "Flush fit.",
    "xmacro-sub": "Slide overhangs the grip. Intentional and fine."
   },
+  "sig-sauer-pro-cut-compact-3-9-slide-p320": {},
+  "sig-sauer-pro-cut-sub-compact-3-6-slide-p320": {},
+  "true-precision-axiom-3-9-xcarry-m18-p320compact": {},
   "true-precision-axiom-p365": {
    "p365": "Flush fit.",
    "p365xl": "Flush fit.",
