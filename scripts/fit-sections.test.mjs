@@ -64,7 +64,7 @@ const locks = (...brands) => brands.map((b) => ({ slide_specs: { products: { man
 
 // Run the handler. `fitAnswer` is what the view query returns (an array, or
 // a Response for a failure); `specRow` is the page's own spec row (null = none).
-async function render(category, { specRow, fitAnswer = [], compAnswer = null, springsAnswer = [], slidePlatform = 'p365-id' } = {}) {
+async function render(category, { specRow, fitAnswer = [], compAnswer = null, springsAnswer = [], slidePlatform = 'p365-id', xAnswer = [] } = {}) {
   const seen = { fitUrls: [], specUrls: [], springUrls: [] };
   const realFetch = globalThis.fetch;
   const realErr = console.error;
@@ -90,6 +90,8 @@ async function render(category, { specRow, fitAnswer = [], compAnswer = null, sp
     if (u.includes('/slide_specs?') && u.includes('bore_profile')) {
       return compAnswer instanceof Response ? compAnswer : json(compAnswer ? [compAnswer] : []);
     }
+    // The factory X-series note's own read (it alone names the column).
+    if (u.includes('fits_x_series_factory_slide')) return xAnswer instanceof Response ? xAnswer : json(xAnswer);
     if (u.includes('_specs?')) { seen.specUrls.push(decodeURIComponent(u)); return json(specRow ? [specRow] : []); }
     if (u.includes('/products?id=eq.')) return json([{ restricted_states: null }]);
     return json([]);
@@ -402,4 +404,35 @@ test('no platform for the slide means no springs read at all, never an unscoped 
   assert.equal(r.springUrls.length, 0, 'the springs read is skipped');
   assert.ok(!r.html.includes('Compatible springs'), 'no list rendered');
   assert.ok(!r.html.includes('leak'), 'nothing from an unscoped read');
+});
+
+// ── the factory X-series line (P320 barrels, 2026-12-22) ───────────────────
+const OPEN_BARREL = { barrel_length_in: 3.9, barrel_type: 'standard', locks: [] };
+const xRow = (fits, slug = 'p320') => [{ fits_x_series_factory_slide: fits, platforms: { slug } }];
+
+test('X-series line: only when the maker says no, only on a P320 barrel, above the slide list', async () => {
+  const no = await render('barrel', { specRow: OPEN_BARREL, xAnswer: xRow(false), fitAnswer: [] });
+  assert.equal(no.res.status, 200);
+  assert.equal(no.res.headers.get('x-x-series'), 'no');
+  assert.ok(no.html.includes('<div class="fit-lock">Not for factory X-series slides (X-Carry, X-Compact), per Acme. Fits aftermarket slides.</div>'));
+  for (const [x, state] of [[xRow(null), 'not-stated'], [xRow(true), 'yes'], [xRow(false, 'p365'), 'n/a'], [[], 'n/a']]) {
+    const r = await render('barrel', { specRow: OPEN_BARREL, xAnswer: x });
+    assert.equal(r.res.headers.get('x-x-series'), state);
+    assert.doesNotMatch(r.html, /X-series/, state + ' prints nothing');
+  }
+});
+
+test('X-series line: a locked barrel never says "Fits aftermarket slides"', async () => {
+  const r = await render('barrel', { specRow: { ...OPEN_BARREL, locks: locks('Norsso') }, xAnswer: xRow(false) });
+  assert.match(r.html, /Not for factory X-series slides \(X-Carry, X-Compact\), per Acme\.<\/div>/);
+  assert.doesNotMatch(r.html, /Fits aftermarket slides/);
+});
+
+test('X-series line: a failed read (the column not there yet) is a 200 with no line; a slide never asks', async () => {
+  const r = await render('barrel', { specRow: OPEN_BARREL, xAnswer: new Response('{"code":"42703"}', { status: 400 }) });
+  assert.equal(r.res.status, 200);
+  assert.equal(r.res.headers.get('x-x-series'), 'failed');
+  assert.doesNotMatch(r.html, /X-series/);
+  const s = await render('slide', { specRow: { barrel_length_in: 3.9, threaded_barrel_ok: true } });
+  assert.equal(s.res.headers.get('x-x-series'), 'n/a');
 });

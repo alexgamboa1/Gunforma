@@ -1166,6 +1166,27 @@ function fitSectionHtml(fit) {
     foot;
 }
 
+// barrel_specs.fits_x_series_factory_slide, P320 barrels only (2026-12-22).
+// One line, and only when the maker says NO: not stated and yes print nothing.
+// Its own read, never fetchSpecs' select: the column arrives with
+// *_x_series_barrel_and_gun_lci.sql. Returns 'n/a' | 'not-stated' | 'yes' | 'no'.
+async function fetchXSeries(product) {
+  if (product.category !== 'barrel') return 'n/a';
+  const rows = await pgGet('barrel_specs?product_id=eq.' + product.id +
+    '&select=' + encodeURIComponent('fits_x_series_factory_slide,platforms(slug)') + '&limit=1');
+  const row = Array.isArray(rows) && rows.length ? rows[0] : null;
+  if (!row || !row.platforms || row.platforms.slug !== 'p320') return 'n/a';
+  const f = row.fits_x_series_factory_slide;
+  return f === false ? 'no' : f === true ? 'yes' : 'not-stated';
+}
+
+// A locked barrel fits only its named slides, so its line stops at the maker's no.
+function xSeriesHtml(state, maker, locked) {
+  if (state !== 'no') return '';
+  return '<div class="fit-lock">Not for factory X-series slides (X-Carry, X-Compact), per ' + esc(maker || 'the maker') + '.' +
+    (locked ? '' : ' Fits aftermarket slides.') + '</div>';
+}
+
 // A product's buy rows, sorted: partner listings first under the shared
 // listing rules, then one row per unlisted variant. rows[0] is the hero —
 // the listing whose price a headline quotes. Used for the page's own part
@@ -1289,7 +1310,7 @@ function discontinuedHtml(disc) {
   return '';
 }
 
-function renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn, disc, compSec, fieldNotes, opticCuts }) {
+function renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn, disc, compSec, fieldNotes, opticCuts, xSeries }) {
   const brand = product.manufacturers || {};
   const variants = product.product_variants || [];
   const discontinued = product.is_discontinued === true;
@@ -1488,7 +1509,7 @@ function renderPage({ product, specs, categorySegment, categoryPlural, categoryS
     ? '<div class="chips">' + product.best_for.map((b) => '<span class="chip">' + esc(String(b).replace(/-/g, ' ')) + '</span>').join('') + '</div>'
     : '';
 
-  const fitHtml = fitSectionHtml(fit);
+  const fitHtml = xSeriesHtml(xSeries, brand.name, !!(fit && fit.locked)) + fitSectionHtml(fit);
 
   // Same card guide-page.mjs draws for its "Used in these builds" row.
   // Nothing renders for a product no approved build runs — an empty heading
@@ -1921,6 +1942,16 @@ export default async (req) => {
     }
   }
 
+  // Factory X-series note (P320 barrels). Non-fatal; x-x-series reports it,
+  // `failed` on every barrel page until the migration adds the column.
+  let xSeries = 'n/a';
+  try {
+    xSeries = await fetchXSeries(product);
+  } catch (err) {
+    console.error('[product-page] X-series lookup failed', err);
+    xSeries = 'failed';
+  }
+
   // Slide-on-grip fit by tier. Non-fatal like the reads above; x-fits-on
   // says what happened (see fetchFitsOn), and failed when a read threw.
   let fitsOn = { state: 'n/a', grid: null };
@@ -1979,13 +2010,14 @@ export default async (req) => {
     }
   }
 
-  const html = renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn: fitsOn.grid, disc, compSec, fieldNotes, opticCuts: opticCuts.sec });
+  const html = renderPage({ product, specs, categorySegment, categoryPlural, categorySingular, builds, fitGuides, restrictedStates, magazineHubs, fit, fitsOn: fitsOn.grid, disc, compSec, fieldNotes, opticCuts: opticCuts.sec, xSeries });
   return new Response(html, {
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'public, max-age=300, s-maxage=1800',
       'x-fit-section': fitState,
+      'x-x-series': xSeries,
       'x-comp-label': compSec.state,
       'x-springs': compSec.springs ? 'listed:' + compSec.springs.items.length : 'n/a',
       'x-fits-on': fitsOn.state,

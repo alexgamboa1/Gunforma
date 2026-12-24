@@ -44,7 +44,7 @@
 //     stockGripProduct: the gun's factory grip as a catalog product
 //                (gun_stock_parts), or null — the magwell question's subject
 //                when no grip is picked,
-//     barrel:    { spec } for the picked barrel, or null,
+//     barrel:    { spec, locks, brand } for the picked barrel, or null,
 //     comp:      { spec, fitRow } for the picked add-on comp, or null,
 //     optics:    { cutFootprints: { [optic_cut]: { [footprint_id]: 'direct'|'via-plate' } },
 //                  footprintName: fn(footprint_id) -> common name or null }
@@ -71,12 +71,12 @@
 (function (global) {
   'use strict';
 
-  var COLORS = { flush: 'green', extended: 'neutral', needs_comp: 'amber', wont_fit: 'red', unconfirmed: 'muted', na: '' };
+  var COLORS = { flush: 'green', extended: 'neutral', needs_comp: 'amber', warning: 'amber', wont_fit: 'red', unconfirmed: 'muted', na: '' };
 
   function v(key, label, reason, opts) {
     return {
       key: key,
-      label: label || ({ flush: 'Fits', extended: 'Extended', needs_comp: 'Needs comp', wont_fit: 'Won’t fit', unconfirmed: 'Fit not confirmed', na: '' })[key],
+      label: label || ({ flush: 'Fits', extended: 'Extended', needs_comp: 'Needs comp', warning: 'May not fit', wont_fit: 'Won’t fit', unconfirmed: 'Fit not confirmed', na: '' })[key],
       color: (opts && opts.color) || COLORS[key],
       selectable: key !== 'wont_fit',
       reason: reason || '',
@@ -148,13 +148,33 @@
       ported: false,
       integrated: integrated,
       threadedOk: integrated ? false : true,
-      // guns has no has_lci column yet; this reads it once CA/MA models are added (their factory slides carry the lever). Until then it is always null, which is never a refusal.
+      // guns.has_lci (2026-12-24): the factory slide's LCI lever. Null means it
+      // depends or is unknown, which is never a refusal.
       hasLci: gun.has_lci === true ? true : gun.has_lci === false ? false : null,
+      // guns.factory_x_series_slide: true / false; null = depends on the year.
+      xSeries: gun.factory_x_series_slide === true ? true : gun.factory_x_series_slide === false ? false : null,
       portStyle: null,
       productId: null,
       brand: 'Sig Sauer',
       cuts: Array.isArray(cuts) ? cuts : null,
     };
+  }
+
+  // ── factory X-series slides (P320, 2026-12-22) ───────────────────────────
+  // Some makers say their barrel doesn't fit FACTORY X-series slides (X-Carry,
+  // X-Compact), whose breech shape changed by production year. Asked of a
+  // STOCK slide only; an aftermarket slide is never asked. The answer is a
+  // 'warning' (selectable, never `ok`), not a refusal. Null = nothing to say.
+  function xSeriesVerdict(ref, spec, brand, ctx) {
+    if (!isP320(ctx) || !ref || !ref.stock || ref.xSeries === false) return null;
+    var fits = spec ? spec.fits_x_series_factory_slide : null;
+    if (fits === true) return null;
+    if (fits === false) {
+      return v(ref.xSeries === true ? 'warning' : 'unconfirmed', null, (brand || 'The maker') +
+        ' says this barrel doesn’t fit factory X-series slides (X-Carry, X-Compact). It fits aftermarket slides. Older factory slides are the usual problem.');
+    }
+    return ref.xSeries === true
+      ? v('unconfirmed', null, 'Maker doesn’t say whether it fits factory X-series slides.') : null;
   }
 
   // ── slide ↔ grip (the tier rule — delegated to window.SlideFit) ──────────
@@ -196,7 +216,13 @@
         return v('wont_fit', null, LCI_REASON_SLIDE);
       }
     }
-    if (isP320(ctx)) return p320SlideOnGrip(ref.slideLen, p320GripClass(ctx), ctx, false);
+    if (isP320(ctx)) {
+      var onGrip = p320SlideOnGrip(ref.slideLen, p320GripClass(ctx), ctx, false);
+      // The picked barrel's X-series note shows on the stock slide too, so the
+      // pair never reads "Fits" on one row and "May not fit" on the other.
+      var xs = ctx.barrel ? xSeriesVerdict(ref, ctx.barrel.spec, ctx.barrel.brand, ctx) : null;
+      return xs && onGrip.key !== 'wont_fit' ? xs : onGrip;
+    }
     if (!ctx.tierMode) return v('na');
     var gripTier = ctx.grip && ctx.grip.fitRow ? ctx.grip.fitRow.fit_tier
       : (ctx.gun ? ctx.gun.grip_fit_tier : null);
@@ -212,7 +238,7 @@
   // barrel (barrel_slide_requirements); a locked barrel fits only its named
   // slides; threaded barrels need threaded_barrel_ok. A factory comp slide
   // with an aftermarket barrel is unconfirmed, never a guess.
-  //   b = { spec, locks } — locks: [{ slide }] from barrel_slide_requirements,
+  //   b = { spec, locks, brand } — locks: [{ slide }] from barrel_slide_requirements,
   //       or null/[] for an open barrel.
   function barrelVerdict(b, ctx) {
     var s = ctx.slide;
@@ -261,7 +287,8 @@
         return v('wont_fit', null, 'Your comp is ' + c.thread_pitch + ', and this barrel is ' + spec.thread_pitch + '.');
       }
     }
-    return v('flush', 'Fits');
+    // Last: a note on a barrel nothing above refused.
+    return xSeriesVerdict(s, spec, b.brand, ctx) || v('flush', 'Fits');
   }
 
   // The STOCK barrel in the picked slide — the build list's "Must fix" when

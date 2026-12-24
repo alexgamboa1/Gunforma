@@ -333,7 +333,7 @@ const BOOL_FIELDS = {
   light: ['has_laser', 'has_strobe', 'has_infrared', 'rechargeable', 'multiple_light_settings'],
   optic: ['auto_on_off', 'shake_awake', 'solar_power', 'enclosed_emitter', 'removable_battery', 'selectable_reticle'],
   slide: ['lightening_cuts', 'barrel_included', 'integrated_comp', 'comes_with_sights', 'threaded_barrel_ok', 'ported_barrel_ok', 'has_lci', 'port_style_is_makers_name'],
-  barrel: ['is_lci'],
+  barrel: ['is_lci', 'fits_x_series_factory_slide'],
   magwell: ['is_combo', 'includes_hardware'],
   trigger: ['drop_in', 'adjustable'],
   compensator: ['comes_with_barrel', 'requires_threaded_barrel'],
@@ -351,7 +351,10 @@ const BOOL_FIELDS = {
 // "No" is never typed to get past the form. Each is in BOOL_FIELDS as well.
 const NOT_STATED_FIELDS = {
   slide: ['threaded_barrel_ok', 'ported_barrel_ok'],
+  barrel: ['fits_x_series_factory_slide'],
 };
+// Fields about one platform's guns, never asked on another platform's part.
+const PLATFORM_FIELDS = { 'barrel.fits_x_series_factory_slide': 'p320' };
 function allowsNotStated(field) { return (NOT_STATED_FIELDS[S.category] || []).indexOf(field) !== -1; }
 // true = whole number
 const NUMBER_FIELDS = {
@@ -547,6 +550,8 @@ function fieldKind(field) {
 // A rule applies when it has no condition, or its condition field holds one
 // of the listed values — the same test product_data_status() makes.
 function ruleApplies(r) {
+  const only = PLATFORM_FIELDS[r.category + '.' + r.field];
+  if (only && !chosenPlatforms().some(function (p) { return p.slug === only; })) return false;
   if (!r.only_when_field) return true;
   const v = S.specs[r.only_when_field];
   return !blank(v) && r.only_when_values.indexOf(String(v)) !== -1;

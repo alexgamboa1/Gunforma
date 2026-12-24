@@ -290,3 +290,80 @@ test('the live P320 slide variants read as their one cut after the backfill (fix
     assert.deepEqual(plain(s.variantCuts), v.optic_cuts, v.product);
   }
 });
+
+// ── factory X-series slides + the gun-level LCI lever (2026-12-22) ─────────
+// Real barrel and slide rows; the three new facts are set per case, because
+// the columns hold no data when they land.
+const XF = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/p320-x-series.json'), 'utf8'));
+const xb = (slug, fitsX, over) => {
+  const r = XF.barrels.find((b) => b.slug === slug);
+  return { spec: { ...r.spec, fits_x_series_factory_slide: fitsX, ...over }, locks: r.locks && r.locks.map((slide) => ({ slide })), brand: r.brand };
+};
+const FAXON = 'faxon-match-flame-fluted-p320c-3-9-barrel';
+const AXIOM = XF.slides[0];
+const axiomRef = () => AF.slideRef({ id: AXIOM.id, brand: AXIOM.brand }, AXIOM.spec, AXIOM.spec);
+const stockCtx = (slug, facts) => {
+  const g = Object.assign({}, GUN[slug], facts);
+  return Object.assign(ctx({ gun: slug }), { gun: g, slide: AF.stockSlideRef(g, null) });
+};
+const X_NO = 'Faxon Firearms says this barrel doesn’t fit factory X-series slides (X-Carry, X-Compact). It fits aftermarket slides. Older factory slides are the usual problem.';
+const X_UNSTATED = 'Maker doesn’t say whether it fits factory X-series slides.';
+
+test('X-series: every gun value × barrel value on a stock slide', () => {
+  const want = {
+    'true/false': ['warning', X_NO], 'true/null': ['unconfirmed', X_UNSTATED], 'true/true': ['flush', ''],
+    'null/false': ['unconfirmed', X_NO], 'null/null': ['flush', ''], 'null/true': ['flush', ''],
+    'false/false': ['flush', ''], 'false/null': ['flush', ''], 'false/true': ['flush', ''],
+  };
+  for (const g of [true, null, false]) for (const b of [false, null, true]) {
+    const got = AF.barrelVerdict(xb(FAXON, b), stockCtx('p320-xcarry', { factory_x_series_slide: g }));
+    assert.deepEqual([got.key, got.reason], want[g + '/' + b], 'gun ' + g + ' / barrel ' + b);
+  }
+  // before the migration neither field exists: exactly a plain "Fits"
+  assert.equal(AF.barrelVerdict(xb(FAXON, undefined), stockCtx('p320-xcarry', {})).key, 'flush');
+});
+
+test('X-series: the warning can be picked, is never "ok" and never reads "Fits"', () => {
+  const w = AF.barrelVerdict(xb(FAXON, false), stockCtx('p320-xcarry', { factory_x_series_slide: true }));
+  assert.deepEqual([w.label, w.color, w.selectable, w.ok], ['May not fit', 'amber', true, false]);
+});
+
+test('X-series: an aftermarket slide is never asked, on the same gun or an FCU build', () => {
+  for (const fits of [false, null, true]) {
+    const c = Object.assign(stockCtx('p320-xcarry', { factory_x_series_slide: true }), { slide: axiomRef() });
+    assert.equal(AF.barrelVerdict(xb(FAXON, fits), c).key, 'flush');
+    assert.equal(AF.barrelVerdict(xb(FAXON, fits), ctx({ fcu: true, slide: axiomRef() })).key, 'flush');
+    assert.equal(AF.slideVerdict(axiomRef(), Object.assign({}, c, { barrel: xb(FAXON, fits) })).key, 'flush');
+  }
+});
+
+test('X-series: a refusal outranks the warning (length, a maker lock, the slide on the grip)', () => {
+  const c = stockCtx('p320-xcarry', { factory_x_series_slide: true });
+  assert.equal(AF.barrelVerdict(xb(FAXON, false, { barrel_length_in: '3.6' }), c).key, 'wont_fit');
+  assert.equal(AF.barrelVerdict(xb('norsso-n320c-3-9-c-port-barrel-p320', false), c).key, 'wont_fit');
+  const xc = stockCtx('p320-xcompact', { factory_x_series_slide: true });
+  const b36 = xb(FAXON, false, { barrel_length_in: '3.6' });
+  assert.equal(AF.slideVerdict(xc.slide, Object.assign({}, xc, { barrel: b36 })).key, 'warning', 'the stock slide row carries the same note');
+  assert.equal(AF.slideVerdict(xc.slide, Object.assign({}, xc, { barrel: b36, grip: GRIP('p320-carry', 'picatinny') })).key, 'wont_fit');
+});
+
+test('gun has_lci: a stock M18 slide with the lever refuses a barrel without the cut; null and false check nothing', () => {
+  const lever = stockCtx('p320-m18', { has_lci: true });
+  const no = AF.barrelVerdict(xb(FAXON, null), lever);
+  assert.equal(no.key, 'wont_fit');
+  assert.match(no.reason, /loaded chamber indicator lever, and this barrel has no LCI cut/);
+  assert.equal(AF.barrelVerdict(xb('l2d-combat-p320c-3-9-fluted-threaded-barrel', null), lever).key, 'flush', 'a barrel with the cut fits');
+  for (const h of [null, false, undefined]) assert.deepEqual(plain(AF.barrelVerdict(xb(FAXON, null), stockCtx('p320-m18', { has_lci: h }))),
+    plain(AF.barrelVerdict(xb(FAXON, null), stockCtx('p320-m18', {}))));
+});
+
+test('X-series: a P365 build never asks, even with the fields set', () => {
+  const g = { slug: 'p365-xmacro', name: 'P365 XMacro', housing_class: 'xmacro', barrel_length_in: '3.7', slide_length_in: '3.7', integrated_comp: false,
+    grip_fit_tier: 'xmacro', slide_fit_tier: 'xmacro', slide_comp_style: 'none' };
+  const c = (facts) => { const gg = { ...g, ...facts }; return { tierMode: true, platform: 'p365', gun: gg, fcu: false, slide: AF.stockSlideRef(gg), grip: null, barrel: null, comp: null }; };
+  const b = (f) => xb(FAXON, f, { barrel_length_in: '3.7' });
+  for (const f of [false, null, true]) {
+    assert.deepEqual(plain(AF.barrelVerdict(b(f), c({ factory_x_series_slide: true }))), plain(AF.barrelVerdict(b(undefined), c({}))));
+    assert.deepEqual(plain(AF.slideVerdict(c({}).slide, { ...c({ factory_x_series_slide: true }), barrel: b(f) })), plain(AF.slideVerdict(c({}).slide, { ...c({}), barrel: b(undefined) })));
+  }
+});

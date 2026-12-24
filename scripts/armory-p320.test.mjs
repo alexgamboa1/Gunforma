@@ -338,3 +338,110 @@ test('"Fits your build" renders nothing for a P320 build, and reads nothing', as
     assert.ok(p365.reads.includes('guns'), 'the P365 line still reads');
   }
 });
+
+// ── factory X-series + gun-level LCI, through the pages (2026-12-22) ───────
+const XF = JSON.parse(read('scripts/fixtures/p320-x-series.json'));
+const NO_COL = { error: { code: '42703', message: 'column does not exist' } };
+// The Armory with the fixture's barrels and its aftermarket slide; the new facts
+// arrive through the page's own loadXSeries().
+async function xArmory({ gun = 'p320-xcarry', facts = {}, fits = {}, fail = null } = {}) {
+  const page = armory();
+  const { ctx, set } = page;
+  catalog(page);
+  ctx.XP = XF.barrels.map((b) => Object.assign(product(b.id, 'barrel', [P320]), { brand: b.brand, slug: b.slug, name: b.slug }))
+    .concat(XF.slides.map((s) => Object.assign(product(s.id, 'slide', [P320]), { brand: s.brand })));
+  ctx.XFX = plain(XF);
+  set(`PRODUCTS = PRODUCTS.concat(XP); XP.forEach(function (p) { PRODUCTS_BY_ID[p.id] = p; });
+       XFX.barrels.forEach(function (b) { SPEC.barrel[b.id] = Object.assign({ product_id: b.id }, b.spec); if (b.locks) BARREL_LOCKS[b.id] = b.locks.map(function (s) { return { slide: s }; }); });
+       XFX.slides.forEach(function (s) { SPEC.slide[s.id] = Object.assign({ product_id: s.id }, s.spec); });`);
+  ctx.GUNS_X = [Object.assign({ slide_comp_style: 'none', integrated_comp: false }, GUN[gun])];
+  set('GUNS = GUNS_X;');
+  const answer = { guns: [Object.assign({ id: GUN[gun].id }, facts)], barrel_specs: XF.barrels.map((b) => ({ product_id: b.id, fits_x_series_factory_slide: fits[b.slug] ?? null })) };
+  ctx.sb.from = (t) => ({ select: () => Promise.resolve(fail || { data: answer[t] || [], error: null }) });
+  await ctx.loadXSeries();
+  set(`STATE.platform = PLATFORMS_BY_ID['${P320}']; STATE.gunMode = 'model'; STATE.gun = GUNS[0]; STATE.picks = {};`);
+  return page;
+}
+const FAXON = XF.barrels[0], GGP = XF.barrels[1], L2D = XF.barrels[2];
+const pick = (page, picks) => { page.ctx.PICKS_IN = Object.fromEntries(Object.entries(picks).map(([c, id]) => [c, { productId: id, variantId: id + '-v' }])); page.set('STATE.picks = PICKS_IN;'); };
+
+test('Armory: a warned barrel stays pickable, reads "May not fit", and the bar says "Works, with a catch"', async () => {
+  const page = await xArmory({ facts: { factory_x_series_slide: true }, fits: { [FAXON.slug]: false, [L2D.slug]: true } });
+  const { ctx } = page;
+  assert.ok(ctx.fittingOptions('barrel', ctx.buildCtx()).some((p) => p.id === FAXON.id), 'still offered');
+  const card = ctx.partCardHtml('barrel', ctx.PRODUCTS_BY_ID[FAXON.id], ctx.cardMetaFor('barrel', ctx.PRODUCTS_BY_ID[FAXON.id], ctx.buildCtx()));
+  assert.match(card, /<span class="fit-tag amber">May not fit<\/span>/);
+  assert.match(card, /Faxon Firearms says this barrel doesn’t fit factory X-series slides/);
+  assert.match(card, />Add to build<\/button>/);
+  assert.doesNotMatch(card, />Fits</);
+  pick(page, { barrel: FAXON.id });
+  const issues = plain(ctx.fitIssues(ctx.buildCtx()));
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].lvl, 'warn');
+  assert.match(issues[0].msg, /may not fit\. Faxon Firearms says/);
+  // the maker that says nothing: a heads up
+  pick(page, { barrel: GGP.id });
+  assert.deepEqual(plain(ctx.fitIssues(ctx.buildCtx())).map((i) => i.lvl), ['info']);
+  // an aftermarket slide clears it
+  pick(page, { barrel: FAXON.id, slide: XF.slides[0].id });
+  assert.deepEqual(plain(ctx.fitIssues(ctx.buildCtx())), []);
+});
+
+test('Armory: the count under an empty row never counts a warned barrel as a fit', async () => {
+  const page = await xArmory({ facts: { factory_x_series_slide: true }, fits: { [FAXON.slug]: false } });
+  page.set('stockRowFor = function () { return null; };');   // the count is drawn on a row with no stock part
+  assert.match(page.ctx.slotRowHtml('barrel', page.ctx.buildCtx()), /2 fit, 1 may not/);
+  const none = await xArmory({ facts: { factory_x_series_slide: false }, fits: { [FAXON.slug]: false } });
+  none.set('stockRowFor = function () { return null; };');
+  assert.match(none.ctx.slotRowHtml('barrel', none.ctx.buildCtx()), /3 fit(?!,)/);
+});
+
+test('Armory: before the migration (the reads fail) every barrel reads as it did', async () => {
+  const page = await xArmory({ fail: NO_COL });
+  for (const b of [FAXON, GGP, L2D]) assert.equal(page.ctx.verdictFor('barrel', page.ctx.PRODUCTS_BY_ID[b.id]).key, 'flush', b.slug);
+});
+
+test('/l/: the same X-series and LCI verdicts as the Armory; an outage gives no verdicts, a missing column says nothing', async () => {
+  const cases = [
+    { gun: 'p320-xcarry', facts: { factory_x_series_slide: true, has_lci: null }, b: FAXON, fits: false, key: 'warning' },
+    { gun: 'p320-xcarry', facts: { factory_x_series_slide: true, has_lci: null }, b: GGP, fits: null, key: 'unconfirmed' },
+    { gun: 'p320-m18', facts: { factory_x_series_slide: false, has_lci: true }, b: FAXON, fits: null, key: 'wont_fit' },
+    // /l/ must read is_lci, or every barrel is refused once a stock slide has the lever
+    { gun: 'p320-m18', facts: { factory_x_series_slide: false, has_lci: true }, b: L2D, fits: null, key: 'flush' },
+  ];
+  // a stub that, like PostgREST, answers only the columns asked for
+  const strictSb = (tables, xErr) => ({ from(table) {
+    const fl = []; let cols = '';
+    const q = { select(c) { cols = c; return q; }, eq(c, v) { fl.push((r) => r[c] === v); return q; }, in(c, vs) { fl.push((r) => vs.includes(r[c])); return q; },
+      then(res) {
+        if (xErr && /x_series/.test(cols)) return Promise.resolve({ data: null, error: xErr }).then(res);
+        const names = /[(:]/.test(cols) ? null : cols.split(',').map((s) => s.trim());
+        const rows = (tables[table] || []).filter((r) => fl.every((f) => f(r))).map((r) => (names ? Object.fromEntries(names.map((n) => [n, r[n] ?? null])) : r));
+        return Promise.resolve({ data: rows, error: null }).then(res);
+      } };
+    return q;
+  } });
+  for (const c of cases) {
+    const page = await xArmory({ gun: c.gun, facts: c.facts, fits: { [c.b.slug]: c.fits } });
+    const want = plain(page.ctx.verdictFor('barrel', page.ctx.PRODUCTS_BY_ID[c.b.id]));
+    assert.equal(want.key, c.key, c.b.slug + ' in the Armory');
+    const tables = { platforms: [{ id: P320, slug: 'p320' }], housing_classes: FX.housing_classes,
+      guns: [{ ...GUN[c.gun], slide_comp_style: 'none', integrated_comp: false, ...c.facts }],
+      barrel_specs: [{ product_id: c.b.id, ...c.b.spec, fits_x_series_factory_slide: c.fits }] };
+    const row = { platform_id: P320, gun_id: GUN[c.gun].id, parts_snapshot: [{ refId: c.b.id, category: 'barrel', brand: c.b.brand, name: c.b.slug }] };
+    const share = shareModule({});
+    share.sb = strictSb(tables);
+    const data = await share.ArmoryShare.fitData(row);
+    assert.deepEqual(plain(share.ArmoryShare.verdictForPart(row.parts_snapshot[0], share.ArmoryShare.fitContext(row, data), data)), want, c.b.slug + ' on /l/');
+    if (c.key === 'warning') {
+      const bar = { innerHTML: '' }, slot = { innerHTML: '' };
+      share.ArmoryShare.renderFit(row, data, { querySelector: () => slot, getElementById: () => bar });
+      assert.match(slot.innerHTML, /fit-tag amber">May not fit/);
+      assert.match(bar.innerHTML, /Needs attention[\s\S]*Works, with a catch[\s\S]*may not fit\. Faxon Firearms says/);
+    }
+    share.sb = strictSb(tables, { code: '42703' });
+    assert.ok(await share.ArmoryShare.fitData(row), 'a missing column still answers');
+    share.sb = strictSb(tables, { code: '57014' });
+    assert.equal(await share.ArmoryShare.fitData(row), null, 'any other failure gives no verdicts');
+  }
+});

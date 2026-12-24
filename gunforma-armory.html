@@ -988,7 +988,7 @@ async function loadAll() {
   });
   loadCompExtras();   // fire and forget: nothing waits on it
 
-  await Promise.all([loadFitTiers(), loadFitData(), loadArmoryRef(), loadGuideThemes(), loadStartGuides(), loadSlideLci(), AUTH_READY]);
+  await Promise.all([loadFitTiers(), loadFitData(), loadArmoryRef(), loadGuideThemes(), loadStartGuides(), loadSlideLci(), loadXSeries(), AUTH_READY]);
   LOADED = true;
   await openOnLoad();
   route();
@@ -1274,7 +1274,7 @@ function buildCtx() {
       fitRow: FIT.supported === true ? (FIT.frame[grip.id] || { fit_tier: null }) : { fit_tier: null },
     } : null,
     stockGripProduct: stockGripProduct(),
-    barrel: barrel ? { spec: SPEC.barrel[barrel.id] || {}, locks: BARREL_LOCKS[barrel.id] || null } : null,
+    barrel: barrel ? { spec: SPEC.barrel[barrel.id] || {}, locks: BARREL_LOCKS[barrel.id] || null, brand: barrel.brand } : null,
     comp: comp ? { spec: SPEC.compensator[comp.id] || {}, fitRow: FIT.supported === true ? (FIT.comp[comp.id] || null) : null } : null,
     optics: {
       cutFootprints: OPTIC_CUT_FOOTPRINTS,
@@ -1295,7 +1295,7 @@ function verdictFor(cat, p, ctx) {
   var AF = window.ArmoryFit;
   if (cat === 'frame') return AF.gripVerdict(FIT.supported === true ? (FIT.frame[p.id] || { fit_tier: null }) : { fit_tier: null }, ctx, SPEC.frame[p.id] || null);
   if (cat === 'slide') return AF.slideVerdict(AF.slideRef(p, SPEC.slide[p.id] || null, FIT.supported === true ? (FIT.slide[p.id] || null) : null), ctx);
-  if (cat === 'barrel') return AF.barrelVerdict({ spec: SPEC.barrel[p.id] || {}, locks: BARREL_LOCKS[p.id] || null }, ctx);
+  if (cat === 'barrel') return AF.barrelVerdict({ spec: SPEC.barrel[p.id] || {}, locks: BARREL_LOCKS[p.id] || null, brand: p.brand }, ctx);
   if (cat === 'compensator') return AF.compVerdict({ spec: SPEC.compensator[p.id] || {} }, ctx);
   if (cat === 'magazine') return AF.magazineVerdict(MAG_FITS[p.id] || null, ctx);
   if (cat === 'magwell') return AF.magwellVerdict(MAGWELL_FITS[p.id] || null, ctx);
@@ -1880,13 +1880,16 @@ function slotRowHtml(cat, ctx) {
 
   // Empty row: "+ Choose a …" and the count of what fits. A fit question
   // with no subject yet says so instead of counting everything as a fit.
-  var n = fittingOptions(cat, ctx).length;
+  var options = fittingOptions(cat, ctx);
+  var n = options.length;
+  // "May not fit" parts can be picked, but the count never calls them a fit.
+  var may = options.filter(function (p) { return verdictFor(cat, p, ctx).key === 'warning'; }).length;
   var noGrip = (cat === 'magazine' && !ctx.gripHC) ||
                (cat === 'magwell' && !ctx.grip && !ctx.stockGripProduct && (!ctx.gun || ctx.fcu));
   var countText = !n ? 'None in the catalog fit your build yet.'
     : noFitCat(cat) ? n + ' to pick from'
     : noGrip ? n + ' to pick from — pick a grip to check fit'
-    : n + ' fit';
+    : (n - may) + ' fit' + (may ? ', ' + may + ' may not' : '');
   html += head + '</div>';
   if (needsComp) {
     html += '<div class="note-banner warn">Your grip runs past the slide — add a comp here to cover it.</div>';
@@ -1928,7 +1931,7 @@ function renderBuildList() {
 
 // ─── THE FIT-WARNINGS BAR ──────────────────────────────────────────────────
 // Three severities (the ship doc's): Must fix (won't fit), Works with a
-// catch (needs a comp, or a threaded barrel), Heads up (unconfirmed — the
+// catch (needs a comp, a threaded barrel, or a maker's warning), Heads up (unconfirmed — the
 // data cannot back the pairing). Each item links the parts that resolve it.
 var SEV = { bad: 'Must fix', warn: 'Works, with a catch', info: 'Heads up' };
 function fitIssues(ctx) {
@@ -1951,6 +1954,8 @@ function fitIssues(ctx) {
     } else if (vd.key === 'needs_comp' && cat === 'compensator') {
       out.push({ lvl: 'warn', cat: 'barrel', msg: 'The ' + name + ' needs a threaded barrel' +
         (ctx.barrel ? ', and your barrel isn’t threaded.' : ' — pick one first.'), fix: 'See threaded barrels' });
+    } else if (vd.key === 'warning') {
+      out.push({ lvl: 'warn', cat: cat, msg: name + ' may not fit. ' + vd.reason, fix: 'See other ' + nounMany(cat) });
     } else if (vd.key === 'unconfirmed' && vd.reason && !/^Pick a /.test(vd.reason)) {
       out.push({ lvl: 'info', cat: cat, msg: name + ': ' + vd.reason +
         (/check with the/i.test(vd.reason) ? '' : ' We haven’t verified this pairing, so check with the maker before you buy.') });
@@ -1983,6 +1988,27 @@ function loadSlideLci() {
       });
     }, function () {});
   } catch (e) { return Promise.resolve(); }
+}
+// The factory X-series facts and the gun-level LCI lever (2026-12-24), merged
+// into SPEC.barrel and GUNS by their own reads for the same reason: the columns
+// arrive with *_x_series_barrel_and_gun_lci.sql. NULL or absent says nothing.
+function loadXSeries() {
+  var read = function (table, cols, merge) {
+    try {
+      return sb.from(table).select(cols).then(function (r) {
+        if (r && !r.error) (r.data || []).forEach(merge);
+      }, function () {});
+    } catch (e) { return Promise.resolve(); }
+  };
+  return Promise.all([
+    read('barrel_specs', 'product_id, fits_x_series_factory_slide', function (row) {
+      if (SPEC.barrel[row.product_id]) SPEC.barrel[row.product_id].fits_x_series_factory_slide = row.fits_x_series_factory_slide;
+    }),
+    read('guns', 'id, factory_x_series_slide, has_lci', function (row) {
+      var g = GUNS.find(function (x) { return x.id === row.id; });
+      if (g) { g.factory_x_series_slide = row.factory_x_series_slide; g.has_lci = row.has_lci; }
+    }),
+  ]);
 }
 // A slide with an LCI lever takes only a barrel with the LCI cut.
 function lciBlocks(slideSpec, barrelSpec) {
