@@ -221,7 +221,7 @@
         : Promise.resolve({ data: [], error: null }),
       sb.from('slide_specs').select('product_id, slide_length_in, barrel_length_in, integrated_comp, threaded_barrel_ok, port_style, fit_tier, comp_style, barrel_included').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('frame_specs').select('product_id, housing_class, fit_tier, grip_rail_type').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
-      sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, port_style').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
+      sb.from('barrel_specs').select('product_id, barrel_length_in, barrel_type, thread_pitch, port_style, is_lci').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('compensator_specs').select('product_id, mounting_type, requires_threaded_barrel, thread_pitch, comes_with_barrel, barrel_length_in, fit_result').in('product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('barrel_slide_requirements').select('barrel_product_id, slide_product_id').in('barrel_product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
       sb.from('magazine_housing_fit').select('magazine_product_id, housing_class, fit, note').in('magazine_product_id', ids.length ? ids : ['00000000-0000-4000-8000-000000000000']),
@@ -279,6 +279,20 @@
       var OC = global.OpticCuts;
       var setRows = cutReads[0].error ? [] : (cutReads[0].data || []);
       data.cutNames = OC && !cutReads[1].error ? OC.vocab(cutReads[1].data || []) : null;
+      // The gun's LCI lever and the X-series facts, on their own reads: a
+      // column the migration hasn't added yet (42703) says nothing, but any
+      // other failure gives no verdicts, or a warned barrel would read "Fits".
+      if (byCat.barrel && data.gun) {
+        var xr = await Promise.all([
+          sb.from('guns').select('id, factory_x_series_slide, has_lci').eq('id', data.gun.id),
+          sb.from('barrel_specs').select('product_id, fits_x_series_factory_slide').eq('product_id', byCat.barrel.refId),
+        ]);
+        for (var m = 0; m < xr.length; m++) { if (xr[m].error && xr[m].error.code !== '42703') return null; }
+        var xg = !xr[0].error && (xr[0].data || [])[0];
+        var xb = !xr[1].error && (xr[1].data || [])[0];
+        if (xg) { data.gun.factory_x_series_slide = xg.factory_x_series_slide; data.gun.has_lci = xg.has_lci; }
+        if (xb && data.BS[xb.product_id]) data.BS[xb.product_id].fits_x_series_factory_slide = xb.fits_x_series_factory_slide;
+      }
       data.housing = {};
       (extra[0].data || []).forEach(function (h) {
         data.housing[h.housing_class] = { min: h.min_slide_length_in == null ? null : Number(h.min_slide_length_in), name: h.display_name || null };
@@ -334,7 +348,7 @@
         fitRow: data.FS[data.byCat.frame.refId] || { fit_tier: null },
       } : null,
       stockGripProduct: null,
-      barrel: data.byCat.barrel ? { spec: data.BS[data.byCat.barrel.refId] || {}, locks: data.locks[data.byCat.barrel.refId] || null } : null,
+      barrel: data.byCat.barrel ? { spec: data.BS[data.byCat.barrel.refId] || {}, locks: data.locks[data.byCat.barrel.refId] || null, brand: data.byCat.barrel.brand || null } : null,
       comp: data.byCat.compensator ? { spec: data.CS[data.byCat.compensator.refId] || {}, fitRow: data.CS[data.byCat.compensator.refId] || null } : null,
       optics: data.optics,
       platform: data.platform,
@@ -353,7 +367,7 @@
       var row = data.SS[p.refId] || {};
       return AF.slideVerdict(AF.slideRef({ id: p.refId, brand: p.brand || null }, row, row), ctx);
     }
-    if (cat === 'barrel') return AF.barrelVerdict({ spec: data.BS[p.refId] || {}, locks: data.locks[p.refId] || null }, ctx);
+    if (cat === 'barrel') return AF.barrelVerdict({ spec: data.BS[p.refId] || {}, locks: data.locks[p.refId] || null, brand: p.brand || null }, ctx);
     if (cat === 'compensator') return AF.compVerdict({ spec: data.CS[p.refId] || {} }, ctx);
     if (cat === 'magazine') return AF.magazineVerdict(data.magRows[p.refId] || null, ctx);
     if (cat === 'magwell') return AF.magwellVerdict(data.magwellFits[p.refId] || null, ctx);
@@ -381,6 +395,8 @@
         issues.push({ lvl: 'bad', text: name + ' won’t work in this build.' + (vd.reason ? ' ' + vd.reason : '') });
       } else if (vd && vd.key === 'needs_comp' && p.category === 'frame') {
         issues.push({ lvl: 'warn', text: 'The grip is longer than the slide, so the front of the grip sticks out past it. It still works and is safe to shoot. Most people add a comp to fill the gap.' });
+      } else if (vd && vd.key === 'warning') {
+        issues.push({ lvl: 'warn', text: name + ' may not fit. ' + vd.reason });
       } else if (vd && vd.key === 'unconfirmed' && vd.reason && !/^Pick a /.test(vd.reason)) {
         issues.push({ lvl: 'info', text: name + ': ' + vd.reason });
       }
@@ -657,6 +673,6 @@
     copyExport: copyExport, CAT_ORDER: CAT_ORDER,
     shareIdFromPath: shareIdFromPath, tokenFor: tokenFor, TOKENS_KEY: TOKENS_KEY, wireComments: wireComments,
     // the fit half, for scripts/armory-p320.test.mjs's Armory ↔ /l/ parity check
-    fitData: fitData, fitContext: fitContext, verdictForPart: verdictForPart };
+    fitData: fitData, fitContext: fitContext, verdictForPart: verdictForPart, renderFit: renderFit };
   if (global.document && global.document.getElementById) init();
 })(typeof window !== 'undefined' ? window : this);

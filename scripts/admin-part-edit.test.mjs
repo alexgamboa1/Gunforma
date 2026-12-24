@@ -65,7 +65,7 @@ const lifted = [
   F('peSpChanges'), F('peSpDirty'), F('peSpSig'), F('peSpFieldHtml'), F('peSpRefreshBody'), F('peSpInput'), F('peSpPanelHtml'), AF('peSpRpc'),
   AF('peSpCheck'), AF('peSpSave'), F('peSpCancel'),
   C('BOOL_FIELDS'), C('NOT_STATED_FIELDS'), C('NUMBER_FIELDS'), C('LOOKUP_FIELDS'), C('DERIVED_FIELDS'), C('SPRING_DEFAULTS'), F('allowsNotStated'),
-  C('BARREL_TYPES'), C('COMP_STYLE_CHOICES'), C('BORE_PROFILE_CHOICES'), C('SIGHT_CHOICES'), C('MAG_CHOICES'), F('fieldKind'), F('ruleApplies'), F('ruleLabel'), F('lengthsFor'), F('input'), F('springLabelFor'), F('syncSpringLabel'), F('springFieldHtml'), F('specFieldHtml'),
+  C('BARREL_TYPES'), C('COMP_STYLE_CHOICES'), C('BORE_PROFILE_CHOICES'), C('SIGHT_CHOICES'), C('MAG_CHOICES'), F('fieldKind'), C('PLATFORM_FIELDS'), F('ruleApplies'), F('ruleLabel'), F('lengthsFor'), F('input'), F('springLabelFor'), F('syncSpringLabel'), F('springFieldHtml'), F('specFieldHtml'),
   line(/const LK_COLS = .*;/), line(/const LK_PIN_NOTE = .*;/), C('LK_FIELDS'), F('lkSync'), F('lkSyncWarnings'), F('lkVariantPins'), F('lkSuggest'), F('lkPinNote'), F('lkUse'), C('LK_AFF_NOTE'), C('LK_SAVE'), C('PE_ACTION_WORDS'),
   F('lkLinks'), F('lkLink'), F('lkVariantLive'), F('lkVariantName'), F('lkFormOf'), F('lkUrlBad'), F('lkWhyNot'), F('lkChanges'), F('lkPayload'),
   F('lkSig'), F('lkProblems'), F('lkBtn'), F('lkFormHtml'), F('lkRowHtml'), F('peRetailersHtml'), F('peRefreshLinks'), F('lkStart'), F('lkRedraw'),
@@ -1058,4 +1058,17 @@ test('a History revert of a spec edit goes back through update_product_specs', a
   assert.deepEqual(specCalls(p)[0].args.p_changes, { slide_length_in: 3.1 });
   assert.equal(specCalls(p)[0].args.p_dry_run, true);
   assert.equal(p.calls.filter((c) => c.fn === 'update_product').length, 0);
+});
+
+test('a P320 barrel asks "Fits factory X-series slides" as Yes / No / Not stated; a P365 barrel is never asked', async () => {
+  const rules = [rule('barrel', 'platform', 'Platform'), rule('barrel', 'is_lci', 'Loaded-chamber indicator'),
+    rule('barrel', 'fits_x_series_factory_slide', 'Fits factory X-series slides', 'optional')].map((r, i) => Object.assign(r, { sort_order: i }));
+  const open = (platform_id, platforms) => opened({ part: Object.assign({}, PART, { category: 'barrel', part_type: null }), rules, history: [], platforms,
+    specs: { barrel_specs: [{ product_id: PART.id, category: 'barrel', platform_id, is_lci: false, fits_x_series_factory_slide: null }] } });
+  const p = await open('pl-320');
+  assert.match(p.app(), /data-spec="fits_x_series_factory_slide" value="not_stated" checked/);
+  spec(p, 'fits_x_series_factory_slide', 'false');
+  click(p, 'pe-sp-check'); await settle();
+  assert.deepEqual(specCalls(p)[0].args.p_changes, { fits_x_series_factory_slide: false });
+  assert.doesNotMatch((await open('pl-365')).app(), /fits_x_series_factory_slide/);
 });

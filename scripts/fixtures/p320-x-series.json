@@ -1,0 +1,78 @@
+{
+ "_source": "Production barrel_specs / slide_specs / products / barrel_slide_requirements rows, read 2026-12-24. fits_x_series_factory_slide, factory_x_series_slide and has_lci are set by the tests: the columns hold no data yet.",
+ "barrels": [
+  {
+   "slug": "faxon-match-flame-fluted-p320c-3-9-barrel",
+   "id": "7f2a7bbb-b56f-49ee-8ff0-4864dfc28eff",
+   "brand": "Faxon Firearms",
+   "spec": {
+    "barrel_length_in": "3.9",
+    "barrel_type": "standard",
+    "thread_pitch": null,
+    "port_style": null,
+    "is_lci": false
+   },
+   "locks": null
+  },
+  {
+   "slug": "grey-ghost-precision-p320c-3-9-barrel",
+   "id": "8708bfaf-09a9-47ff-bc4c-6fc062e272cb",
+   "brand": "Grey Ghost Precision",
+   "spec": {
+    "barrel_length_in": "3.9",
+    "barrel_type": "standard",
+    "thread_pitch": null,
+    "port_style": null,
+    "is_lci": false
+   },
+   "locks": null
+  },
+  {
+   "slug": "l2d-combat-p320c-3-9-fluted-threaded-barrel",
+   "id": "e0eaddad-e313-40f9-b26e-08e5860c94e9",
+   "brand": "L2D Combat",
+   "spec": {
+    "barrel_length_in": "3.9",
+    "barrel_type": "threaded",
+    "thread_pitch": "1/2x28",
+    "port_style": null,
+    "is_lci": true
+   },
+   "locks": null
+  },
+  {
+   "slug": "norsso-n320c-3-9-c-port-barrel-p320",
+   "id": "e7cb5a03-38d7-4264-9599-d380754c760d",
+   "brand": "Norsso",
+   "spec": {
+    "barrel_length_in": "3.9",
+    "barrel_type": "ported",
+    "thread_pitch": null,
+    "port_style": "c-port",
+    "is_lci": false
+   },
+   "locks": [
+    "21b6ed43-7fd0-4469-ba51-57c62560fdfa",
+    "3f8d032f-b7e0-480b-b524-289170e2fee5",
+    "7935dfc3-39e6-4745-8f24-cb98443626b0"
+   ]
+  }
+ ],
+ "slides": [
+  {
+   "slug": "true-precision-axiom-3-9-xcarry-m18-p320compact",
+   "id": "07601127-3777-4d7f-af4b-a17fc00f9878",
+   "brand": "True Precision",
+   "spec": {
+    "slide_length_in": "3.9",
+    "barrel_length_in": "3.9",
+    "threaded_barrel_ok": true,
+    "port_style": null,
+    "comp_style": "none",
+    "has_lci": false,
+    "integrated_comp": false,
+    "barrel_included": false
+   }
+  }
+ ]
+}
