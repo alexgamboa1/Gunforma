@@ -23,6 +23,9 @@
 --     inside the function, so the dry run and the save agree);
 --   - fitment confidence above 'unverified' on a part that is not approved
 --     is refused; an edit that unapproves a part warns;
+--   - an edit that APPROVES a part warns and does not raise: the warning
+--     was appended to a text[] with no cast (22P02 malformed array
+--     literal), which only this branch hit and no test covered;
 --   - a new brand is a warning, not a refusal;
 --   - part_history lists the edits; a signed-in non-admin can call neither
 --     function, and anon has no EXECUTE.
@@ -175,6 +178,45 @@ begin
     raise exception 'a new brand was not warned about: %', r->'warnings';
   end if;
   if (select m.name from public.products p join public.manufacturers m on m.id = p.brand_id where p.id = v_pid) <> 'Edittest Two' then raise exception 'brand not saved'; end if;
+
+  -- ------------------------------------------- an edit that APPROVES a part
+  -- 20261224060000_fix_update_product_approve_warning.sql. The sentence was
+  -- appended to a text[] with no cast, so Postgres read it as an ARRAY
+  -- literal and raised 22P02 malformed array literal: "This change approves
+  -- the part." — a message that names the sentence and sounds like bad data.
+  -- Only this branch: the unapprove branch beside it is a concatenation,
+  -- which is already text, so it always worked and this one was never run
+  -- by a test. edit-test-ledge-2 is created with no description, the one
+  -- thing product_data_status() then reports missing, so giving it one
+  -- approves it — the live case was a slide missing only that.
+  before := public.product_data_status(v_other);
+  if (before ->> 'approved')::boolean
+     or not exists (select 1 from jsonb_array_elements_text(before -> 'missing') m where m = 'description') then
+    raise exception 'approve case: expected a part unapproved for its description alone, got %', before;
+  end if;
+  select updated_at into ts from public.products where id = v_other;
+  msg := null; det := null;
+  begin
+    perform public.update_product(v_other, '{"description": "A thumb ledge for the P365."}', ts, true);
+  exception
+    when sqlstate 'P0DRY' then msg := sqlerrm; get stacked diagnostics det = pg_exception_detail;
+    when others then raise exception 'the approve dry run raised % (%)', sqlerrm, sqlstate;
+  end;
+  if msg is null then raise exception 'the approve dry run did not reach P0DRY'; end if;
+  if not exists (select 1 from jsonb_array_elements_text((det::jsonb) -> 'warnings') w where w = 'This change approves the part.') then
+    raise exception 'the approve dry run did not warn: %', (det::jsonb) -> 'warnings';
+  end if;
+  if ((det::jsonb) ->> 'approved_before')::boolean or not ((det::jsonb) ->> 'approved')::boolean then
+    raise exception 'the approve dry run reported the wrong approval: %', det;
+  end if;
+  if (public.product_data_status(v_other) ->> 'approved')::boolean then raise exception 'the approve dry run wrote'; end if;
+  r := public.update_product(v_other, '{"description": "A thumb ledge for the P365."}', ts);
+  if not exists (select 1 from jsonb_array_elements_text(r -> 'warnings') w where w = 'This change approves the part.') then
+    raise exception 'the approve save did not warn: %', r -> 'warnings';
+  end if;
+  if not (public.product_data_status(v_other) ->> 'approved')::boolean then
+    raise exception 'the part is still not approved: %', public.product_data_status(v_other);
+  end if;
 
   -- ------------------------------------------------------- history
   perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', a)::text, true);
