@@ -1,7 +1,39 @@
 {
- "captured": "2026-11-23",
+ "captured": "2026-12-24",
  "source": "v_barrel_slide_fit?fit_status=eq.fits, slide approved and not discontinued (public key)",
  "fits": {
+  "faxon-match-flame-fluted-p320c-3-9-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "faxon-match-flame-fluted-p320c-3-9-threaded": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
   "fdez-werx-p365-flush-barrel": [
    "grey-ghost-precision-v1-p365",
    "grey-ghost-precision-v2-p365",
@@ -84,6 +116,174 @@
   ],
   "fdez-werx-p365-xl3-v-ported-barrel": [
    "fdez-werx-xl3-p365-xl"
+  ],
+  "grey-ghost-precision-p320c-3-9-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "grey-ghost-precision-p320c-3-9-threaded-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "killer-innovations-velocity-p320c-3-9-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "killer-innovations-velocity-p320c-3-9-threaded": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "killer-innovations-velocity-p320xc-3-6-barrel": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320",
+   "shalotek-p320c-ic-sentinel-3-6-slide-p320"
+  ],
+  "killer-innovations-velocity-p320xc-3-6-threaded": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320"
+  ],
+  "l2d-combat-p320c-3-9-fluted-threaded-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "norsso-n320c-3-9-c-port-barrel-p320": [
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320"
+  ],
+  "norsso-n320c-3-9-e-port-barrel-p320": [
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320"
+  ],
+  "norsso-n320c-3-9-standard-barrel-p320": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "norsso-n320c-length-9mm-geo-port-bull-barrel-p320": [
+   "norsso-3-9-bull-barrel-reptile-kp-p320compact",
+   "norsso-3-9-piranha-kp-bull-barrel-p320compact",
+   "norsso-commander-compact-3-9-bull-barrel-set-p320"
+  ],
+  "norsso-n320c-length-9mm-standard-bull-barrel-p320": [
+   "norsso-3-9-bull-barrel-reptile-kp-p320compact",
+   "norsso-3-9-piranha-kp-bull-barrel-p320compact",
+   "norsso-commander-compact-3-9-bull-barrel-set-p320"
+  ],
+  "norsso-n320sc-3-6-c-port-barrel-p320": [
+   "norsso-reptile-c-sub-compact-3-6-slide-p320"
+  ],
+  "norsso-n320sc-3-6-standard-barrel-p320": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320",
+   "shalotek-p320c-ic-sentinel-3-6-slide-p320"
+  ],
+  "norsso-n320sc-3-6-threaded-barrel-p320": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320"
+  ],
+  "norsso-n320sc-3-9-threaded-barrel-p320": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
   ],
   "norsso-n365-cport": [
    "norsso-rail-edc-cport-p365",
@@ -200,6 +400,87 @@
    "true-precision-axiom-p365-xl",
    "zaffiri-zps2-p365-xl",
    "zaffiri-zpsp-p365-xl"
+  ],
+  "sig-sauer-p320-compact-carry-threaded-barrel-lci": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "sig-sauer-p320-xcompact-threaded-barrel-lci": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320"
+  ],
+  "sig-sauer-p320-xcompact-threaded-barrel-no-lci": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320"
+  ],
+  "true-precision-p320-xcompact-3-6-barrel": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320",
+   "shalotek-p320c-ic-sentinel-3-6-slide-p320"
+  ],
+  "true-precision-p320-xcompact-3-6-threaded-barrel": [
+   "l2d-combat-odyssey-3-6-slide-p320",
+   "l2d-combat-odyssey-complete-3-6-slide-p320",
+   "norsso-pbentham-sub-compact-3-6-slide-p320",
+   "norsso-reptile-c-sub-compact-3-6-slide-p320",
+   "norsso-reptile-ported-sub-compact-3-6-slide-p320",
+   "norsso-spec-ops-sub-compact-3-6-slide-p320"
+  ],
+  "true-precision-p320c-3-9-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
+  ],
+  "true-precision-p320c-3-9-threaded-barrel": [
+   "fostech-predator-p320c-3-9-slide-p320",
+   "grey-ghost-precision-ggp320-v1-slides-p320compact",
+   "grey-ghost-precision-ggp320-v2-slides-p320compact",
+   "killer-innovations-v1-p320c-3-9-slide-p320",
+   "killer-innovations-v2-3-9-slide-p320",
+   "l2d-combat-odyssey-complete-3-9-slide-p320",
+   "norsso-pbentham-compact-3-9-slide-p320",
+   "norsso-reptile-c-compact-3-9-slide-p320",
+   "norsso-reptile-ported-compact-3-9-slide-p320",
+   "norsso-spec-ops-compact-3-9-slide-p320",
+   "norsso-vector-c-compact-3-9-slide-p320",
+   "norsso-xas-compact-3-9-slide-p320",
+   "sig-sauer-pro-cut-compact-3-9-slide-p320",
+   "true-precision-axiom-3-9-xcarry-m18-p320compact"
   ],
   "true-precision-p365-fuse-non-threaded": [
    "arc-division-reactor-365f-p365-fuse",
